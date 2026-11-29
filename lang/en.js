@@ -1181,6 +1181,7 @@ export const en = {
     voiceDropCalls: 'Drop calls',
 
     slot: 'Slot {num}',
+    slotSharedKeyHint: 'One key can be bound to several slots: a press uses the leftmost one that is not recharging',
     selfCast: 'Self-cast',
     portal: 'Portal',
     actionBarLock: 'Temporarily unlock slots',

@@ -83,8 +83,17 @@ function createSettingsKeyInput({ settingKey }) {
   return input;
 }
 
-function createRow(label, inputEl) {
-  return DOM({ style: 'keybinding-row' }, DOM({}, label), inputEl);
+function createRow(label, inputEl, title = '') {
+  return DOM({ style: 'keybinding-row', title }, DOM({}, label), inputEl);
+}
+
+// ячейка панели: одну клавишу можно дать нескольким ячейкам (подсказка при наведении)
+function createSlotRow(i) {
+  return createRow(
+    Lang.text('slot').replace('{num}', i),
+    createKeyInput({ command: `cmd_action_bar_slot${i}` }),
+    Lang.text('slotSharedKeyHint'),
+  );
 }
 
 function createGroup(title, rows) {
@@ -98,10 +107,7 @@ function createGroup(title, rows) {
 function buildTalents(ui) {
   const rows = [];
 
-  for (let i = 1; i <= 12; i++) {
-    const cmd = `cmd_action_bar_slot${i}`;
-    rows.push(createRow(Lang.text('slot').replace('{num}', i), createKeyInput({ command: cmd })));
-  }
+  for (let i = 1; i <= 12; i++) rows.push(createSlotRow(i));
 
   rows.push(createRow(Lang.text('selfCast'), createKeyInput({ command: 'self_cast_on' })));
 
@@ -124,10 +130,7 @@ function buildVoiceHotkeys() {
 function buildAdditionalTalents() {
   const rows = [];
 
-  for (let i = 13; i <= 24; i++) {
-    const cmd = `cmd_action_bar_slot${i}`;
-    rows.push(createRow(Lang.text('slot').replace('{num}', i), createKeyInput({ command: cmd })));
-  }
+  for (let i = 13; i <= 24; i++) rows.push(createSlotRow(i));
 
   return createGroup(Lang.text('additionalTalents'), rows);
 }

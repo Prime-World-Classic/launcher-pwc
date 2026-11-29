@@ -95,6 +95,11 @@ export function findConflicts(fileModel) {
   return [...groups.values()].filter((g) => g.entries.some((a) => g.entries.some((b) => a !== b && !keysMayShare(a, b))));
 }
 
+const ACTION_BAR_SLOT = /^cmd_action_bar_slot\d+$/;
+
 export function keysMayShare(a, b) {
+  // Ячейки панели могут делить клавишу: игра применит первую слева, которая не восстанавливается
+  // (AdventureScreen::PickSharedKeySlot)
+  if (ACTION_BAR_SLOT.test(a.command) && ACTION_BAR_SLOT.test(b.command)) return true;
   return SHARED_KEY_PAIRS.some(([x, y]) => (a.command === x && b.command === y) || (a.command === y && b.command === x));
 }
