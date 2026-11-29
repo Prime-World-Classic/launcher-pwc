@@ -19194,3 +19194,72 @@ body:has(.stats-screen) .launcher-restart-quick-tab {
   width: min(1.1cqw, 1.95cqh);
   height: min(1.1cqw, 1.95cqh);
 }
+
+/* Phone sign-in: QR code with a one-time code for the mobile builds & chat site (modules/phoneLogin.js) */
+#wcastle-menu.phone-login {
+  width: calc(min(44cqh, 34cqw));
+  gap: 0.8cqh;
+}
+
+.phone-login-text {
+  color: rgb(230, 225, 202);
+  font-size: 1.45cqh;
+  line-height: 1.35;
+  padding: 0 1cqh;
+  text-shadow: 0 0 0.2cqh #000;
+}
+
+.phone-login-qr {
+  width: 26cqh;
+  height: 26cqh;
+  border-radius: 1cqh;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 0.3cqh rgb(208, 183, 118), 0 0.6cqh 1.6cqh rgba(0, 0, 0, 0.5);
+  transition: opacity 0.2s;
+}
+
+.phone-login-qr canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.phone-login-qr--loading {
+  opacity: 0.35;
+}
+
+.phone-login-code-caption {
+  margin-top: 0.6cqh;
+  color: rgb(143, 176, 176);
+  font-size: 1.3cqh;
+}
+
+.phone-login-code {
+  color: rgb(241, 225, 119);
+  font: 700 3.6cqh/1 'DejaVu Sans Mono', monospace;
+  letter-spacing: 0.5cqh;
+  text-shadow: 0 0 0.3cqh #000, 0 0 1cqh rgba(241, 225, 119, 0.35);
+  user-select: text;
+}
+
+.phone-login-timer,
+.phone-login-link {
+  color: rgb(143, 176, 176);
+  font-size: 1.25cqh;
+}
+
+.phone-login-link {
+  color: rgb(127, 211, 255);
+  user-select: text;
+}
+
+.phone-login-error {
+  color: rgb(255, 139, 151);
+  font-size: 1.3cqh;
+}
+
+.phone-login-error:empty {
+  display: none;
+}

@@ -28,6 +28,7 @@ import { fair } from './fair.js';
 import { PWGame } from './pwgame.js';
 import { TrainingBots } from './trainingBots.js';
 import { CastleNAVBAR } from './castleNavBar.js';
+import { PhoneLogin } from './phoneLogin.js';
 
 export class Window {
   static windows = {};
@@ -1268,6 +1269,10 @@ export class Window {
         DOM(
           { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'accountPanel')] },
           Lang.text('account'),
+        ),
+        DOM(
+          { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'phoneLogin')] },
+          Lang.text('phoneLoginMenu'),
         ),
         DOM(
           { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'settings')] },
@@ -2681,6 +2686,11 @@ export class Window {
       DOM({ style: 'frame-tier-title', data: { tip: Lang.text('heroFrameTierHint') } }, Lang.text('heroFrameTier')),
       DOM({ style: 'frame-tier-buttons' }, ...buttons),
     );
+  }
+
+  // Вход на телефоне: QR-код с автовходом на мобильный сайт билдов и чата (modules/phoneLogin.js)
+  static async phoneLogin() {
+    return PhoneLogin.view();
   }
 
   static async accountPanel() {
