@@ -7553,12 +7553,10 @@
   "786": {
     "txtNum": "",
     "stats": {
-      "hp": "138",
-      "speedtal": "7"
+      "hp": "138"
     },
     "statsRefine": {
-      "hp": "12",
-      "speedtal": "0"
+      "hp": "12"
     }
   },
   "787": {
