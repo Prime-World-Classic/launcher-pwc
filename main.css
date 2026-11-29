@@ -11523,6 +11523,11 @@ i-success {
   display: none !important;
 }
 
+/* на странице статистики войс-панель не нужна: закрывает сайт */
+body:has(.stats-screen) .voice-info-panel {
+  display: none !important;
+}
+
 .voice-info-panel-close {
   position: absolute;
   top: -0.9vh;
