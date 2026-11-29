@@ -6862,28 +6862,28 @@ export const en = {
       '<gray>Set</gray> <tn>"Crystal Prism"</tn> <br> <br> <orange-l>1 talent</orange-l> <br> <num>+5%</num> <gray>to ability cast range</gray> <br> <orange-l>2 talents</orange-l> <br> <num>+5%</num> <gray>to ability cast range</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+5%</num> <gray>to ability cast range</gray>',
     talent_783_name: 'White Lily',
     talent_783_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_784_name: 'Gift of Bloom',
     talent_784_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_785_name: 'Flower Wreath',
     talent_785_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_786_name: 'Sprout of Life',
     talent_786_description:
-      'Base hero Speed increases by <num>7</num> and by <num>1</num> more for each learned talent of the set (up to <num>+2</num>). Of the passive Speed increase effects, only the highest applies. <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      'Base hero Speed increases by <num>7</num> and by <num>1</num> more for each learned talent of the set (up to <num>+2</num>). Of the passive Speed increase effects, only the highest applies. <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_787_name: 'Spring Blossom',
     talent_787_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_788_name: 'Bed of Flowers',
     talent_788_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_789_name: 'Heart of Spring',
     talent_789_description:
-      'Instantly restores the ultimate talent of the targeted allied hero. <br> Cast range: <num>14</num>, on native earth: <num>21</num>. <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      'Instantly restores the ultimate talent of the targeted allied hero. <br> Cast range: <num>14</num>, on native earth: <num>21</num>. <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_790_name: 'Breath of Spring',
     talent_790_description:
-      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>8 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     // локализация интерфейса замка, новостей и мини-игр
     factionDoctsShort: 'Docts',
     factionAdorniaShort: 'Adornia',
