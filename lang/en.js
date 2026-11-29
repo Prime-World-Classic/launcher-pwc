@@ -532,7 +532,7 @@ export const en = {
     buildLibraryTooltipTitle: 'Talent library and filtering',
     buildLibraryTooltipBody: 'All talents that can be installed in hero builds are listed below.\n\nSome talents cannot be installed together. Read their descriptions carefully.\n\nUse the filters below to find talents by color, active talents, or a manual talent search.\n\nYou can also filter talents by Health, Energy, Health regeneration, Energy regeneration, Health steal, Energy steal, Talent cooldown, Speed, Strength, Intellect, Agility, Cunning, Stamina and Will. Click the relevant stat on the left side of the build window.\n\nClick a build row number to filter the library by that row.',
     trainingBotsTooltipTitle: 'Training with bots',
-    trainingBotsTooltipBody: 'Selects the Training mode — a battle with bots: your party plus bots up to 5 against 5 bots (shown in the second party row). In this mode this helmet shows «−» and turns the training off. Click a bot in the party, ally or enemy, to choose its hero; without a choice the bot wears a hood: its hero is random and is revealed only in battle. The party leader can drag a party player to the second row to play for the enemies instead of a bot. The Training button in the hero build starts a battle against dummies with build testing options: resetting skill cooldowns, adding Prime to your hero and adding Prime to bots when the button is pressed on Native Land.',
+    trainingBotsTooltipBody: 'A battle with bots on the Borderlands map: your party and bots against 5 bots. You can choose a bot\'s hero by clicking it in the party.',
     trainingDragToEnemies: 'To the enemy team',
     trainingDragToAllies: 'To your team',
     trainingDragAlready: 'Already here',
