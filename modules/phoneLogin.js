@@ -57,8 +57,9 @@ export class PhoneLogin {
         const { code, ttl } = await App.api.request('user', 'phoneCode', {});
         const url = `${PhoneLogin.siteUrl()}#c=${code}`;
         const canvas = QR.canvas(url, { scale: 6, margin: 3 });
-        // размер задаёт окно (CSS .phone-login-qr); без этого холст шириной в свои пиксели вылезает из окна
-        canvas.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated';
+        // размер задаёт окно (CSS .phone-login-qr). position:static — против «#castle-body canvas
+        // { position: absolute }» из castle.css (для 3D-сцены): иначе QR растягивается по окну и вылезает
+        canvas.style.cssText = 'position:static;display:block;width:100%;height:100%;image-rendering:pixelated';
         qrBox.replaceChildren(canvas);
         codeView.textContent = code;
         expires = Date.now() + (Number(ttl) || 300) * 1000 - 5000;
