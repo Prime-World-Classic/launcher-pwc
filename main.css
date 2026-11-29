@@ -19232,6 +19232,39 @@ body:has(.stats-screen) .launcher-restart-quick-tab {
   opacity: 0.35;
 }
 
+/* code hidden until "Show code" (stream safety): placeholder instead of the QR */
+.phone-login-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqh;
+  padding: 2.4cqh;
+  cursor: pointer;
+  background: repeating-conic-gradient(#e6e0cc 0 25%, #f6f2e4 0 50%) 0 0 / 2.6cqh 2.6cqh;
+  color: rgb(40, 48, 52);
+  font-size: 1.35cqh;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.phone-login-cover:hover {
+  filter: brightness(1.05);
+}
+
+.phone-login-cover-eye {
+  width: 5.5cqh;
+  height: 5.5cqh;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23263036' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.phone-login-code.phone-login-code--hidden {
+  color: rgb(143, 176, 176);
+  text-shadow: none;
+}
+
 .phone-login-code-caption {
   margin-top: 0.6cqh;
   color: rgb(143, 176, 176);
