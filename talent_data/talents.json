@@ -7522,5 +7522,89 @@
     "statsRefine": {
       "srsv": "2"
     }
+  },
+  "783": {
+    "txtNum": "",
+    "stats": {
+      "regenmp": "2.7"
+    },
+    "statsRefine": {
+      "regenmp": "0.2"
+    }
+  },
+  "784": {
+    "txtNum": "",
+    "stats": {
+      "regenhp": "5"
+    },
+    "statsRefine": {
+      "regenhp": "0.4"
+    }
+  },
+  "785": {
+    "txtNum": "",
+    "stats": {
+      "hpmp": "810"
+    },
+    "statsRefine": {
+      "hpmp": "60"
+    }
+  },
+  "786": {
+    "txtNum": "",
+    "stats": {
+      "hp": "138",
+      "speedtal": "7"
+    },
+    "statsRefine": {
+      "hp": "12",
+      "speedtal": "0"
+    }
+  },
+  "787": {
+    "txtNum": "",
+    "stats": {
+      "ph": "13"
+    },
+    "statsRefine": {
+      "ph": "1"
+    }
+  },
+  "788": {
+    "txtNum": "",
+    "stats": {
+      "sila": "5",
+      "razum": "5",
+      "provorstvo": "5",
+      "hitrost": "5",
+      "stoikost": "5",
+      "volia": "5"
+    },
+    "statsRefine": {
+      "sila": "0.5",
+      "razum": "0.5",
+      "provorstvo": "0.5",
+      "hitrost": "0.5",
+      "stoikost": "0.5",
+      "volia": "0.5"
+    }
+  },
+  "789": {
+    "txtNum": "",
+    "stats": {
+      "sr": "16.6"
+    },
+    "statsRefine": {
+      "sr": "2"
+    }
+  },
+  "790": {
+    "txtNum": "",
+    "stats": {
+      "sv": "13"
+    },
+    "statsRefine": {
+      "sv": "1"
+    }
   }
 }

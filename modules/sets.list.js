@@ -450,5 +450,9 @@ export const TALENT_SETS = {
     talents: [778, 779, 780, 781, 782],
     testOnly: true,
   },
+  setId_88: {
+    talents: [789, 783, 784, 786, 787, 790, 785, 788],
+    testOnly: true,
+  },
 };
 
