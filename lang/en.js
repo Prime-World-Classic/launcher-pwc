@@ -6884,6 +6884,21 @@ export const en = {
     talent_790_name: 'Breath of Spring',
     talent_790_description:
       '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+    talent_791_name: 'Storm Quill',
+    talent_791_description:
+      '<gray>Set</gray> <tn>"Storm Harpy"</tn> <br> <br> <orange-l>2 talents</orange-l> <br> <num>+7</num> <gray>to the highest of Agility and Cunning</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+10%</num> <gray>to the auto-attack penetration cap (from 75% to 85%)</gray> <br> <orange-l>4 talents</orange-l> <br> <num>+5%</num> <gray>to auto-attack penetration</gray>',
+    talent_792_name: 'Harpy\'s Shriek',
+    talent_792_description:
+      '<gray>Set</gray> <tn>"Storm Harpy"</tn> <br> <br> <orange-l>2 talents</orange-l> <br> <num>+7</num> <gray>to the highest of Agility and Cunning</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+10%</num> <gray>to the auto-attack penetration cap (from 75% to 85%)</gray> <br> <orange-l>4 talents</orange-l> <br> <num>+5%</num> <gray>to auto-attack penetration</gray>',
+    talent_793_name: 'Lightning Stroke',
+    talent_793_description:
+      '<gray>Set</gray> <tn>"Storm Harpy"</tn> <br> <br> <orange-l>2 talents</orange-l> <br> <num>+7</num> <gray>to the highest of Agility and Cunning</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+10%</num> <gray>to the auto-attack penetration cap (from 75% to 85%)</gray> <br> <orange-l>4 talents</orange-l> <br> <num>+5%</num> <gray>to auto-attack penetration</gray>',
+    talent_794_name: 'Harpy\'s Talons',
+    talent_794_description:
+      '<gray>Set</gray> <tn>"Storm Harpy"</tn> <br> <br> <orange-l>2 talents</orange-l> <br> <num>+7</num> <gray>to the highest of Agility and Cunning</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+10%</num> <gray>to the auto-attack penetration cap (from 75% to 85%)</gray> <br> <orange-l>4 talents</orange-l> <br> <num>+5%</num> <gray>to auto-attack penetration</gray>',
+    talent_795_name: 'Harpy\'s Plumage',
+    talent_795_description:
+      '<gray>Set</gray> <tn>"Storm Harpy"</tn> <br> <br> <orange-l>2 talents</orange-l> <br> <num>+7</num> <gray>to the highest of Agility and Cunning</gray> <br> <orange-l>3 talents</orange-l> <br> <num>+10%</num> <gray>to the auto-attack penetration cap (from 75% to 85%)</gray> <br> <orange-l>4 talents</orange-l> <br> <num>+5%</num> <gray>to auto-attack penetration</gray>',
     // локализация интерфейса замка, новостей и мини-игр
     factionDoctsShort: 'Docts',
     factionAdorniaShort: 'Adornia',

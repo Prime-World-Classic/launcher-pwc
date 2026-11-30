@@ -7604,5 +7604,50 @@
     "statsRefine": {
       "sv": "1"
     }
+  },
+  "791": {
+    "txtNum": "",
+    "stats": {
+      "provorstvo": "19"
+    },
+    "statsRefine": {
+      "provorstvo": "1.4"
+    }
+  },
+  "792": {
+    "txtNum": "",
+    "stats": {
+      "sr": "13"
+    },
+    "statsRefine": {
+      "sr": "1"
+    }
+  },
+  "793": {
+    "txtNum": "",
+    "stats": {
+      "hitrost": "19"
+    },
+    "statsRefine": {
+      "hitrost": "1.4"
+    }
+  },
+  "794": {
+    "txtNum": "",
+    "stats": {
+      "ph": "7.2"
+    },
+    "statsRefine": {
+      "ph": "0.5"
+    }
+  },
+  "795": {
+    "txtNum": "",
+    "stats": {
+      "ph": "27"
+    },
+    "statsRefine": {
+      "ph": "2"
+    }
   }
 }
