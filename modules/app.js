@@ -24,6 +24,7 @@ import { SessionPulse } from './sessionPulse.js';
 import { HostRacer } from './hostRacer.js';
 import { uiIcon } from './uiIcon.js';
 import { Stats } from './stats.js';
+import { ModWindow } from './modWindow.js';
 
 export class App {
   static APP_VERSION = '0';
@@ -1007,6 +1008,7 @@ export class App {
 
     // Игрок вошёл: снимаем отпечаток железа в фоне, не открывая аудит.
     Stats.captureOnLogin();
+    ModWindow.refresh(); // кнопка «Модерация» — только модераторам (решает сервер аудита)
     App.refreshNotifications({ showToasts: true });
     App.loadNotificationNews({ showToasts: true, render: false });
     return true;
@@ -3566,6 +3568,12 @@ export class App {
   }
 
   static async exit() {
+    // Гасим игровую сессию на сервере (pw-api user.logout): токен лаунчера и доступ модератора
+    // умирают вместе с выходом. Старый сервер такого метода не знает — не страшно.
+    try {
+      await Promise.race([App.api.request('user', 'logout', {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
+    } catch {}
+    ModWindow.reset();
     await App.storage.set({ id: 0, token: '', login: '', launcherToken: '', auditToken: '' });
 
     App.notificationsAuthChanged();
@@ -3667,6 +3675,16 @@ export class App {
     return adminIds.includes(targetId) || (!id && adminLogins.includes(login));
   }
   
+  // Права модерации над найденным игроком — по полям ответа user.find (их
+  // отдаёт сервер по своим спискам, pw-api objects/staff.js): mute — может
+  // мутить и снимать мут (админ или хелпер), blocked — может банить (админ).
+  // Списки ниже (isAdmin/isHelper) — только для отображения, не для прав.
+  static moderationRights(found) {
+    const has = (key) => Boolean(found && typeof found === 'object' && key in found);
+    const ban = has('blocked');
+    return { ban, mute: ban || has('mute') };
+  }
+
   static isHelper(id = 0){
 	return [935, 1033, 6179, 8686].includes(Number(id ? id : App.storage?.data?.id));
   }

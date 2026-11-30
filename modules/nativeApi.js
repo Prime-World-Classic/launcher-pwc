@@ -7,6 +7,8 @@ import { Lang } from './lang.js';
 import { MM } from './mm.js';
 import { CacheIndex } from './cacheIndex.js';
 import { NetAdapters } from './netAdapters.js';
+import { AstraGuard } from './astraGuard.js';
+import { AstraTray } from './astraTray.js';
 import { isTestManifest, isDebugManifest, manifestName, readNwManifest } from './clientChannel.js';
 
 export class NativeAPI {
@@ -105,6 +107,8 @@ export class NativeAPI {
     window.addEventListener('beforeunload', () => NativeAPI.unregisterAllGlobalHotkeys());
 
     NativeAPI.window.on('close', () => {
+      // идёт игра — прячемся в трей: Astra продолжает проверку (astraTray.js)
+      if (AstraTray.hideInsteadOfClose()) return;
       NativeAPI.exit();
     });
 
@@ -121,6 +125,9 @@ export class NativeAPI {
     // Сетевые карты Windows (какая встроенная, какая VPN/USB/виртуальная) —
     // тоже заранее: getMACAdress отдаёт только адреса встроенных карт.
     NetAdapters.load(NativeAPI.childProcess, NativeAPI.platform);
+
+    // Astra Guard: подхват уже идущей игры, отправка накопленных событий (только Windows)
+    AstraGuard.boot();
 
     window.addEventListener('error', (event) => {
       const msg = event?.error?.stack || event?.error?.toString?.() || String(event?.message || 'Unknown error');
@@ -848,6 +855,10 @@ export class NativeAPI {
       return true;
     }
     NativeAPI.exitRequested = true;
+
+    try {
+      AstraTray.remove();
+    } catch {}
 
     try {
       NativeAPI.stopKeyWatch();

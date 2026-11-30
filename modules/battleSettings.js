@@ -13,6 +13,7 @@ import { KeybindStore } from './keybindings/keybindings.store.js';
 import { loadKeybinds, saveKeybinds } from './keybindings/keybindings.io.js';
 import { normalizeKey, attachGameKeyCapture } from './keybindings/keybindings.input.js';
 import { GameSettingsSync } from './gameSettingsSync.js';
+import { AstraReport } from './astraReport.js';
 
 // ---------------------------------------------------------------- user.cfg
 
@@ -1322,6 +1323,17 @@ const CASTLE_PAGES = {
     { type: 'header', label: 'voiceMic' },
     { type: 'launcherMic' },
   ],
+  // Astra: что проверяет защита (прозрачность для игрока) и разбор матча после игры (astraGuard.js, astraReport.js)
+  astra: [
+    { type: 'header', label: 'astraHdrGuard' },
+    { type: 'note', label: 'astraNoteGuardWhat' },
+    { type: 'note', label: 'astraNoteGuardSends' },
+    { type: 'note', label: 'astraNoteGuardBlock' },
+    { type: 'note', label: 'astraNoteGuardTray' },
+    { type: 'header', label: 'astraHdrReview' },
+    { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
+    { type: 'note', label: 'astraNoteReview' },
+  ],
 };
 
 // «Голосовая связь» в «Настройках боя» — та же вкладка, что в «Настройках замка», плюс игровая
@@ -1339,6 +1351,7 @@ const CASTLE_CATEGORIES = [
   { id: 'castle', label: 'advCatCastle' },
   { id: 'sound', label: 'advCatSound' },
   { id: 'voice', label: 'advCatVoice' },
+  { id: 'astra', label: 'advCatAstra' },
 ];
 
 let shownCastleCategory = CASTLE_CATEGORIES[0].id;
