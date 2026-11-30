@@ -1327,10 +1327,18 @@ body.castle-cinematic {
   top: 0;
 }
 
+/* two rows (training with bots, party of 6-10): the quest column moves down to make room (.quest) */
 .castle-play-lobby[data-rows='2'] {
-  --castle-play-lobby-item-scale: 0.65;
+  --castle-play-lobby-item-scale: 0.78;
   --castle-play-lobby-gap-x: 0.22cqh;
   --castle-play-lobby-gap-y: 0.95cqh;
+}
+
+/* narrow window (4:3 and narrower): the bigger party would reach the fight button in the centre */
+@media (max-aspect-ratio: 4/3) {
+  .castle-play-lobby[data-rows='2'] {
+    --castle-play-lobby-item-scale: 0.65;
+  }
 }
 
 .castle-play-lobby[data-rows='2']::after {
@@ -1470,9 +1478,19 @@ body.castle-cinematic {
   padding: calc(2.5cqw * var(--castle-play-lobby-item-scale)) calc(25cqw * var(--castle-play-lobby-item-scale));
   display: inline-flex;
   width: auto;
+  max-width: 100%;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+  /* --castle-label-fit: View.fitCastlePartyLabels shrinks a label that does not fit the card */
+  font-size: calc(1em * var(--castle-label-fit, 1));
+}
+
+/* long label under the portrait ("Confirm" in ru): narrower side padding before shrinking the text */
+.castle-party-middle-item-ready-notready > div.castle-party-label-tight {
+  padding-left: calc(7cqw * var(--castle-play-lobby-item-scale));
+  padding-right: calc(7cqw * var(--castle-play-lobby-item-scale));
 }
 
 .castle-party-middle-item-ready {
@@ -1573,7 +1591,10 @@ body.castle-cinematic {
   text-overflow: clip;
   width: 100%;
   text-align: center;
-  font: calc(1.3cqh * var(--castle-play-lobby-item-scale)) / 1 'DejaVuSans', sans-serif;
+  /* --castle-label-fit: View.fitCastlePartyLabels shrinks a name that does not fit the plate;
+     line height = box height keeps a shrunk name centred */
+  font: calc(1.3cqh * var(--castle-play-lobby-item-scale) * var(--castle-label-fit, 1)) / calc(1.5cqh * var(--castle-play-lobby-item-scale))
+    'DejaVuSans', sans-serif;
   height: calc(1.5cqh * var(--castle-play-lobby-item-scale));
   text-shadow: rgba(0, 0, 0, 1) 0.5cqh 0.5cqh 0.5cqh;
   color: rgb(255, 238, 206);
@@ -1605,10 +1626,12 @@ body.castle-cinematic {
   }
 }
 
+/* the "x" sits on the right end of the plate; the name keeps clear of it (padding below) */
 .castle-party-remove {
-  position: relative;
-  right: -0.4cqh;
-  margin-left: -2.2cqh;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   width: calc(3.2cqh * var(--castle-play-lobby-item-scale));
   height: calc(3.2cqh * var(--castle-play-lobby-item-scale));
   background-size: contain;
@@ -1619,6 +1642,9 @@ body.castle-cinematic {
 .castle-party-middle-item-nickname-hidden-overflow {
   width: 100%;
   height: 100%;
+  box-sizing: border-box;
+  /* keep the text inside the straight part of the plate, off its rounded ends */
+  padding: 0 calc(0.8cqh * var(--castle-play-lobby-item-scale));
   text-align: center;
 
   display: flex;
@@ -1627,6 +1653,10 @@ body.castle-cinematic {
   flex-flow: row nowrap;
 
   overflow: hidden;
+}
+
+.castle-party-middle-item-nickname:has(> .castle-party-remove) > .castle-party-middle-item-nickname-hidden-overflow {
+  padding-right: calc(3.3cqh * var(--castle-play-lobby-item-scale));
 }
 
 .castle-party-middle-item-nickname {
@@ -3424,6 +3454,7 @@ body > :has(> #wbuild) .castle-bottom-content {
   bottom: 0;
 }
 
+/* quest items and arrows are sized from this width (cqw) */
 .quest {
   position: absolute;
   top: 26cqh;
@@ -3432,9 +3463,14 @@ body > :has(> #wbuild) .castle-bottom-content {
   align-items: center;
   justify-content: center;
   flex-flow: column nowrap;
-  width: 7.9cqh;
+  width: 6.5cqh;
   margin: 0 0.5vw;
   container-type: size;
+}
+
+/* the party in two rows is taller: quests start below it */
+#castle-body:has(.castle-play-lobby[data-rows='2']) .quest {
+  top: 31.5cqh;
 }
 
 .quest-item {

@@ -1018,7 +1018,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261129-stats-novoice-1';
+    const cssVersion = '20261130-party-bigger-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -2161,6 +2161,9 @@ export class View {
     const lobby = lobbyNode || document.querySelector('#castle-body .castle-play-lobby');
     if (!lobby) return;
 
+    // надписи пати подгоняются под карточки после отрисовки (кадр спустя, все пути ниже)
+    View.fitCastlePartyLabels(lobby);
+
     for (const card of [...lobby.querySelectorAll('.castle-party-bot')]) card.remove();
 
     if (App.storage?.data?.id) TrainingBots.loadChoice(App.storage.data.id);
@@ -2327,6 +2330,67 @@ export class View {
     if (immediate) return send();
     View.trainingBotsPushTimer = setTimeout(send, 300);
     return Promise.resolve();
+  }
+
+  // Надписи пати замка — ник (имя героя бота) в плашке над портретом и кнопка под ним
+  // («Готов!», «Подтвердить», «Бот») — должны помещаться в карточку при любом шрифте и
+  // размере окна. Меряем после отрисовки: не влезает — уменьшаем шрифт (--castle-label-fit),
+  // у кнопки сначала ужимаем поля. Всё в пати задано в cq-единицах и масштабируется вместе,
+  // поэтому найденная доля верна и после смены размера окна. Совсем длинный ник —
+  // минимальный шрифт и прокрутка при наведении (castle-name-autoscroll).
+  static CASTLE_LABEL_MIN_FIT = 0.72;
+
+  static fitCastlePartyLabels(lobby) {
+    if (!lobby || lobby.labelFitQueued) return;
+    lobby.labelFitQueued = true;
+    let tries = 0;
+    const run = () => {
+      // карточки ещё не в документе (castlePlay вставляет пати позже) или замок скрыт
+      if (!lobby.isConnected || !lobby.offsetWidth) {
+        if (++tries < 120) requestAnimationFrame(run);
+        else lobby.labelFitQueued = false;
+        return;
+      }
+      lobby.labelFitQueued = false;
+      View.fitCastlePartyLabelsNow(lobby);
+    };
+    requestAnimationFrame(run);
+  }
+
+  static fitCastlePartyLabelsNow(lobby) {
+    const min = View.CASTLE_LABEL_MIN_FIT;
+    const textWidth = (node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().width;
+    };
+    const room = (node) => {
+      const style = getComputedStyle(node);
+      return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+    const fitOf = (space, need) => Math.max(min, Math.floor((space / need) * 0.98 * 1000) / 1000);
+
+    for (const text of lobby.querySelectorAll('.castle-party-middle-item-nickname-hidden-overflow > .castle-player-nickname')) {
+      text.style.removeProperty('--castle-label-fit');
+      text.classList.remove('castle-name-autoscroll');
+      const space = room(text.parentElement);
+      const need = textWidth(text);
+      // скрытая карточка (display: none) — ширины нет
+      if (!(space > 0) || !(need > space)) continue;
+      text.style.setProperty('--castle-label-fit', String(fitOf(space, need)));
+      if (space / need < min) text.classList.add('castle-name-autoscroll');
+    }
+
+    for (const label of lobby.querySelectorAll('.castle-party-middle-item-ready-notready > div')) {
+      label.style.removeProperty('--castle-label-fit');
+      label.classList.remove('castle-party-label-tight');
+      if (!label.clientWidth || label.scrollWidth <= label.clientWidth) continue;
+      label.classList.add('castle-party-label-tight');
+      if (label.scrollWidth <= label.clientWidth) continue;
+      const space = room(label);
+      const need = textWidth(label);
+      if (space > 0 && need > space) label.style.setProperty('--castle-label-fit', String(fitOf(space, need)));
+    }
   }
 
   // side: 'ally' — бот в своей команде (первый ряд), 'enemy' — противник (второй ряд)

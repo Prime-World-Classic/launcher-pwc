@@ -358,6 +358,9 @@ export class Events {
       find.children[2].classList.replace('party-middle-item-not-ready', 'party-middle-item-ready');
 
       find.children[2].classList.replace('castle-party-middle-item-not-ready', 'castle-party-middle-item-ready');
+
+      // «Подтвердить» → «Готов!»: подпись короче, поля кнопки — снова обычные
+      View.fitCastlePartyLabels(find.closest('.castle-play-lobby'));
     }
   }
 
