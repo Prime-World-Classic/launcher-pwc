@@ -452,6 +452,12 @@ export const TALENT_SETS = {
   },
   setId_88: {
     talents: [789, 783, 784, 786, 787, 790, 785, 788],
+	// «Побег жизни» (786): Скорость 7 (txtNum) и +1 за каждый другой талант сета, не больше +2
+	addStats: {
+		2: {speedd: 1},
+		3: {speedd: 1},
+	},
+	mainNeed: 786,
     testOnly: true,
   },
   setId_89: {
