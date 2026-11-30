@@ -435,8 +435,8 @@ export class StatEngine {
       damage: [Math.round(damage * attackModifier * 0.9), Math.round(damage * attackModifier * 1.1)],
       physical: mainAttackParam == 1,
       punching: `${Math.round(penetration)}%`,
-      protectionBody: `${Math.round((0.00536 * (stamina + will * 0.15) - 0.2) * 100)}%`,
-      protectionSpirit: `${Math.round((0.00536 * (will + stamina * 0.15) - 0.2) * 100)}%`,
+      protectionBody: `${Math.round((0.00536 * (stamina + will * 0.25) - 0.2) * 100)}%`,
+      protectionSpirit: `${Math.round((0.00536 * (will + stamina * 0.25) - 0.2) * 100)}%`,
       critProb: `${Math.round(crit)}%`,
       attackSpeed: String(Math.round(Math.max(attacksPerSecond, 0.01) * 100.0) / 100.0),
     };
