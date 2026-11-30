@@ -6880,7 +6880,7 @@ export const en = {
       '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_789_name: 'Heart of Spring',
     talent_789_description:
-      'Instantly restores the ultimate talent of the targeted allied hero. <br> Cast range: <num>14</num>. <br> <rz>On home soil, the cast range is 21.</rz> <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
+      'Instantly restores the ultimate talent of the targeted allied hero. <br> Cast range: <num>14</num>. <br> <yellow>On home soil, the cast range is <num>21</num>.</yellow> <br> <br> <gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
     talent_790_name: 'Breath of Spring',
     talent_790_description:
       '<gray>Set</gray> <tn>"Spirit of Bloom"</tn> <br> <br> Each talent of the set reduces the cooldown of <tn>Heart of Spring</tn> by <num>30</num> sec. <br> <orange-l>5 talents</orange-l> <br> <num>+1</num> <gray>to vision range</gray>',
