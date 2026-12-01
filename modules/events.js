@@ -298,6 +298,8 @@ export class Events {
   static PTrainingBots(data) {
     if (!data || !('id' in data)) return;
     TrainingBots.setPartySettings(data.id, data);
+    // свой же аккаунт в другом лаунчере (или эхо своего пуша): принять, а не перебивать
+    View.adoptTrainingBotsAsLeader(data.id);
     View.syncCastleTrainingBots();
   }
 

@@ -1761,7 +1761,10 @@ export class View {
 
     MM.partyId = data.id;
     // боты тренировки, заданные лидером пати (pw-api trainingBots.js)
-    if (data && 'trainingBots' in data) TrainingBots.setPartySettings(data.id, data.trainingBots);
+    if (data && 'trainingBots' in data) {
+      TrainingBots.setPartySettings(data.id, data.trainingBots);
+      View.adoptTrainingBotsAsLeader(data.id);
+    }
     // лидер после перезапуска лаунчера: игроки-противники — из данных пати, дальше — свой выбор
     if (data && String(data.id) === String(myId) && TrainingBots.enemyPlayersParty !== String(data.id)) {
       TrainingBots.enemyPlayersParty = String(data.id);
@@ -2313,6 +2316,11 @@ export class View {
   // участникам пати (PTrainingBots). immediate — перед «В бой!», без задержки.
   static trainingBotsPushTimer = 0;
 
+  // свой состав ждёт отправки (таймер) или ответа pw-api — чужой с сервера тогда не принимаем
+  static trainingBotsPushTimerSet = false;
+
+  static trainingBotsPushesInFlight = 0;
+
   static pushTrainingBots(full = null, immediate = false, enemyBots = null) {
     const party = View.trainingBotsParty();
     const bots = full || View.trainingBotAllies(party);
@@ -2322,14 +2330,32 @@ export class View {
     if (!partyId || !App.api || TrainingBots.sameAsParty(partyId, payload)) return Promise.resolve();
 
     clearTimeout(View.trainingBotsPushTimer);
-    const send = () =>
-      App.api
+    View.trainingBotsPushTimerSet = false;
+    const send = () => {
+      View.trainingBotsPushTimerSet = false;
+      View.trainingBotsPushesInFlight++;
+      return App.api
         .request(App.CURRENT_MM, 'trainingBots', { id: partyId, ...payload })
         .then((value) => TrainingBots.setPartySettings(partyId, value))
-        .catch((error) => console.warn('training bots: push failed', error));
+        .catch((error) => console.warn('training bots: push failed', error))
+        .finally(() => {
+          View.trainingBotsPushesInFlight--;
+        });
+    };
     if (immediate) return send();
+    View.trainingBotsPushTimerSet = true;
     View.trainingBotsPushTimer = setTimeout(send, 300);
     return Promise.resolve();
+  }
+
+  // Состав своей пати пришёл от pw-api (PTrainingBots, loadParty): лидер принимает его как
+  // свой (TrainingBots.adoptParty) — иначе два лаунчера одного аккаунта перебрасывались
+  // составом. Пока свой состав ждёт отправки или ответа, оставляем свой: он новее.
+  static adoptTrainingBotsAsLeader(partyId) {
+    const myId = String(App.storage?.data?.id || '');
+    if (!myId || String(partyId || '') !== myId) return false;
+    if (View.trainingBotsPushTimerSet || View.trainingBotsPushesInFlight > 0) return false;
+    return TrainingBots.adoptParty(partyId, myId);
   }
 
   // Надписи пати замка — ник (имя героя бота) в плашке над портретом и кнопка под ним

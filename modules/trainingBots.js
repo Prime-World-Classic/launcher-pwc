@@ -398,6 +398,30 @@ export class TrainingBots {
     };
   }
 
+  // Лидер принимает состав своей пати от pw-api как свой: выбор, случайных героев, левый
+  // шлем, игроков-противников. Тот же аккаунт бывает открыт в двух лаунчерах (оба — лидеры
+  // одной пати, PTrainingBots приходит обоим): раньше каждый пересчитывал состав по своему
+  // выбору (localStorage) и своим случайным, отправлял его и получал чужой — состав
+  // перебрасывался между лаунчерами ~2 раза в секунду, а лобби замка пересобиралось без
+  // остановки. После приёма пересчёт даёт тот же состав, и sameAsParty гасит повтор.
+  static adoptParty(partyId, accountId) {
+    const settings = TrainingBots.party.get(String(partyId || ''));
+    if (!settings) return false;
+    TrainingBots.loadChoice(accountId);
+    const pick = (heroes, flags, wantChosen) => heroes.map((hero, i) => (Boolean(flags[i]) === wantChosen ? heroIdOf(hero) : 0));
+    const chosen = pick(settings.allies, settings.chosen, true);
+    const enemyChosen = pick(settings.enemies, settings.enemyChosen, true);
+    const choiceChanged = String(chosen) !== String(TrainingBots.chosen) || String(enemyChosen) !== String(TrainingBots.enemyChosen);
+    TrainingBots.chosen = chosen;
+    TrainingBots.enemyChosen = enemyChosen;
+    TrainingBots.rolled = pick(settings.allies, settings.chosen, false);
+    TrainingBots.enemyRolled = pick(settings.enemies, settings.enemyChosen, false);
+    TrainingBots.enemyPlayers = [...settings.enemyPlayers];
+    if (choiceChanged) TrainingBots.saveChoice();
+    if (settings.alliesOff !== TrainingBots.alliesOff) TrainingBots.setAlliesOff(settings.alliesOff);
+    return true;
+  }
+
   static sameAsParty(partyId, payload) {
     const current = TrainingBots.party.get(String(partyId || ''));
     return Boolean(current) && JSON.stringify(current) === JSON.stringify(payload);
