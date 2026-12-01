@@ -2,7 +2,6 @@ import { DOM } from './dom.js';
 import { Lang } from './lang.js';
 import { App } from './app.js';
 import { Shop } from './shop.js';
-import { Splash } from './splash.js';
 import { domAudioPresets } from './domAudioPresets.js';
 
 // Сезоны рейтинга аккаунта (pw-api objects/season.js, WS-объект season).
@@ -293,7 +292,23 @@ async function loadItems(categoryId) {
   return itemCache.get(categoryId);
 }
 
+// Выбор награды открывается своим слоем, а не через Splash: окно «Сезоны» (#wcastle-menu) стоит
+// на максимальном z-index, и Splash (9999) оказывался под ним. Слой добавляется в конец body
+// с тем же максимальным z-index — при равных z-index выше тот, кто позже в DOM.
 function pickItem(onPick) {
+  const layer = DOM({ style: 'wseason-pick-layer' });
+  // Esc закрывает только выбор, окно «Сезоны» под ним остаётся
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
+  const close = () => {
+    document.removeEventListener('keydown', onKey, true);
+    layer.remove();
+  };
+  document.addEventListener('keydown', onKey, true);
   const grid = DOM({ style: 'wseason-pick-grid' });
   const search = DOM({ tag: 'input', type: 'text', style: 'admin-match3-input', placeholder: 'Поиск по названию или id' });
   const onlyBlocked = DOM({ tag: 'input', type: 'checkbox', checked: true });
@@ -312,7 +327,7 @@ function pickItem(onPick) {
             style: 'wseason-pick-item',
             title: `id ${item.id} · ${item.externalId}${item.blocked ? ' · не в продаже' : ' · В ПРОДАЖЕ'}`,
             event: ['click', () => {
-              Splash.hide();
+              close();
               onPick(item);
             }],
           },
@@ -348,9 +363,13 @@ function pickItem(onPick) {
     tabs,
     DOM({ style: 'wseason-pick-filter' }, search, DOM({ tag: 'label' }, onlyBlocked, ' только снятые с продажи')),
     grid,
-    DOM({ domaudio: domAudioPresets.bigButton, style: 'castle-menu-item-button', event: ['click', () => Splash.hide()] }, 'Отмена'),
+    DOM({ domaudio: domAudioPresets.bigButton, style: 'castle-menu-item-button', event: ['click', close] }, 'Отмена'),
   );
-  Splash.show(body, false);
+  layer.addEventListener('click', (event) => {
+    if (event.target === layer) close();
+  });
+  layer.append(body);
+  document.body.append(layer);
   open(1, tabs.firstChild);
 }
 

@@ -19534,7 +19534,16 @@ body:has(.stats-screen) .launcher-restart-quick-tab {
   opacity: 0.6;
   pointer-events: none;
 }
-/* item picker (Splash) */
+/* item picker: own layer above #wcastle-menu (Splash 9999 stayed under the window) */
+.wseason-pick-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 2147483647;
+}
 #wcastle-menu.wseason-pick {
   max-height: 86cqh;
   display: flex;
