@@ -13443,6 +13443,10 @@ body:has(> * > #wcastle-call)::before {
   border: 0.3cqw solid rgba(158, 155, 104, 0.8);
   border-radius: 1.2cqw;
 }
+/* global input::placeholder is black (made for light login fields): unreadable on the dark admin fields */
+.admin-match3-input::placeholder {
+  color: rgba(252, 229, 188, 0.45);
+}
 #wcastle-menu.admin-match3 {
   width: calc(min(100cqh, 62cqw));
 }
