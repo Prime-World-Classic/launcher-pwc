@@ -42,6 +42,7 @@ import { CastleHeroDrag } from './castleHeroDrag.js';
 import { Stats } from './stats.js';
 import { CastleFarm } from './castleFarm.js';
 import { TrainingBots } from './trainingBots.js';
+import { renderSeasonsTab } from './seasons.js';
 
 const KEYBOARD_LAYOUT_EN_TO_RU = {
   q: 'й',
@@ -5288,6 +5289,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     const STARS_TAB_ID = 7;
     const STARS_PAGE_SIZE = 25;
     const STARS_MAX_PAGES = 4;
+    // «Сезоны»: ступени рейтинга аккаунта, награды и итоги прошлых сезонов (seasons.js)
+    const SEASONS_TAB_ID = 8;
 
     const heroId = hero == null || hero === '' ? 0 : Number(hero) || 0;
     let activeMode = mode == null || mode === '' ? 0 : Number(mode);
@@ -5299,7 +5302,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     }
     const isHeroStatsView = activeMode === HERO_STATS_TAB_ID;
     const isStarsView = activeMode === STARS_TAB_ID;
-    if (!isHeroStatsView && !isStarsView && activeMode > WINS_TAB_ID) {
+    const isSeasonsView = activeMode === SEASONS_TAB_ID;
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView && activeMode > WINS_TAB_ID) {
       activeMode = 0;
     }
     const isWinsView = activeMode === WINS_TAB_ID;
@@ -5678,6 +5682,28 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       },
       Lang.text('topStarsTab')),
     );
+    modeBar.append(
+      DOM(
+        {
+          domaudio: domAudioPresets.defaultButton,
+          style: ['wtop-mode-tab', isSeasonsView ? 'is-active' : null].filter(Boolean),
+          tag: 'button',
+          type: 'button',
+          event: [
+            'click',
+            () => {
+              if (isSeasonsView) return;
+              if (isSplah) {
+                Window.show('main', 'top', heroId, SEASONS_TAB_ID);
+              } else {
+                View.show('top', heroId, false, SEASONS_TAB_ID);
+              }
+            },
+          ],
+        },
+        Lang.text('topSeasonsTab'),
+      ),
+    );
 
     const listScroll = DOM({ style: 'wtop-list-scroll' });
     let loadId = 0;
@@ -5764,6 +5790,17 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       const currentLoadId = ++loadId;
       listScroll.setAttribute('aria-busy', 'true');
       showListStatus('topLoading');
+      if (isSeasonsView) {
+        try {
+          await renderSeasonsTab(listScroll, () => body.isConnected && currentLoadId === loadId);
+        } catch (error) {
+          if (!body.isConnected || currentLoadId !== loadId) return;
+          console.error('Seasons failed to load', error);
+          showListStatus('topLoadError', true);
+        }
+        listScroll.removeAttribute('aria-busy');
+        return;
+      }
       try {
         const [result] = await Promise.all([
           isStarsView
@@ -5837,7 +5874,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       heroFilterImg,
     );
     heroFilterBtn.setAttribute('aria-label', Lang.text('topHeroFilterTooltip'));
-    if (!isHeroStatsView && !isStarsView) {
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView) {
       modeBar.append(DOM({ style: 'wtop-hero-filter-slot' }, heroFilterBtn));
     }
 
@@ -5845,7 +5882,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     periodTabs.setAttribute('role', 'tablist');
     const periodButtons = [];
     let activePlayerPeriod = 'all';
-    if (!isHeroStatsView && !isStarsView) {
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView) {
       for (const period of ['recent', 'all']) {
         const button = DOM({
           domaudio: domAudioPresets.defaultButton,
@@ -5871,7 +5908,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       }
     }
 
-    const listRow = DOM({ style: 'wtop-list-row' }, ...(!isHeroStatsView && !isStarsView ? [periodTabs] : []), listScroll);
+    const listRow = DOM({ style: 'wtop-list-row' }, ...(!isHeroStatsView && !isStarsView && !isSeasonsView ? [periodTabs] : []), listScroll);
     const updateTime = DOM({ tag: 'span', style: 'wtop-update-time' });
     const updateFooter = DOM({ style: 'wtop-update-footer' }, Lang.text('topUpdateCountdown'), updateTime);
     let nextUpdateAt = Timer.getNextMoscowMidnight();
@@ -5895,7 +5932,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         DOM({ style: 'wtop-window-content' }, listRow),
       ),
       // звёзды начисляются сразу после боя — суточного обновления у этого топа нет
-      ...(isStarsView ? [] : [updateFooter]),
+      // у «Сезонов» суточного обновления тоже нет
+      ...(isStarsView || isSeasonsView ? [] : [updateFooter]),
     );
 
     const helpBtn = DOM({

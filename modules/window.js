@@ -1,4 +1,5 @@
 import { DOM } from './dom.js';
+import { adminSeasons } from './seasons.js';
 import { ParentEvent } from './parentEvent.js';
 import { Lang } from './lang.js';
 import { View } from './view.js';
@@ -1832,6 +1833,11 @@ export class Window {
     );
   }
 
+  // Сезоны рейтинга аккаунта: ступени, награды, «Сезонное снижение» (seasons.js, pw-api season.*).
+  static async adminSeasons() {
+    return adminSeasons(() => Window.show('main', 'adminPanel'));
+  }
+
   // Мини-игра «3 в ряд»: размер поля фарма, размер и баланс дуэли (match3.settings / match3.setSettings).
   // Новые значения действуют для новых партий, идущие доигрываются со своими.
   static async adminMatch3() {
@@ -2250,6 +2256,14 @@ export class Window {
           event: ['click', () => Window.show('main', 'adminMatch3')],
         },
         'Мини-игра «3 в ряд»',
+      ),
+      DOM(
+        {
+          domaudio: domAudioPresets.bigButton,
+          style: 'castle-menu-item-button',
+          event: ['click', () => Window.show('main', 'adminSeasons')],
+        },
+        'Сезоны',
       ),
       DOM(
         {
