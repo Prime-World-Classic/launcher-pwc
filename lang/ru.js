@@ -6864,19 +6864,19 @@ export const ru = {
       '<gray>Сет</gray> <tn>"Дух цветения"</tn> <br> <br> Каждый талант сета сокращает время восстановления таланта <tn>Сердце весны</tn> на <num>25</num> сек. <br> <orange-l>5 талантов</orange-l> <br> <num>+1</num> <gray>к радиусу обзора</gray>',
     talent_791_name: 'Перо бури',
     talent_791_description:
-      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray>',
+      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray>',
     talent_792_name: 'Крик гарпии',
     talent_792_description:
-      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray>',
+      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray>',
     talent_793_name: 'Росчерк молнии',
     talent_793_description:
-      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray>',
+      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray>',
     talent_794_name: 'Когти гарпии',
     talent_794_description:
-      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray>',
+      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray>',
     talent_795_name: 'Оперение гарпии',
     talent_795_description:
-      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray>',
+      '<gray>Сет</gray> <tn>"Буревестница"</tn> <br> <br> <orange-l>2 таланта</orange-l> <br> <num>+7</num> <gray>к наибольшему из Проворства и Хитрости</gray> <br> <orange-l>3 таланта</orange-l> <br> <num>+5%</num> <gray>к пробиванию автоатаки</gray> <br> <orange-l>4 таланта</orange-l> <br> <num>+10%</num> <gray>к ограничению пробивания автоатаки (с 75% до 85%)</gray>',
     // локализация интерфейса замка, новостей и мини-игр
     factionDoctsShort: 'Докты',
     factionAdorniaShort: 'Адорния',
