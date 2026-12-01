@@ -423,8 +423,9 @@ export async function adminSeasons(back) {
         });
         rewards.append(chip);
       }
+      // «+» первым: выбранные награды встают справа от него, кнопка не уезжает
       if (tier.items.length < 8) {
-        rewards.append(
+        rewards.prepend(
           DOM(
             { tag: 'button', type: 'button', style: 'wseason-add', event: ['click', () => pickItem((item) => {
               if (!tier.items.some((other) => other.id === item.id)) tier.items.push(item);
