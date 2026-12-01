@@ -74,6 +74,12 @@ export class UiTooltip {
       document.body.append(UiTooltip.node);
     }
 
+    // Окна #wcastle-menu и слой выбора награды сезонов стоят на том же максимальном z-index:
+    // при равных z-index выше тот, кто позже в DOM, поэтому подсказка всегда последняя в body.
+    if (document.body.lastElementChild !== UiTooltip.node) {
+      document.body.append(UiTooltip.node);
+    }
+
     const node = UiTooltip.node,
       body = document.createElement('div');
 

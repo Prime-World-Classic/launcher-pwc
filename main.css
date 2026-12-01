@@ -18184,7 +18184,8 @@ body:has(> .main > .tadm) .launcher-restart-quick-tab {
 .ui-tip {
   display: none;
   position: fixed;
-  z-index: 2147483000;
+  /* same as #wcastle-menu (max): equal z-index, the tip is kept last in body (UiTooltip.show) */
+  z-index: 2147483647;
   align-items: center;
   gap: 1vh;
   background: rgba(14, 31, 33, 0.92);
@@ -19457,6 +19458,12 @@ body:has(.stats-screen) .launcher-restart-quick-tab {
 }
 
 /* Admin: seasons (seasons.js adminSeasons) */
+/* the shared castle-menu checkbox is 10cqw (made for narrow windows): too big in this wide one */
+#wcastle-menu.wseason-admin .castle-menu-item-checkbox input[type='checkbox'] {
+  width: 2.6cqw;
+  height: 2.6cqw;
+  right: 2cqw;
+}
 #wcastle-menu.wseason-admin .wseason-admin-tiers {
   display: flex;
   flex-flow: column nowrap;
