@@ -7269,8 +7269,9 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   cursor: var(--cursor-pointer);
   transition: filter 0.12s ease;
   border-radius: 0.85cqw;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 5.4cqw;
+  /* без content-visibility: auto — в списке всего 100 строк, а при прокрутке каждая
+     строка, входящая в экран или уходящая с него, пересчитывала раскладку списка
+     (~9 мс на кадр даже на сильном ПК) — прокрутка Зала славы шла рывками */
 }
 
 .wtop-table-row:hover {
