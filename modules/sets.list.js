@@ -15,6 +15,9 @@
  *       },
  *     },
  *   }
+ * - `cdProtected`: необязательный массив id талантов сета, откат которых меняет только сам сет
+ *   (его формула и cdMods этого сета): снижение КД талантов героя и cdMods других сетов к ним не применяются.
+ *   В игре такому таланту ставится флаг способности CooldownProtected (PFAbilityData::IsCooldownProtected).
  */
 
 export const TALENT_SETS = {
@@ -458,6 +461,8 @@ export const TALENT_SETS = {
 		3: {speedd: 1},
 	},
 	mainNeed: 786,
+	// «Сердце весны» (789): на откат не действуют ни снижение КД талантов, ни чужие сеты (в игре — флаг CooldownProtected)
+	cdProtected: [789],
     testOnly: true,
   },
   setId_89: {
