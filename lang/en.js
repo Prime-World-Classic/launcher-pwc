@@ -3804,7 +3804,7 @@ export const en = {
     htalent_501_description: 'The talent of the Hunter acts on <num>2</num> targets.',
     htalent_502_name: 'Supernova <mana>230</mana> <CD>100</CD>',
     htalent_502_description:
-      'After <num>1</num> sec., it releases a Supernova in the specified direction, which flies to the first enemy hero, causing <fiz>%s</fiz> damage to all enemies on the way.<br>In flight, the Supernova turns towards the enemy hero nearest to its flight line, by at most <num>2°</num> per <num>100</num> m travelled.<br>When colliding with an enemy hero, it causes <fiz>%s</fiz> damage to him.',
+      'After <num>1</num> sec., it releases a Supernova in the specified direction, which flies to the first enemy hero, causing <fiz>%s</fiz> damage to all enemies on the way.<br>In flight, the Supernova turns towards the enemy hero nearest to its flight line, by at most <num>3°</num> per <num>100</num> m travelled.<br>When colliding with an enemy hero, it causes <fiz>%s</fiz> damage to him.',
     htalent_503_name: 'Excess energy',
     htalent_503_description:
       'When colliding with an enemy hero, a Supernova also causes damage to all enemies around - <num>2</num> times less.',
