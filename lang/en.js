@@ -3804,7 +3804,7 @@ export const en = {
     htalent_501_description: 'The talent of the Hunter acts on <num>2</num> targets.',
     htalent_502_name: 'Supernova <mana>230</mana> <CD>100</CD>',
     htalent_502_description:
-      'After <num>1</num> sec., it releases a Supernova in the specified direction, which flies to the first enemy hero, causing <fiz>%s</fiz> damage to all enemies on the way.<br>When colliding with an enemy hero, it causes <fiz>%s</fiz> damage to him.',
+      'After <num>1</num> sec., it releases a Supernova in the specified direction, which flies to the first enemy hero, causing <fiz>%s</fiz> damage to all enemies on the way.<br>In flight, the Supernova turns towards the visible enemy hero nearest to its flight line, by at most <num>1</num>° per 100 m travelled.<br>When colliding with an enemy hero, it causes <fiz>%s</fiz> damage to him.',
     htalent_503_name: 'Excess energy',
     htalent_503_description:
       'When colliding with an enemy hero, a Supernova also causes damage to all enemies around - <num>2</num> times less.',
@@ -3974,7 +3974,7 @@ export const en = {
       '<bronze>Grrr: Thanks to my talent, I attack! all enemies around have <num>5</num> seconds of decreased Stamina and Will by <num>%s</num> (from the greatest of Strength and Intellect) after the moment of reincarnation.</bronze>',
     htalent_564_name: 'The cat from the snuffbox <mana>200</mana> <CD>70</CD>',
     htalent_564_description:
-      'At the specified point on <num>3.5</num>, sec. summons a Snuffbox Cat, which teases the enemy heroes around, forcing them to attack him. The cat can withstand <num>8</num> blows.',
+      'At the specified point on <num>2</num>, sec. summons a Snuffbox Cat, which teases the enemy heroes around, forcing them to attack him. The cat can withstand <num>8</num> blows.',
     htalent_565_name: 'New spring',
     htalent_565_description:
       'The snuffbox cat can withstand <num>8</num> blows, after which it explodes and causes <mag>%s</mag> damage to all enemies around.',
