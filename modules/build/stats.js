@@ -424,10 +424,10 @@ export class StatEngine {
     const stamina = this.total('stoikost');
     const will = this.total('volia');
     const damage = mainAttackParam == 1 ? this.total('sila') : this.total('razum');
-    const attacksPerSecond = Math.min(agility * 0.00365 + 0.49, 2.0);
+    const attacksPerSecond = Math.min(agility * 0.00409 + 0.49, 2.0);
     const crit = clampPct(critFromCunning(cunning) + this.direct('crit'));
     // sPenetrationFromAttackSpeed + sPenetrationFromDexterity
-    const fromAgility = 0.00536 * softCap(agility) - 0.2 - (1.0 - 0.6667 / Math.min(Math.max(attacksPerSecond, 0.702), 2.0));
+    const fromAgility = 0.00536 * softCap(agility) - 0.2 - (1.0 - 0.6667 / Math.min(Math.max(agility * 0.00365 + 0.49, 0.702), 2.0));
     const critBase = clampPct(critFromCunning(cunning));
     const fromCunning = 0.00536 * softCap(cunning) - 0.2 - critBase / (100 + critBase);
     const penetration = Math.max(fromAgility + fromCunning, 0) * 100;

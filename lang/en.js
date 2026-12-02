@@ -2879,7 +2879,7 @@ export const en = {
     htalent_171_description:
       'The hero takes flight on a Unicorn for <num>4</num> sec., becoming invulnerable and immune to control effects. While flying over enemies, deals <mag>%s</mag> damage per second.',
     htalent_172_name: 'Euphoria of Flight',
-    htalent_172_description: 'The Rainbow Flight talent lasts <num>5</num> sec. longer.',
+    htalent_172_description: 'The Rainbow Flight talent lasts <num>3</num> sec. longer.',
     htalent_173_name: 'Enchanted Arrow <mana>80</mana> <CD>8</CD>',
     htalent_173_description:
       "Deals <mag>%s</mag> damage to the first enemy in its path and reduces the target's Health regeneration by <num>50%</num> for <num>5</num> sec.",
@@ -5441,9 +5441,9 @@ export const en = {
     talent_285_name: 'Pillar of Cunning<white> <CD>100</CD></white>',
     talent_285_description:
       '<num>Tactical</num><br><br>For <num>10</num> seconds, creates an area that increases the Cunning of all allied heroes by <num>%s</num>.',
-    talent_286_name: 'Liberation<white> <CD>60</CD></white>',
+    talent_286_name: 'Liberation<white> <CD>150</CD></white>',
     talent_286_description:
-      '<num>Protective</num><br><br>Removes all negative effects from himself or from the specified allied hero and reduces the duration of control effects by <num>40%</num> for <num>3</num> seconds.',
+      '<num>Protective</num><br><br>Removes all negative effects from the hero and grants immunity to crowd control effects for <num>4</num> sec.',
     talent_287_name: 'Space distortion<white> <CD>150</CD></white>',
     talent_287_description:
       '<num>Protective</num><br><br>The talent owner or the specified enemy hero cannot do anything and is invulnerable for <num>2.5</num> sec.',
