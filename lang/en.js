@@ -5444,7 +5444,7 @@ export const en = {
       '<num>Tactical</num><br><br>For <num>10</num> seconds, creates an area that increases the Cunning of all allied heroes by <num>%s</num>.',
     talent_286_name: 'Liberation<white> <CD>150</CD></white>',
     talent_286_description:
-      '<num>Protective</num><br><br>Removes all negative effects from the hero and grants immunity to crowd control effects for <num>4</num> sec.',
+      '<num>Protective</num><br><br>Removes all negative effects from the hero and grants immunity to crowd control effects for <num>4</num> sec. During this time, damage the hero takes from talents is reduced by <num>50%</num>.',
     talent_287_name: 'Space distortion<white> <CD>150</CD></white>',
     talent_287_description:
       '<num>Protective</num><br><br>The talent owner or the specified enemy hero cannot do anything and is invulnerable for <num>2.5</num> sec.',
