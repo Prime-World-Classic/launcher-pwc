@@ -3454,23 +3454,28 @@ body > :has(> #wbuild) .castle-bottom-content {
   bottom: 0;
 }
 
-/* quest items and arrows are sized from this width (cqw) */
+/* quest items and arrows are sized from this width (cqw).
+   The column fills the free height from --quest-top down to the castle menu in the bottom left
+   (.castle-bottom-menu, height max(11vw, 16vh) * 1.1): arrow 41.8 + 8 + 4 items 460 + 8 + arrow 44.9
+   = 562.7cqw, so width = free height / 5.63 */
 .quest {
+  --quest-top: 26cqh;
+  --quest-bottom: calc(max(11vw, 16vh) * 1.1 + 1.5cqh);
   position: absolute;
-  top: 26cqh;
+  top: var(--quest-top);
   left: -0.7cqh;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-flow: column nowrap;
-  width: 6.5cqh;
+  width: clamp(5cqh, (100cqh - var(--quest-top) - var(--quest-bottom)) / 5.63, 10cqh);
   margin: 0 0.5vw;
   container-type: size;
 }
 
-/* the party in two rows is taller: quests start below it */
+/* the party in two rows is taller: quests start below it and get smaller */
 #castle-body:has(.castle-play-lobby[data-rows='2']) .quest {
-  top: 31.5cqh;
+  --quest-top: 31.5cqh;
 }
 
 .quest-item {
