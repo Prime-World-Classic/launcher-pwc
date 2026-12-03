@@ -20,6 +20,11 @@ function formatDate(iso) {
   return date.toLocaleDateString(Lang.target === 'en' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+// 'YYYY-MM-DD' (день по Москве) → «3 ноября 2026 г.»
+function formatDay(day) {
+  return day ? formatDate(`${day}T12:00:00+03:00`) : '';
+}
+
 function fill(text, values) {
   return String(text).replace(/\{(\w+)\}/g, (match, key) => (key in values ? String(values[key]) : match));
 }
@@ -221,13 +226,15 @@ async function renderResults(box, seasonId, isAlive) {
   );
   const rowOf = (row, mine = false) => DOM(
     { style: ['wseason-result', mine ? 'is-mine' : null].filter(Boolean) },
-    DOM({ style: 'wtop-cell' }, String(row.place)),
+    DOM({ style: 'wtop-cell' }, row.place ? String(row.place) : '—'),
     DOM({ style: 'wtop-cell' }, row.nickname || '—'),
     DOM({ style: 'wtop-cell' }, row.after < row.before ? `${row.before} → ${row.after}` : String(row.before)),
     DOM(
       { style: ['wtop-cell', 'wseason-cell-rewards'] },
       row.rewarded && tiers[row.tier]
         ? tierRewards(tiers[row.tier], true)
+        : row.excluded
+        ? DOM({ style: 'wseason-muted' }, Lang.text('seasonNoReward'))
         : DOM({ style: 'wseason-muted', data: { tooltip: fill(Lang.text('seasonFewGamesTooltip'), { n: row.games, min: data.season.minGames }) } }, Lang.text('seasonFewGames')),
     ),
   );
@@ -386,6 +393,9 @@ export async function adminSeasons(back) {
   const plannedEnd = DOM({ tag: 'input', type: 'date', style: 'admin-match3-input', value: season.config.plannedEnd || '' });
   const minGames = DOM({ tag: 'input', type: 'number', min: 0, max: 10000, step: 1, style: 'admin-match3-input', value: season.config.minGames });
   const capHeroes = DOM({ tag: 'input', type: 'checkbox', id: 'admin-season-cap', checked: season.config.capHeroes !== false });
+  // бои, где были два аккаунта одной группы (основной и твинк), ищутся с этой даты до снижения
+  const twinFrom = DOM({ tag: 'input', type: 'date', style: 'admin-match3-input', value: season.config.twinFrom || '' });
+  const excludedBox = DOM({ style: 'wseason-excluded' });
 
   const number = (value, onChange, attrs = {}) => {
     const input = DOM({ tag: 'input', type: 'number', step: 1, style: 'admin-match3-input', value, ...attrs });
@@ -441,7 +451,7 @@ export async function adminSeasons(back) {
         DOM(
           { style: 'wseason-admin-from' },
           number(tier.from, (value) => (tier.from = value), { min: 1000, max: 2799 }),
-          count ? DOM({ style: 'wseason-muted' }, `${count.accounts} акк., наград ${count.rewarded}`) : DOM(),
+          count ? DOM({ style: 'wseason-muted' }, `${count.accounts} акк., наград ${count.rewarded}${count.excluded ? `, без награды ${count.excluded}` : ''}`) : DOM(),
         ),
         DOM({ style: 'wseason-admin-cut' }, mode, number(tier.value, (value) => (tier.value = value), { min: 0, max: 2799 })),
         number(tier.crystal || 0, (value) => (tier.crystal = value), { min: 0, max: 100000 }),
@@ -462,6 +472,7 @@ export async function adminSeasons(back) {
     minGames: Number(minGames.value),
     capHeroes: capHeroes.checked,
     plannedEnd: plannedEnd.value || '',
+    twinFrom: twinFrom.value || '',
     tiers: tiers.map((tier) => ({
       from: Number(tier.from),
       mode: tier.mode,
@@ -479,8 +490,21 @@ export async function adminSeasons(back) {
     plannedEnd.value = season.config.plannedEnd || '';
     minGames.value = season.config.minGames;
     capHeroes.checked = season.config.capHeroes !== false;
+    twinFrom.value = season.config.twinFrom || '';
     if (result.preview) preview = result.preview;
+    drawExcluded();
     drawTiers();
+  };
+
+  // кто остаётся без награды и места из-за боёв своих аккаунтов (по последнему предпросмотру)
+  const drawExcluded = () => {
+    excludedBox.replaceChildren();
+    const list = preview?.excludedList || [];
+    if (!list.length) return;
+    excludedBox.append(
+      DOM({ style: 'admin-match3-group' }, `Без награды и места: ${preview.excluded} (свои аккаунты в одном бою с ${formatDay(season.config.twinFrom)})`),
+      ...list.map((row) => DOM({ style: 'wseason-excluded-row' }, `${row.nickname || '—'} (id ${row.id}) — рейтинг ${row.rating}, таких боёв: ${row.battles}`)),
+    );
   };
 
   const save = async () => {
@@ -502,7 +526,8 @@ export async function adminSeasons(back) {
     status.innerText = 'Считаю аккаунты по ступеням…';
     try {
       adopt(await App.api.request('season', 'admin', { preview: true }));
-      status.innerText = `Предпросмотр: ${preview.accounts} аккаунтов в ступенях, награду получат ${preview.rewarded} (не меньше ${season.config.minGames} боёв с ${formatDate(season.startedAt)})`;
+      status.innerText = `Предпросмотр: ${preview.accounts} аккаунтов в ступенях, награду получат ${preview.rewarded} (не меньше ${season.config.minGames} боёв с ${formatDate(season.startedAt)})`
+        + (season.config.twinFrom ? `, без награды и места из-за своих аккаунтов в одном бою: ${preview.excluded || 0}` : '');
     } catch (error) {
       status.innerText = `Ошибка: ${error}`;
       App.error(error);
@@ -530,7 +555,7 @@ export async function adminSeasons(back) {
         if (job.stage === 'done') {
           const summary = job.summary || {};
           adopt(await App.api.request('season', 'admin', {}));
-          status.innerText = `Сезон ${job.seasonId} закрыт: ${summary.accounts} аккаунтов снижено, наград выдано ${summary.rewarded}, рейтинг героев ограничен у ${summary.heroRows} записей. Открыт сезон ${season.id} — выберите для него награды`;
+          status.innerText = `Сезон ${job.seasonId} закрыт: ${summary.accounts} аккаунтов снижено, наград выдано ${summary.rewarded}, без награды за свои аккаунты в бою ${summary.excluded || 0}, рейтинг героев ограничен у ${summary.heroRows} записей. Открыт сезон ${season.id} — выберите для него награды`;
         }
       }
     }, 1500);
@@ -567,6 +592,9 @@ export async function adminSeasons(back) {
       `Закрыть сезон ${season.id} (с ${formatDate(season.startedAt)}) СЕЙЧАС?`,
       '',
       `Рейтинг аккаунта будет снижен у ${counts.accounts} аккаунтов, награды получат ${counts.rewarded}.`,
+      season.config.twinFrom
+        ? `Без награды и места (основной и твинк в одном бою с ${formatDay(season.config.twinFrom)}): ${counts.excluded || 0}.`
+        : 'Бои своих аккаунтов в одном бою не проверяются.',
       capHeroes.checked ? 'Рейтинг героев будет ограничен рейтингом аккаунта.' : 'Рейтинг героев не меняется.',
       empty ? `Внимание: у ${empty} ступеней нет наград.` : '',
       '',
@@ -625,6 +653,11 @@ export async function adminSeasons(back) {
           DOM({ tag: 'label', style: 'admin-match3-field' }, DOM({ tag: 'span', style: 'admin-match3-label' }, 'Начало сезона (бои считаются с этого дня)'), started),
           DOM({ tag: 'label', style: 'admin-match3-field' }, DOM({ tag: 'span', style: 'admin-match3-label' }, 'Примерный конец (для игроков, можно пусто)'), plannedEnd),
           DOM({ tag: 'label', style: 'admin-match3-field' }, DOM({ tag: 'span', style: 'admin-match3-label' }, 'Боёв за сезон для награды'), minGames),
+          DOM(
+            { tag: 'label', style: 'admin-match3-field' },
+            DOM({ tag: 'span', style: 'admin-match3-label' }, 'Без награды и места, если основной и твинк были в одном бою — с даты (пусто — не проверять)'),
+            twinFrom,
+          ),
         ),
         DOM(
           { style: 'castle-menu-item-checkbox' },
@@ -651,6 +684,7 @@ export async function adminSeasons(back) {
         ),
       ),
       status,
+      excludedBox,
       button('Сохранить', save),
       button('Предпросмотр', runPreview),
       applyButton,

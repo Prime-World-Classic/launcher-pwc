@@ -345,6 +345,7 @@ export const ru = {
     seasonN: 'Сезон {n}',
     seasonFewGames: 'Мало боёв',
     seasonFewGamesTooltip: 'Боёв за сезон: {n}, нужно {min}',
+    seasonNoReward: 'Без награды',
     seasonMore: 'Показать ещё',
     seasonMine: 'Ваш результат',
     topColStars: 'Звёзды',

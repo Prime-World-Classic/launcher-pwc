@@ -19537,6 +19537,21 @@ body:has(.stats-screen) .launcher-restart-quick-tab {
 #wcastle-menu.wseason-admin .castle-menu-item-checkbox label {
   font-size: 1.8cqw;
 }
+/* preview: accounts without reward (main + twink in one battle) */
+.wseason-excluded {
+  align-self: stretch;
+  max-height: 22cqh;
+  overflow-y: auto;
+  margin: 0 2cqw;
+}
+.wseason-excluded:empty {
+  display: none;
+}
+.wseason-excluded-row {
+  font-size: 1.6cqw;
+  color: rgba(255, 200, 180, 0.9);
+  padding: 0.2cqw 0;
+}
 #wcastle-menu.wcastle-menu--quest-bg.admin-match3 .castle-menu-item-button.wseason-danger {
   border-color: rgba(230, 90, 70, 0.9);
   color: rgba(255, 200, 180, 1);

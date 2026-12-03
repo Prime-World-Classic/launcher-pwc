@@ -341,6 +341,7 @@ export const en = {
     seasonN: 'Season {n}',
     seasonFewGames: 'Too few battles',
     seasonFewGamesTooltip: 'Battles this season: {n}, required {min}',
+    seasonNoReward: 'No reward',
     seasonMore: 'Show more',
     seasonMine: 'Your result',
     topColStars: 'Stars',
