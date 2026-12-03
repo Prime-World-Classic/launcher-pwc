@@ -394,9 +394,11 @@ export class Events {
     Chat.setSearchClosed(!data?.enabled);
   }
 
-  // Админ включил/выключил зиму в замке (pw-api castle_settings.winter): при подключении и при смене.
+  // Админ включил/выключил зиму в замке (pw-api castle_settings): при подключении и при смене.
+  // Флаги отдельно для основы (main) и теста (test) — берём свой канал; winter — бэкенд до 2026-12-03.
   static CastleWinter(data) {
-    CastleWinter.setServer(Boolean(data?.winter));
+    const own = App.CURRENT_MM === 'mmtest' ? data?.test : data?.main;
+    CastleWinter.setServer(Boolean(own ?? data?.winter));
   }
 
   static ADMStat(data) {

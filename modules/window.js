@@ -1766,60 +1766,71 @@ export class Window {
     );
   }
 
-  // Замок для всех игроков: зима (castle_settings.winter в pw-api, build.castleWinter).
-  // Бэкенд сразу шлёт пуш CastleWinter всем онлайн; игрок может выключить зиму у себя в настройках.
+  // Замок: зима отдельно для основы и теста (castle_settings.winter / winterTest в pw-api,
+  // build.castleWinter {main, test}). Бэкенд сразу шлёт пуш CastleWinter всем онлайн, лаунчер
+  // берёт флаг своего канала (mm/mmtest); игрок может выключить зиму у себя в настройках.
   static async adminCastle() {
-    let winter = false;
+    let state = { main: false, test: false };
     let loaded = false;
     try {
-      winter = Boolean((await App.api.request('build', 'castleWinter', {}))?.winter);
-      loaded = true;
+      const response = await App.api.request('build', 'castleWinter', {});
+      // бэкенд до 2026-12-03 отдаёт только winter — это был флаг теста
+      state = { main: Boolean(response?.main), test: Boolean(response?.test ?? response?.winter) };
+      loaded = 'main' in (response || {});
     } catch (error) {
       App.error(error);
     }
 
-    const winterToggle = DOM({
-      tag: 'input',
-      domaudio: domAudioPresets.defaultSelect,
-      type: 'checkbox',
-      id: 'admin-castle-winter',
-      checked: winter,
-      event: [
-        'change',
-        async (e) => {
-          const input = e.target;
-          const enable = input.checked;
-          if (!window.confirm(`${enable ? 'ВКЛЮЧИТЬ' : 'ВЫКЛЮЧИТЬ'} зиму в замке для всех игроков?`)) {
-            input.checked = !enable;
-            return;
-          }
-          input.disabled = true;
-          try {
-            const response = await App.api.request('build', 'castleWinter', { winter: enable });
-            input.checked = Boolean(response?.winter);
-          } catch (error) {
-            input.checked = !enable;
-            App.error(error);
-          }
-          input.disabled = false;
-        },
-      ],
-    });
-    winterToggle.disabled = !loaded;
+    const toggles = {};
+    const makeToggle = (channel, title) => {
+      const toggle = DOM({
+        tag: 'input',
+        domaudio: domAudioPresets.defaultSelect,
+        type: 'checkbox',
+        id: `admin-castle-winter-${channel}`,
+        checked: state[channel],
+        event: [
+          'change',
+          async (e) => {
+            const input = e.target;
+            const enable = input.checked;
+            if (!window.confirm(`${enable ? 'ВКЛЮЧИТЬ' : 'ВЫКЛЮЧИТЬ'} зиму в замке — ${title}?`)) {
+              input.checked = !enable;
+              return;
+            }
+            input.disabled = true;
+            try {
+              const response = await App.api.request('build', 'castleWinter', { [channel]: enable });
+              for (const key of ['main', 'test']) toggles[key].checked = Boolean(response?.[key]);
+            } catch (error) {
+              input.checked = !enable;
+              App.error(error);
+            }
+            input.disabled = false;
+          },
+        ],
+      });
+      toggle.disabled = !loaded;
+      toggles[channel] = toggle;
+      return DOM(
+        { style: 'castle-menu-item-checkbox' },
+        toggle,
+        DOM({ tag: 'label', for: `admin-castle-winter-${channel}` }, `Зима в замке — ${title}`),
+      );
+    };
 
     return DOM(
       { id: 'wcastle-menu' },
       DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, 'Замок')),
       DOM(
         { style: 'castle-menu-items' },
-        DOM(
-          { style: 'castle-menu-item-checkbox' },
-          winterToggle,
-          DOM({ tag: 'label', for: 'admin-castle-winter' }, 'Зима в замке у всех игроков'),
-        ),
+        makeToggle('main', 'основа'),
+        makeToggle('test', 'тест'),
         DOM(
           { style: 'castle-menu-text' },
-          'Снег у замков Адорнии и Доктов. Игрок может выключить зиму у себя: настройки замка → «Зима в замке».',
+          loaded
+            ? 'Снег у замков Адорнии и Доктов. Основа — лаунчер игроков, тест — лаунчер тестеров. Игрок может выключить зиму у себя: настройки замка → «Зима в замке».'
+            : 'Бэкенд ещё не обновлён (нет раздельной зимы для основы и теста) — нужен деплой pw-api.',
         ),
         DOM(
           {
