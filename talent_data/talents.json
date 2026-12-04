@@ -5640,8 +5640,12 @@
   },
   "582": {
     "txtNum": "12,0,dopdam",
-    "stats": "",
-    "statsRefine": ""
+    "stats": {
+      "ph": "2.6"
+    },
+    "statsRefine": {
+      "ph": "0.4"
+    }
   },
   "583": {
     "txtNum": "20,2,dopdam",

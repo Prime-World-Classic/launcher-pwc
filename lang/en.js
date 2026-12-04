@@ -6295,7 +6295,7 @@ export const en = {
       'All the enemies around the talent target <tn>Insidious Flame</tn> deals <num>10%</num> less damage to targets outside the area of effect.<br> <br> <gray>Set</gray> <orange-d>"Insidious flame"</orange-d>',
     talent_582_name: "Predator's Superiority",
     talent_582_description:
-      'Monsters receive additional <num>%s</num> <red-d>net damage</red-d> from the hero\'s attacks. Attacking them, the hero replenishes <num>12</num> Health and <num>3</num> Energy in <num>3</num> seconds.<br>Finishing them off, the hero gets <prime>7</prime>. <br><br><pritok>This talent is a prime influx talent. The total received prime from such talents cannot exceed <prime>1000</prime>.</pritok><br> <br> <gray>Set</gray> <orange-d>"Absolute superiority"</orange-d>',
+      'Monsters receive additional <num>%s</num> <red-d>net damage</red-d> from the hero\'s attacks. Attacking them, the hero replenishes <num>12</num> Health and <num>3</num> Energy in <num>3</num> seconds.<br>Finishing them off, the hero gains <num>0.1</num> to the higher of Agility or Cunning. The maximum total increase is <num>6</num><br> <br> <gray>Set</gray> <orange-d>"Absolute superiority"</orange-d>',
     talent_583_name: 'Forest Rage',
     talent_583_description:
       'Talent <orange-d>Forest symbol</orange-d> additionally deals <mag>%s</mag> damage. The damage is distributed evenly across the set targets affected by the class ability.<br> <br> <gray>Set</gray> <orange-d>"Forest symbol"</orange-d>',
