@@ -8,6 +8,8 @@ import { Castle } from './castle.js';
 
 // Ферма замка: три ресурсных здания (light_farm, heavy_farm, food_farm), их
 // постройка, улучшение и сбор, кошелёк ресурсов в правом верхнем углу.
+// «Ёлочка» (pine_tree) — такое же здание фермы, но копит кристаллы прайма
+// (user.crystal, счётчик View.castleTotalCrystal): один уровень, ставится бесплатно.
 // Правила, цены и производство считает бэкенд (pw-api objects/farm.js,
 // методы farm.state/build/upgrade/collect); здесь — только показ и досчёт
 // накопления по часам между ответами сервера.
@@ -19,7 +21,10 @@ import { Castle } from './castle.js';
 //   * стоит в castle-farm.cfg, но не построено (старые раскладки, где фермы были
 //     бесплатными) — убирается из замка, пока его не купят.
 export class CastleFarm {
-  static BUILDINGS = { light_farm: 'resource1', heavy_farm: 'resource2', food_farm: 'resource3' };
+  static BUILDINGS = { light_farm: 'resource1', heavy_farm: 'resource2', food_farm: 'resource3', pine_tree: 'crystal' };
+
+  // кристаллы прайма (не ресурс фермы: склад их не ограничивает)
+  static CRYSTAL = 'crystal';
 
   static RESOURCES = ['resource1', 'resource2', 'resource3'];
 
@@ -72,7 +77,7 @@ export class CastleFarm {
 
   static iconUrl(resource) {
     if (resource === 'gold') return 'content/img/farm/gold_bag.png';
-    if (resource === 'silver' || resource === 'golden_age') return `content/img/farm/${resource}.png`;
+    if (resource === 'silver' || resource === 'golden_age' || resource === CastleFarm.CRYSTAL) return `content/img/farm/${resource}.png`;
     return `content/img/farm/${CastleFarm.ICONS[CastleFarm.faction()][resource]}.png`;
   }
 
@@ -80,6 +85,7 @@ export class CastleFarm {
     if (resource === 'gold') return Lang.text('farmGold');
     if (resource === 'silver') return Lang.text('farmSilver');
     if (resource === 'golden_age') return Lang.text('farmGoldenAge');
+    if (resource === CastleFarm.CRYSTAL) return Lang.text('farmCrystal');
     return Lang.text(`farm_${resource}_${CastleFarm.faction()}`);
   }
 
@@ -198,6 +204,7 @@ export class CastleFarm {
   static selectionError(name) {
     if (!CastleFarm.isPaid(name)) return '';
     if (!CastleFarm.state) return Lang.text('farmUnavailable');
+    if (CastleFarm.isFarm(name) && !CastleFarm.building(name)) return Lang.text('farmUnavailable');
     if (CastleFarm.needsPurchase(name) && !CastleFarm.affordable(CastleFarm.buildPrice(name))) return Lang.text('farmNotEnough');
     return '';
   }
@@ -288,6 +295,7 @@ export class CastleFarm {
       CastleFarm.apply(state);
       const amount = Number(state?.collected?.amount) || 0;
       if (amount > 0) {
+        if (CastleFarm.BUILDINGS[name] === CastleFarm.CRYSTAL) CastleFarm.showCrystals(state?.wallet?.crystal);
         Sound.play(SOUNDS_LIBRARY.GOLD_COINS, { id: 'ui-farm-collect', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) * 0.55 });
         CastleFarm.flyout(name, CastleFarm.BUILDINGS[name], amount);
       }
@@ -295,6 +303,19 @@ export class CastleFarm {
       App.error(CastleFarm.errorText(error));
     } finally {
       CastleFarm.busy.delete(name);
+    }
+  }
+
+  // Кристаллы прайма после сбора с «Ёлочки» — в общий счётчик замка (его же
+  // обновляют магазин, ярмарка и «3 в ряд»). view.js — по требованию: он сам
+  // импортирует этот модуль.
+  static async showCrystals(value) {
+    if (!Number.isFinite(Number(value))) return;
+    try {
+      const { View } = await import('./view.js');
+      if (View.castleTotalCrystal?.firstChild) View.castleTotalCrystal.firstChild.innerText = Number(value);
+    } catch (error) {
+      console.error('farm crystals', error);
     }
   }
 
@@ -553,7 +574,13 @@ export class CastleFarm {
     element.querySelector('.farm-panel-price')?.remove();
     element.classList.remove('castle-building-item-expensive');
     if (!CastleFarm.state || element.classList.contains('castle-building-item-taken')) return;
+    if (CastleFarm.isFarm(name) && !CastleFarm.building(name)) return; // старый бэкенд
     const price = CastleFarm.buildPrice(name);
+    if (!CastleFarm.owned(name) && price && !Object.keys(price).length && name !== CastleFarm.STORAGE) {
+      element.append(DOM({ style: ['farm-panel-price', 'farm-panel-owned'] }, Lang.text('farmBuildFree')));
+      element.dataset.tooltip = Lang.text('farmBuildFreeTooltip');
+      return;
+    }
     if (CastleFarm.owned(name) || !Object.keys(price || {}).length) {
       element.append(DOM({ style: ['farm-panel-price', 'farm-panel-owned'] }, Lang.text('farmPlaceFree')));
       element.dataset.tooltip = Lang.text('farmPlaceFreeTooltip');
@@ -769,10 +796,11 @@ export class CastleFarm {
     q('[data-metric="duration"]').textContent = Lang.text('farmHours').replace('{n}', Math.round((capacity / (rate || 1)) * 10) / 10);
 
     const max = b.level >= b.maxLevel;
+    const single = b.maxLevel <= 1; // «Ёлочка»: один уровень, улучшать нечего
     const upgrade = q('.farm-upgrade');
     const canUpgrade = built && !max && CastleFarm.affordable(b.price) && !CastleFarm.busy.has(name);
     upgrade.disabled = !canUpgrade;
-    upgrade.hidden = !built;
+    upgrade.hidden = !built || single;
     // подсказка «+»: перерисовываем только при смене уровня или кошелька (окно тикает раз в секунду)
     const tipKey = `${b.level}|${JSON.stringify(b.price)}|${JSON.stringify(CastleFarm.state?.wallet)}`;
     const tip = q('.farm-upgrade-tip');
@@ -784,7 +812,7 @@ export class CastleFarm {
       );
     }
     const upgradeRow = q('.farm-dialog-upgrade');
-    upgradeRow.hidden = !built;
+    upgradeRow.hidden = !built || single;
     if (built) {
       q('.farm-dialog-upgrade-label').textContent = max
         ? Lang.text('farmMaxLevel')
@@ -855,7 +883,7 @@ export class CastleFarm {
 
   static audit = null;
 
-  static AUDIT_CURRENCIES = ['gold', 'resource1', 'resource2', 'resource3'];
+  static AUDIT_CURRENCIES = ['gold', 'resource1', 'resource2', 'resource3', 'crystal'];
 
   static amounts(row, signed = true) {
     const items = CastleFarm.AUDIT_CURRENCIES.filter((currency) => Number(row?.[currency]));
@@ -1103,6 +1131,7 @@ export class CastleFarm {
 
   // Числа превью — опорные точки бэкенда (1 и 10 уровень, −35%), цены — оригинал.
   static previewRow(name, level, ageHours) {
+    if (CastleFarm.BUILDINGS[name] === CastleFarm.CRYSTAL) return { level: 1, collectedAt: Date.now() - ageHours * 3600000, rate: 1, capacity: 8 };
     const rate = (level >= 10 ? 250 : 23 + ((250 - 23) * (level - 1)) / 9) * 0.65;
     return { level, collectedAt: Date.now() - ageHours * 3600000, rate, capacity: Math.floor(rate * 8) };
   }
@@ -1114,6 +1143,7 @@ export class CastleFarm {
       light_farm: null,
       heavy_farm: CastleFarm.previewRow('heavy_farm', 5, 9),
       food_farm: CastleFarm.previewRow('food_farm', 10, 3),
+      pine_tree: null,
     };
     CastleFarm.apply(CastleFarm.previewState());
   }
@@ -1123,6 +1153,7 @@ export class CastleFarm {
       light_farm: [{ resource3: 35 }, { resource1: 15, resource3: 20 }],
       heavy_farm: [{ resource1: 50 }, { resource1: 30, resource3: 20 }],
       food_farm: [{ resource1: 25 }, { resource1: 20 }],
+      pine_tree: [{}, null],
     };
     const buildings = {};
     for (const [name, resource] of Object.entries(CastleFarm.BUILDINGS)) {
@@ -1132,7 +1163,7 @@ export class CastleFarm {
       buildings[name] = {
         resource,
         level,
-        maxLevel: 180,
+        maxLevel: resource === CastleFarm.CRYSTAL ? 1 : 180,
         price: PRICES[name][Math.min(level, 1)],
         nextRate: Math.round(next.rate),
         nextCapacity: next.capacity,

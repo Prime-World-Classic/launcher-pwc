@@ -289,6 +289,9 @@ export class Castle {
 
     // Мини-игра «Мастерская свитков» (Easel из PW: Buildings/A|B/MiniGame)
     'easel',
+
+    // «Ёлочка» (PineTree из Unity-замка PW: меш christmas_12_*, атлас textures/build/pine_tree)
+    'pine_tree',
   ];
 
   static defaultPlacedBuildings = [
@@ -516,6 +519,7 @@ export class Castle {
     ['banana_palm_ad', 'banana_palm_doct'],
     ['coconut_palm_ad', 'coconut_palm_doct'],
     ['easel_ad', 'easel_doct'],
+    ['pine_tree_ad', 'pine_tree_doct'],
   ];
 
   // Категории в панели построек (View.renderCastleBuildingTypesToolbar) — вкладки оригинального замка
@@ -549,6 +553,8 @@ export class Castle {
     dog: 'services',
     unicorn: 'services',
     easel: 'services',
+
+    pine_tree: 'production',
   };
 
   // Здания первых четырёх вкладок (для героев, производство, развитие, услуги) — в одном экземпляре;

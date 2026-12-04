@@ -14,6 +14,10 @@ export class CastleBuildingsEvents {
   static food_farm() {
     CastleFarm.openInfo('food_farm');
   }
+  // «Ёлочка»: копит кристаллы прайма
+  static pine_tree() {
+    CastleFarm.openInfo('pine_tree');
+  }
   // склад ресурсов: лимит и его улучшение
   static storage() {
     CastleFarm.openInfo('storage');
