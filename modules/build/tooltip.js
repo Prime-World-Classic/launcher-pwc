@@ -268,7 +268,9 @@ export class Tooltip {
     const nodes = this.view.querySelectorAll('cd');
     if (!nodes.length) return;
     const delta = Number.isFinite(Number(talent?.id)) ? Sets.cooldownDelta(talent.id, this.ed.effectiveBody()) : 0;
-    const pct = Math.max(0, Math.min(TALENT_COOLDOWN_PCT_MAX, Number(this.ed.engine.total('speedtal')) || 0));
+    // cdProtected (sets.list.js): «−% КД талантов» на откат не действует, как в игре (флаг способности CooldownProtected)
+    const pct = Number.isFinite(Number(talent?.id)) && Sets.isCooldownProtected(talent.id) ? 0
+      : Math.max(0, Math.min(TALENT_COOLDOWN_PCT_MAX, Number(this.ed.engine.total('speedtal')) || 0));
     if (pct <= 0 && delta === 0) return;
     const format = (value) => {
       const rounded = Math.round(Number(value) * 10) / 10;

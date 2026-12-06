@@ -7,6 +7,20 @@ import * as mat4 from './glMatrix/mat4.js';
 // затем тонмаппинг + FXAA в экран с переносом глубины — прозрачные объекты рисуются как раньше (forward).
 // WebGL1 + расширения (WEBGL_draw_buffers, WEBGL_depth_texture, half float, EXT_frag_depth); без них
 // замок рисуется старым путём, без точечных источников.
+// «Ёлочка»: свет от кристалла на верхушке и гирлянды — свои источники вместо автоматических
+// (из десятков огоньков вышло бы слишком много источников). Координаты — локальные здания.
+const PINE_TREE_LIGHTS = {
+  auto: false,
+  add: [
+    { pos: [0, 73.5, 0], color: [0.35, 0.9, 1], radius: 26, intensity: 2.2, flicker: 0.08 },
+    { pos: [9, 40, 6], color: [1, 1, 1], radius: 18, intensity: 1.3, garland: 0 },
+    { pos: [-8, 46, 7], color: [1, 1, 1], radius: 16, intensity: 1.2, garland: 1 },
+    { pos: [-7, 38, -8], color: [1, 1, 1], radius: 17, intensity: 1.2, garland: 2 },
+    { pos: [6, 52, -6], color: [1, 1, 1], radius: 15, intensity: 1.3, garland: 3 },
+    { pos: [2, 60, 4], color: [1, 1, 1], radius: 13, intensity: 1.1, garland: 4 },
+  ],
+};
+
 export class CastleLighting {
   static supported = false;
   static checked = false;
@@ -30,6 +44,26 @@ export class CastleLighting {
   static nightLevel = 0;
   static dayLevel = 0; // доля силы источников днём
   static intensityScale = 1;
+
+  // WebGL-контекст потерян и возвращён (Castle.recoverContext): старые программы, буферы и цели
+  // недействительны — забываем их, init создаст заново.
+  static reset() {
+    CastleLighting.supported = false;
+    CastleLighting.checked = false;
+    CastleLighting.ext = {};
+    CastleLighting.width = 0;
+    CastleLighting.height = 0;
+    CastleLighting.gbufferFBO = null;
+    CastleLighting.lightFBO = null;
+    CastleLighting.hdrTexture = null;
+    CastleLighting.albedoTexture = null;
+    CastleLighting.normalTexture = null;
+    CastleLighting.depthTexture = null;
+    CastleLighting.lightProgram = null;
+    CastleLighting.compositeProgram = null;
+    CastleLighting.lightBuffer = null;
+    CastleLighting.quadBuffer = null;
+  }
 
   static init(gl) {
     if (CastleLighting.checked) return CastleLighting.supported;
@@ -313,8 +347,30 @@ export class CastleLighting {
   static maxRadius = 45;
   static defaultIntensity = 1.6;
 
-  // Поправки по зданиям: { 'ad:tavern': { scale, add: [{ pos (локальные), color, radius, intensity, flicker }], skip: true } }
-  static buildingLightOverrides = {};
+  // Гирлянда «Ёлочки»: 5 цветов по кругу, шаг GARLAND_STEP секунд; группа N огоньков (и её
+  // источник света) на шаге k горит цветом (k + N) % 5 — цвета перескакивают вдоль гирлянды.
+  static GARLAND_COLORS = [
+    [1, 0.2, 0.16], // красный
+    [1, 0.8, 0.16], // жёлтый
+    [0.24, 1, 0.35], // зелёный
+    [0.27, 0.55, 1], // синий
+    [1, 0.31, 0.82], // розовый
+  ];
+  static GARLAND_STEP = 0.6;
+
+  static garlandColor(group) {
+    const colors = CastleLighting.GARLAND_COLORS;
+    const step = Math.floor(performance.now() / 1000 / CastleLighting.GARLAND_STEP);
+    return colors[(step + group) % colors.length];
+  }
+
+  // Поправки по зданиям: { 'ad:tavern': { scale, add: [{ pos (локальные), color, radius, intensity, flicker, garland }], skip: true, auto: false } };
+  // auto: false — без источников из свечений здания, только add; garland — группа огоньков
+  // гирлянды, цвет источника меняется вместе с ней (garlandColor).
+  static buildingLightOverrides = {
+    'doct:pine_tree': PINE_TREE_LIGHTS,
+    'ad:pine_tree': PINE_TREE_LIGHTS,
+  };
 
   // Локальные (до поворота/сдвига здания) источники каждого здания сцены
   static buildTemplates(castle) {
@@ -332,7 +388,7 @@ export class CastleLighting {
         const glow = CastleLighting.glowOf(castle, obj);
         if (glow) glows.push(glow);
       }
-      const lights = CastleLighting.clusterGlows(glows);
+      const lights = override.auto === false ? [] : CastleLighting.clusterGlows(glows);
       for (const l of lights) l.intensity *= override.scale ?? 1;
       for (const a of override.add || []) lights.push({ intensity: CastleLighting.defaultIntensity, flicker: 0, ...a });
       templates[name] = lights;
@@ -413,7 +469,7 @@ export class CastleLighting {
         vec3.transformMat4(p, l.pos, rot);
         lights.push({
           pos: [p[0] + b.translation[0], p[1] + b.translation[1], p[2] + b.translation[2]],
-          color: l.color,
+          color: l.garland != null ? CastleLighting.garlandColor(l.garland) : l.color,
           radius: l.radius,
           intensity: l.intensity,
           flicker: l.flicker,

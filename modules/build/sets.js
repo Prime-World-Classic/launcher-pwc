@@ -73,6 +73,7 @@ export class Sets {
           mainNeed: Number(set.mainNeed) || 0,
           addRules: normalizeAddStats(set.addStats),
           cdRules: normalizeCdMods(set.cdMods),
+          cdProtected: (Array.isArray(set.cdProtected) ? set.cdProtected : []).map((id) => Math.abs(Number(id))).filter((id) => id > 0),
           testOnly: Boolean(set.testOnly),
           popularityId: Number(/^setId_(\d+)$/i.exec(set.key || '')?.[1]) || 0,
         };
@@ -130,8 +131,11 @@ export class Sets {
     const ids = new Set();
     for (const talent of installed) if (talent) ids.add(Math.abs(Number(talent.id)));
     if (!(target > 0) || !ids.size) return 0;
+    const isProtected = Sets.isCooldownProtected(target);
     let delta = 0;
     for (const set of Sets.list()) {
+      // откат защищённого таланта меняет только его собственный сет
+      if (isProtected && !set.cdProtected.includes(target)) continue;
       let count = 0;
       for (const id of set.ids) if (ids.has(Math.abs(id))) count++;
       if (count <= 0) continue;
@@ -143,5 +147,11 @@ export class Sets {
       }
     }
     return delta;
+  }
+
+  // Талант из cdProtected какого-либо сета: снижение КД талантов героя и чужие сеты на его откат не действуют
+  static isCooldownProtected(talentId) {
+    const id = Math.abs(Number(talentId));
+    return id > 0 && Sets.list().some((set) => set.cdProtected.includes(id));
   }
 }

@@ -1,3 +1,4 @@
+import { TrainingBots } from './trainingBots.js';
 import { DOM } from './dom.js';
 import { Lang } from './lang.js';
 import { CastleNAVBAR } from './castleNavBar.js';
@@ -17,6 +18,7 @@ import { Sound } from './sound.js';
 import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { domAudioPresets } from './domAudioPresets.js';
 import { Castle } from './castle.js';
+import { CastleWinter } from './castleWinter.js';
 import { Window } from './window.js';
 import { Settings } from './settings.js';
 import { HeroFrame } from './heroFrame.js';
@@ -292,6 +294,15 @@ export class Events {
     View.refreshCastlePlayOnly(data).catch((error) => App.error(error));
   }
   
+  // Боты тренировки, заданные лидером пати (pw-api trainingBots.js)
+  static PTrainingBots(data) {
+    if (!data || !('id' in data)) return;
+    TrainingBots.setPartySettings(data.id, data);
+    // свой же аккаунт в другом лаунчере (или эхо своего пуша): принять, а не перебивать
+    View.adoptTrainingBotsAsLeader(data.id);
+    View.syncCastleTrainingBots();
+  }
+
   static PMode(data) {
     if (!data || !('mode' in data)) {
       return;
@@ -300,6 +311,8 @@ export class Events {
   }
 
   static PHero(data) {
+    // боты тренировки не повторяют героев команды — пересчёт после смены портрета
+    setTimeout(() => View.syncCastleTrainingBots(), 0);
     let find = document.getElementById(`PP${data.id}`);
 
     if (find) {
@@ -347,6 +360,9 @@ export class Events {
       find.children[2].classList.replace('party-middle-item-not-ready', 'party-middle-item-ready');
 
       find.children[2].classList.replace('castle-party-middle-item-not-ready', 'castle-party-middle-item-ready');
+
+      // «Подтвердить» → «Готов!»: подпись короче, поля кнопки — снова обычные
+      View.fitCastlePartyLabels(find.closest('.castle-play-lobby'));
     }
   }
 
@@ -376,6 +392,13 @@ export class Events {
   static MMSearchState(data) {
     if (data?.mm && data.mm !== App.CURRENT_MM) return;
     Chat.setSearchClosed(!data?.enabled);
+  }
+
+  // Админ включил/выключил зиму в замке (pw-api castle_settings): при подключении и при смене.
+  // Флаги отдельно для основы (main) и теста (test) — берём свой канал; winter — бэкенд до 2026-12-03.
+  static CastleWinter(data) {
+    const own = App.CURRENT_MM === 'mmtest' ? data?.test : data?.main;
+    CastleWinter.setServer(Boolean(own ?? data?.winter));
   }
 
   static ADMStat(data) {

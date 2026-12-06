@@ -424,10 +424,10 @@ export class StatEngine {
     const stamina = this.total('stoikost');
     const will = this.total('volia');
     const damage = mainAttackParam == 1 ? this.total('sila') : this.total('razum');
-    const attacksPerSecond = Math.min(agility * 0.00365 + 0.49, 2.0);
+    const attacksPerSecond = Math.min(agility * 0.00409 + 0.49, 2.0);
     const crit = clampPct(critFromCunning(cunning) + this.direct('crit'));
     // sPenetrationFromAttackSpeed + sPenetrationFromDexterity
-    const fromAgility = 0.00536 * softCap(agility) - 0.2 - (1.0 - 0.6667 / Math.min(Math.max(attacksPerSecond, 0.702), 2.0));
+    const fromAgility = 0.00536 * softCap(agility) - 0.2 - (1.0 - 0.6667 / Math.min(Math.max(agility * 0.00365 + 0.49, 0.702), 2.0));
     const critBase = clampPct(critFromCunning(cunning));
     const fromCunning = 0.00536 * softCap(cunning) - 0.2 - critBase / (100 + critBase);
     const penetration = Math.max(fromAgility + fromCunning, 0) * 100;
@@ -435,8 +435,8 @@ export class StatEngine {
       damage: [Math.round(damage * attackModifier * 0.9), Math.round(damage * attackModifier * 1.1)],
       physical: mainAttackParam == 1,
       punching: `${Math.round(penetration)}%`,
-      protectionBody: `${Math.round((0.00536 * (stamina + will * 0.15) - 0.2) * 100)}%`,
-      protectionSpirit: `${Math.round((0.00536 * (will + stamina * 0.15) - 0.2) * 100)}%`,
+      protectionBody: `${Math.round((0.00536 * (stamina + will * 0.25) - 0.2) * 100)}%`,
+      protectionSpirit: `${Math.round((0.00536 * (will + stamina * 0.25) - 0.2) * 100)}%`,
       critProb: `${Math.round(crit)}%`,
       attackSpeed: String(Math.round(Math.max(attacksPerSecond, 0.01) * 100.0) / 100.0),
     };

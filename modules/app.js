@@ -31,8 +31,8 @@ export class App {
   // PW_VERSION обязан совпадать с версией модели того режима, в который идёт
   // клиент: mm ↔ objects/mm.model.js, mmtest ↔ objects/mmtest.model.js
   // (`this.version`) — иначе каждый mm-запрос даёт «Вышло обновление …».
-  // С 2.16.0 обе модели одной версии (сейчас 3.1.1).
-  static PW_VERSION = '3.1.1';
+  // С 2.16.0 обе модели одной версии (сейчас 3.2.0).
+  static PW_VERSION = '3.2.0';
 
   // Режим матчмейкинга — по манифесту (clientChannel.js): тестовая сборка
   // (package.json.name с «Dev») → mmtest, публичная → mm. До 2026-10-19 значение
@@ -456,6 +456,10 @@ export class App {
     // Castle.weather.setMode('rain'), вернуть расписание — Castle.weather.clearOverride()
     const weatherParam = params.get('previewWeather');
     if (weatherParam) Castle.weather.setMode(weatherParam);
+    // ?previewWinter=1|0 — зима в замке (CastleWinter) без флага админа
+    const winterParam = params.get('previewWinter');
+    // динамический импорт: статический из app.js меняет порядок модулей в цикле app ↔ settings
+    if (winterParam !== null) (await import('./castleWinter.js')).CastleWinter.override = winterParam !== '0';
     // DEV-хук только для ?previewCastle=1 (localhost): камерой нужно позировать со стороны
     // стенда/консоли — модули ES-скоупа странице иначе недоступны.
     window.__castlePreview = Castle;

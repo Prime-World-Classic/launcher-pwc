@@ -7267,10 +7267,16 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   margin-bottom: 0.25cqw;
   box-sizing: border-box;
   cursor: var(--cursor-pointer);
+  /* filter у строки есть всегда, наведение меняет только его значение. Переход
+     filter: none -> brightness() делает строку содержащим блоком и пересчитывает
+     раскладку всего списка (~20 мс). При прокрутке колесом строки уезжают из-под
+     курсора, наведение меняется почти каждый кадр, и прокрутка шла рывками */
+  filter: brightness(1);
   transition: filter 0.12s ease;
   border-radius: 0.85cqw;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 5.4cqw;
+  /* без content-visibility: auto — в списке всего 100 строк, а при прокрутке каждая
+     строка, входящая в экран или уходящая с него, пересчитывала раскладку списка
+     (~9 мс на кадр даже на сильном ПК) */
 }
 
 .wtop-table-row:hover {
@@ -8277,6 +8283,93 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   object-fit: contain;
 }
 
+/* Reply quote (Telegram-like): original author + first line above the reply text.
+   Bar and nickname use the author's chat nickname colour. */
+.chat-reply-quote {
+  --reply-color: rgb(250, 229, 108);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.25cqh 0 0.3cqh;
+  padding: 0.2cqh 0.8cqh 0.25cqh 0.7cqh;
+  border-left: 0.3cqh solid var(--reply-color);
+  border-radius: 0.4cqh;
+  background: color-mix(in srgb, var(--reply-color) 13%, transparent);
+  font-size: 1.4cqh;
+  line-height: 1.3;
+  overflow: hidden;
+  cursor: var(--cursor-pointer);
+  transition: background-color 0.15s ease-out;
+}
+
+.chat-reply-quote:hover {
+  background: color-mix(in srgb, var(--reply-color) 22%, transparent);
+}
+
+.chat-reply-quote--star {
+  --reply-color: #ffd06a;
+}
+
+.chat-reply-quote--helper {
+  --reply-color: #48d1cc;
+}
+
+.chat-reply-quote--administration {
+  --reply-color: rgb(255, 136, 0);
+}
+
+.chat-reply-quote--owner {
+  --reply-color: rgb(255, 50, 0);
+}
+
+.chat-reply-nick,
+.chat-reply-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-reply-nick {
+  font-weight: 600;
+  color: var(--reply-color);
+}
+
+.chat-reply-text {
+  color: rgba(240, 240, 230, 0.78);
+}
+
+.chat-reply-text--missing {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* Own bubble: quote on top, text below it, author row at the bottom. */
+.chat-msg--own.chat-msg--reply > .chat-reply-quote {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: auto;
+}
+
+.chat-msg--own.chat-msg--reply > .chat-msg-text {
+  grid-row: 2;
+}
+
+.chat-msg--own.chat-msg--reply > :is(.chat-flag, .chat-source-icon, .chat-star, .chat-msg-nick, .chat-msg-time) {
+  grid-row: 3;
+}
+
+/* Reply being composed: the same quote in the banner above the input. */
+.chat-compose-banner > .chat-reply-quote {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+
 .chat-msg-picture--loading .chat-msg-picture-img,
 .chat-msg-picture--failed .chat-msg-picture-img {
   visibility: hidden;
@@ -8422,6 +8515,36 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 
 .chat-tab-count:empty {
   display: none;
+}
+
+/* Unread replies to me: the count left of the tabs, click jumps to the next one (oldest first) */
+.chat .chat-replies {
+  flex: none;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.6cqh;
+  height: 2.6cqh;
+  padding: 0 0.6cqh;
+  border: 0.12cqh solid rgba(110, 235, 160, 0.75);
+  border-radius: 999px;
+  background: rgba(70, 200, 130, 0.28);
+  color: #c9ffe0;
+  font-size: 1.35cqh;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 0 0.8cqh rgba(70, 200, 130, 0.45);
+  transition: background-color 0.15s ease-out;
+}
+
+.chat .chat-replies:hover {
+  background: rgba(70, 200, 130, 0.45);
+}
+
+.chat .chat-replies.chat-replies--visible {
+  display: inline-flex;
 }
 
 /* Only one feed is visible: the general one or the team one */
@@ -9660,6 +9783,33 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   background-size: contain;
   background-position: center;
 }
+
+/* talent kind: coloured plate under a slightly smaller icon, one colour per kind in the duel
+   (data-kind from game.js). Colour is the main cue, so similar icons are easy to tell apart.
+   The rim is an inset shadow in the plate margin: it never covers the icon. */
+.game-unit-item.m3d-cell[data-kind] {
+  --k-light: #ff7a6b;
+  --k-mid: #b3261e;
+  --k-dark: #3d0907;
+  border-radius: 24cqh;
+  background-image:
+    var(--talent),
+    radial-gradient(circle at 50% 38%, var(--k-light) 0%, var(--k-mid) 52%, var(--k-dark) 100%);
+  background-size: 80%, 100%;
+  background-position: center;
+  box-shadow:
+    inset 0 0 0 2.5cqh color-mix(in srgb, var(--k-light) 70%, white),
+    inset 0 0 0 5cqh rgba(0, 0, 0, 0.35),
+    0 1cqh 3cqh rgba(0, 0, 0, 0.55);
+}
+
+.game-unit-item.m3d-cell[data-kind='1'] { --k-light: #7cbcff; --k-mid: #1f5fc4; --k-dark: #0a1c45; }
+.game-unit-item.m3d-cell[data-kind='2'] { --k-light: #8af07e; --k-mid: #279434; --k-dark: #08310e; }
+.game-unit-item.m3d-cell[data-kind='3'] { --k-light: #ffe680; --k-mid: #c99612; --k-dark: #463004; }
+.game-unit-item.m3d-cell[data-kind='4'] { --k-light: #d9a6ff; --k-mid: #7a33c4; --k-dark: #260a45; }
+.game-unit-item.m3d-cell[data-kind='5'] { --k-light: #86f5f2; --k-mid: #149ca4; --k-dark: #053a3d; }
+.game-unit-item.m3d-cell[data-kind='6'] { --k-light: #ffb877; --k-mid: #cf620c; --k-dark: #451c03; }
+.game-unit-item.m3d-cell[data-kind='7'] { --k-light: #ffa3d8; --k-mid: #bd2c83; --k-dark: #410a2b; }
 
 /* stat chip badge: dark round backing with a gold rim, fully opaque.
    The rim is a radial gradient with soft stops (not a border): a fractional border on a
@@ -11379,6 +11529,11 @@ i-success {
   display: none !important;
 }
 
+/* на странице статистики войс-панель не нужна: закрывает сайт */
+body:has(.stats-screen) .voice-info-panel {
+  display: none !important;
+}
+
 .voice-info-panel-close {
   position: absolute;
   top: -0.9vh;
@@ -11978,9 +12133,28 @@ i-success {
   height: auto;
 }
 
-.chat-menu-item--muted {
+/* Chat hidden: grey icon and frame, but the replies count keeps its colour
+   (filter on the button itself would grey the count too). */
+.chat-menu-item.chat-menu-item--muted {
+  background-image: none;
+}
+
+.chat-menu-item--muted::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: url('icons/chat.webp') center / contain no-repeat;
+  filter: grayscale(0.72) saturate(0.4);
+  pointer-events: none;
+}
+
+.chat-menu-item--muted > .castle-menu-icon-frame {
   filter: grayscale(0.72) saturate(0.4);
 }
+
+/* Unread replies to me on the chat button: the same circle as friends online
+   (.friends-menu-online-count in castle.css, class set in chat.js). */
 
 #wally-build,
 #wplayer-build {
@@ -13268,6 +13442,10 @@ body:has(> * > #wcastle-call)::before {
   background: rgba(0, 0, 0, 0.35);
   border: 0.3cqw solid rgba(158, 155, 104, 0.8);
   border-radius: 1.2cqw;
+}
+/* global input::placeholder is black (made for light login fields): unreadable on the dark admin fields */
+.admin-match3-input::placeholder {
+  color: rgba(252, 229, 188, 0.45);
 }
 #wcastle-menu.admin-match3 {
   width: calc(min(100cqh, 62cqw));
@@ -15929,6 +16107,19 @@ body:has(> * > #wcastle-call)::before {
   border-top: 0.1cqh solid rgba(255, 255, 255, 0.2);
   margin-top: 0.8cqh;
   padding-bottom: 0;
+  gap: 1.2cqh; /* keys tab has 5 buttons */
+}
+
+/* footer buttons: a quarter of the width each (4 buttons on the keys tab fill the row,
+   2 on other tabs stay the same size, centered) and never overflow the window */
+#wbattle-settings .bs-footer > .castle-menu-item-button.bs-button {
+  flex: 0 1 calc((100% - 3 * 1.2cqh) / 4);
+  min-width: 0;
+  padding-left: 1cqh;
+  padding-right: 1cqh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #wbattle-settings .castle-menu-item-button.bs-button,
@@ -17971,6 +18162,20 @@ body:has(> .main > .tadm) .launcher-restart-quick-tab {
   transform: scale(1.5);
 }
 
+/* The frame is 1.5x the portrait and spills onto the nickname above and the ready button below
+   (party in the castle) and onto the nickname under the portrait (lobby). Text goes over the frame.
+   In the lobby the hovered portrait goes back on top, so its hero tooltip is not covered by the nickname. */
+.castle-party-middle-item-nickname,
+.castle-party-middle-item-ready-notready,
+.mm-lobby-header-team-player-name {
+  position: relative;
+  z-index: 2;
+}
+
+.mm-lobby-header-team-player-hero:hover {
+  z-index: 3;
+}
+
 /* Build avatar: the frame keeps its full size (scale 1.5 fits the avatar ring), but everything below
    the top edge of the build window is cut off: there it would lie on the window. The cut sits under
    the nameplate, so it is not visible. */
@@ -17983,7 +18188,8 @@ body:has(> .main > .tadm) .launcher-restart-quick-tab {
 .ui-tip {
   display: none;
   position: fixed;
-  z-index: 2147483000;
+  /* same as #wcastle-menu (max): equal z-index, the tip is kept last in body (UiTooltip.show) */
+  z-index: 2147483647;
   align-items: center;
   gap: 1vh;
   background: rgba(14, 31, 33, 0.92);
@@ -18164,10 +18370,12 @@ body:has(> .main > .tadm) .launcher-restart-quick-tab {
   background: #071014;
 }
 
-/* Быстрые кнопки замка (новости, зал славы) висят в body поверх любого экрана —
-   на экране аудита их не показываем, иначе они налезают на его шапку. */
+/* Быстрые кнопки замка (новости, зал славы, мини-игры, перезапуск) висят в body
+   поверх любого экрана — на экране аудита их не показываем, иначе они налезают на него. */
 body:has(.stats-screen) .launcher-notifications-quick-tab,
-body:has(.stats-screen) .launcher-hall-of-fame-quick-tab {
+body:has(.stats-screen) .launcher-hall-of-fame-quick-tab,
+body:has(.stats-screen) .launcher-minigames-quick,
+body:has(.stats-screen) .launcher-restart-quick-tab {
   display: none;
 }
 
@@ -18725,4 +18933,706 @@ body:has(.stats-screen) .launcher-hall-of-fame-quick-tab {
   border-color: rgba(255, 207, 92, 1);
   background-color: #5a4310;
   color: #fff;
+}
+
+/* tambour: build completion (tamburBuild.js) - pulsing "+" in empty build slots, click on a slot opens
+   the library of that row over the hero list */
+.tambur-build-slot {
+  position: relative;
+  border-radius: 22%;
+  cursor: var(--cursor-pointer);
+  transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+
+.tambur-build-slot:hover {
+  background-color: rgba(148, 212, 206, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(148, 212, 206, 0.5);
+}
+
+.tambur-build-slot.tambur-build-slot--open {
+  background-color: rgba(252, 229, 188, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(252, 229, 188, 0.85), 0 0 0.8cqw rgba(252, 229, 188, 0.45);
+}
+
+.build-body-row .tambur-build-plus {
+  position: absolute;
+  inset: 24%;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 212, 206, 0.6);
+  background: radial-gradient(circle, rgba(54, 115, 114, 0.75), rgba(3, 42, 51, 0.85));
+  box-shadow: 0 0 0.5cqw rgba(148, 212, 206, 0.35);
+  pointer-events: none;
+  animation: tamburBuildPlusPulse 1.8s ease-in-out infinite;
+}
+
+.build-body-row .tambur-build-plus::before,
+.build-body-row .tambur-build-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: 12%;
+  border-radius: 1px;
+  background: rgba(252, 229, 188, 0.94);
+  transform: translate(-50%, -50%);
+}
+
+.build-body-row .tambur-build-plus::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.tambur-build-slot:hover .tambur-build-plus {
+  animation-play-state: paused;
+  opacity: 1;
+  border-color: rgba(252, 229, 188, 0.8);
+}
+
+@keyframes tamburBuildPlusPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+.tambur-library {
+  position: absolute;
+  inset: 1.5cqh 0.2cqw 0.5cqh 0.3cqw;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 1.2cqh 0.9cqw 1.4cqh;
+  box-sizing: border-box;
+  border: 0.3cqh solid rgb(18, 52, 61);
+  border-radius: 1.4cqh;
+  box-shadow: 0 0 0 1px rgba(148, 212, 206, 0.35), 0 1cqh 3cqh rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #03424e 0%, #044d59 25%, #035761 50%, #03626d 75%, #006f79 100%);
+  animation: tamburLibraryIn 0.16s ease-out;
+}
+
+@keyframes tamburLibraryIn {
+  from { opacity: 0; transform: translateX(-1.5cqw); }
+  to { opacity: 1; transform: none; }
+}
+
+.tambur-library-title {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.5cqw;
+  padding: 0 2.5cqw 1cqh;
+  color: var(--mm-menu-text);
+  text-shadow: var(--mm-text-shadow);
+  font: 400 1.3cqw / 1.2 'DejaVuSans', sans-serif;
+}
+
+.tambur-library-row {
+  color: rgba(225, 239, 235, 0.7);
+  font-size: 0.95cqw;
+}
+
+.tambur-library > .tambur-library-close,
+.tambur-library > .tambur-library-close:hover {
+  /* the button is the size of its icon (.close-image-style is 5vh !important): same gap at the top and right */
+  top: -0.6vh;
+  right: -0.6vh;
+  width: 5vh;
+  height: 5vh;
+  background-image: none;
+  transform: none;
+}
+
+.tambur-library > .tambur-library-close .close-image-style {
+  display: block;
+}
+
+.tambur-library .tambur-library-list {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(6, 1fr);
+  align-content: start;
+  gap: 0.6cqw;
+  padding: 0.3cqw;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.tambur-library-list .build-talent-item {
+  cursor: var(--cursor-pointer);
+  transition: transform 0.1s ease-out, filter 0.1s ease-out;
+}
+
+.tambur-library-list .build-talent-item:hover {
+  transform: scale(1.08);
+  filter: brightness(1.15);
+}
+
+.tambur-library-empty {
+  grid-column: 1 / -1;
+  padding: 2cqh 0;
+  text-align: center;
+  color: rgba(225, 239, 235, 0.65);
+  font: 0.95cqw / 1.3 'DejaVuSans', sans-serif;
+}
+
+/* tambour library: rarity / active filter, same buttons as the build window library */
+.tambur-library .tambur-library-rarity {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: 100%;
+  container-type: inline-size;
+  flex: 0 0 auto;
+  gap: 1.2cqw;
+  padding: 0 0 1cqh;
+  z-index: 2;
+}
+
+.tambur-library .tambur-library-rarity > div {
+  width: 8.3cqw;
+  height: 8.3cqw;
+  margin: 0 0.35cqw;
+  position: relative;
+  cursor: var(--cursor-pointer);
+}
+
+.tambur-library .tambur-library-rarity > div[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  inset: auto;
+  height: auto;
+  top: calc(100% + 0.5vh);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(42vw, 52vh);
+  padding: 0.95vh 1.1vh;
+  border: 0.16vh solid rgba(90, 133, 130, 0.62);
+  border-radius: 0.9vh;
+  background: rgba(14, 31, 33, 0.85);
+  background-image: none;
+  color: rgba(255, 255, 255, 0.88);
+  font: 1.55vh / 1.28 'DejaVuSans', sans-serif;
+  white-space: pre;
+  text-align: center;
+  box-shadow: inset 0 0 0.42vh rgba(138, 194, 188, 0.15), 0 0.42vh 1.15vh rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  z-index: 2147483647;
+}
+
+.tambur-library.tambur-library--instant {
+  animation: none;
+}
+
+/* tambour library: talents with the build's priority stats go first, soft gold edge */
+.tambur-library-list .tambur-library-recommended .build-talent-item {
+  box-shadow: 0 0 0 1px rgba(252, 214, 130, 0.55), 0 0 0.6cqw rgba(252, 214, 130, 0.35);
+}
+
+/* tambour: small "Priority" window with the build's priority stats (checkboxes), left of the build,
+   opens and closes together with the library; top is set by tamburBuild.js (level of the build field) */
+.mm-lobby-middle-chat:has(> .tambur-priority) {
+  position: relative;
+}
+
+.tambur-priority {
+  position: absolute;
+  top: 30cqh;
+  right: 0.6cqw;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 1cqh 0.6cqw 0.8cqh;
+  box-sizing: border-box;
+  border: 0.3cqh solid rgb(18, 52, 61);
+  border-radius: 1.4cqh;
+  box-shadow: 0 0 0 1px rgba(148, 212, 206, 0.35), 0 1cqh 3cqh rgba(0, 0, 0, 0.55);
+  background: linear-gradient(180deg, #03424e 0%, #044d59 50%, #03626d 100%);
+  animation: tamburPriorityIn 0.16s ease-out;
+}
+
+.tambur-priority.tambur-priority--loading .tambur-priority-list {
+  opacity: 0.5;
+}
+
+@keyframes tamburPriorityIn {
+  from { opacity: 0; transform: translateX(1.5cqw); }
+  to { opacity: 1; transform: none; }
+}
+
+.tambur-priority-title {
+  padding: 0 0.4cqw 0.6cqh;
+  text-align: center;
+  color: var(--mm-menu-text);
+  text-shadow: var(--mm-text-shadow);
+  font: 400 min(1.1cqw, 1.95cqh) / 1.2 'DejaVuSans', sans-serif;
+}
+
+.tambur-priority-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15cqh;
+}
+
+.tambur-library-priority-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45cqw;
+  margin: 0;
+  padding: 0.35cqh 0.5cqw;
+  border: none;
+  border-radius: 0.6cqh;
+  background: transparent;
+  color: rgba(225, 239, 235, 0.65);
+  font: min(0.9cqw, 1.6cqh) / 1.2 'DejaVuSans', sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: var(--cursor-pointer);
+  transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+
+.tambur-library-priority-line:hover:not(:disabled) {
+  background-color: rgba(148, 212, 206, 0.12);
+  color: rgba(225, 239, 235, 0.9);
+}
+
+.tambur-library-priority-line.tambur-library-priority-line--on {
+  color: var(--mm-menu-text);
+}
+
+.tambur-library-priority-line:disabled {
+  cursor: default;
+}
+
+.tambur-library-priority-box {
+  flex: 0 0 auto;
+  width: min(1.1cqw, 1.95cqh);
+  height: min(1.1cqw, 1.95cqh);
+}
+
+/* Phone sign-in: QR code with a one-time code for the mobile builds & chat site (modules/phoneLogin.js) */
+#wcastle-menu.phone-login {
+  width: calc(min(44cqh, 34cqw));
+  gap: 0.8cqh;
+}
+
+.phone-login-text {
+  color: rgb(230, 225, 202);
+  font-size: 1.45cqh;
+  line-height: 1.35;
+  padding: 0 1cqh;
+  text-shadow: 0 0 0.2cqh #000;
+}
+
+.phone-login-qr {
+  position: relative;
+  flex: none;
+  width: 26cqh;
+  height: 26cqh;
+  border-radius: 1cqh;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 0.3cqh rgb(208, 183, 118), 0 0.6cqh 1.6cqh rgba(0, 0, 0, 0.5);
+  transition: opacity 0.2s;
+}
+
+.phone-login-qr canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.phone-login-qr--loading {
+  opacity: 0.35;
+}
+
+/* code hidden until "Show code" (stream safety): placeholder instead of the QR */
+.phone-login-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqh;
+  padding: 2.4cqh;
+  cursor: pointer;
+  background: repeating-conic-gradient(#e6e0cc 0 25%, #f6f2e4 0 50%) 0 0 / 2.6cqh 2.6cqh;
+  color: rgb(40, 48, 52);
+  font-size: 1.35cqh;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.phone-login-cover:hover {
+  filter: brightness(1.05);
+}
+
+.phone-login-cover-eye {
+  width: 5.5cqh;
+  height: 5.5cqh;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23263036' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.phone-login-code.phone-login-code--hidden {
+  color: rgb(143, 176, 176);
+  text-shadow: none;
+}
+
+.phone-login-code-caption {
+  margin-top: 0.6cqh;
+  color: rgb(143, 176, 176);
+  font-size: 1.3cqh;
+}
+
+.phone-login-code {
+  color: rgb(241, 225, 119);
+  font: 700 3.6cqh/1 'DejaVu Sans Mono', monospace;
+  letter-spacing: 0.5cqh;
+  text-shadow: 0 0 0.3cqh #000, 0 0 1cqh rgba(241, 225, 119, 0.35);
+  user-select: text;
+}
+
+.phone-login-timer,
+.phone-login-link {
+  color: rgb(143, 176, 176);
+  font-size: 1.25cqh;
+}
+
+.phone-login-link {
+  color: rgb(127, 211, 255);
+  user-select: text;
+}
+
+.phone-login-error {
+  color: rgb(255, 139, 151);
+  font-size: 1.3cqh;
+}
+
+.phone-login-error:empty {
+  display: none;
+}
+
+/* Hall of Fame: Seasons tab (seasons.js renderSeasonsTab) */
+.wseason {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 1.2cqw;
+  width: 100%;
+  padding-right: 0.6cqw;
+  box-sizing: border-box;
+  color: rgba(255, 255, 255, 0.86);
+  font: 2.1cqh / 1.35 'DejaVuSans', sans-serif;
+}
+.wseason > * {
+  flex-shrink: 0;
+}
+.wseason-about,
+.wseason-current,
+.wseason-past {
+  padding: 1cqw 1.4cqw;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.9cqw;
+  background: rgba(0, 24, 36, 0.58);
+}
+.wseason-title {
+  margin-bottom: 0.5cqw;
+  color: rgba(239, 214, 142, 0.98);
+  font-size: 2.5cqh;
+}
+.wseason-text {
+  margin: 0.3cqw 0;
+}
+.wseason-muted {
+  color: rgba(255, 255, 255, 0.5);
+}
+.wseason-warn {
+  color: rgba(255, 170, 110, 0.95);
+}
+.wseason-ok {
+  color: rgba(130, 230, 150, 0.95);
+}
+.wseason-me {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.4cqw 2cqw;
+  margin-top: 0.6cqw;
+  color: rgba(255, 241, 198, 1);
+}
+.wseason-tiers,
+.wseason-result-list {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 0.25cqw;
+}
+.wseason-tier {
+  display: grid;
+  grid-template-columns: 16cqw 12cqw minmax(0, 1fr);
+  gap: 0.4cqw;
+}
+.wseason-result {
+  display: grid;
+  grid-template-columns: 8cqw minmax(0, 1.6fr) 18cqw minmax(0, 2fr);
+  gap: 0.4cqw;
+  margin-top: 0.25cqw;
+}
+.wseason-tier .wtop-cell,
+.wseason-result .wtop-cell {
+  min-height: 4.6cqw;
+}
+.wseason-tier--head .wtop-cell,
+.wseason-result--head .wtop-cell {
+  color: rgba(239, 214, 142, 0.98);
+  background: linear-gradient(180deg, rgba(31, 94, 104, 0.78), rgba(0, 12, 20, 0.65));
+}
+.wseason-tier.is-mine .wtop-cell,
+.wseason-result.is-mine .wtop-cell {
+  border-color: rgba(220, 186, 87, 0.9);
+  color: rgba(255, 241, 198, 1);
+}
+.wseason-cell-rewards {
+  justify-content: flex-start;
+}
+.wseason-rewards {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.5cqw 1cqw;
+}
+.wseason-reward {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 0.5cqw;
+  max-width: 100%;
+}
+.wseason-reward-name {
+  font-size: 1.9cqh;
+  text-align: left;
+}
+.wseason-reward-icon {
+  flex: 0 0 auto;
+  width: 4cqw;
+  height: 4cqw;
+  border-radius: 0.6cqw;
+  background-color: rgba(0, 0, 0, 0.35);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(239, 214, 142, 0.9);
+  font-size: 2.4cqh;
+}
+.wseason-reward-icon--c3 {
+  border-radius: 50%;
+  background-size: cover;
+}
+.wseason-reward-icon--c4 {
+  width: 7cqw;
+  background-size: cover;
+}
+.wseason-reward-icon--crystal {
+  background-color: transparent;
+}
+.wseason-reward--compact .wseason-reward-icon {
+  width: 3.2cqw;
+  height: 3.2cqw;
+}
+.wseason-reward--compact .wseason-reward-icon--c4 {
+  width: 5.6cqw;
+}
+.wseason-past-tabs {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.4cqw;
+  margin-bottom: 0.6cqw;
+}
+.wseason-past-tabs .wtop-period-tab,
+.wseason-results > .wtop-period-tab {
+  min-height: 3.6cqw;
+  padding: 0.3cqw 1.4cqw;
+}
+.wseason-results > .wtop-period-tab {
+  margin-top: 0.6cqw;
+  width: 100%;
+}
+
+/* Admin: seasons (seasons.js adminSeasons) */
+/* the shared castle-menu checkbox is 10cqw (made for narrow windows): too big in this wide one */
+#wcastle-menu.wseason-admin .castle-menu-item-checkbox input[type='checkbox'] {
+  width: 2.6cqw;
+  height: 2.6cqw;
+  right: 2cqw;
+}
+#wcastle-menu.wseason-admin .wseason-admin-tiers {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 0.6cqw;
+  margin-top: 0.6cqw;
+}
+#wcastle-menu.wseason-admin .wseason-admin-tier {
+  display: grid;
+  grid-template-columns: 11cqw 17cqw 9cqw minmax(0, 1fr) 3.4cqw;
+  gap: 0.8cqw;
+  align-items: center;
+  font-size: 1.7cqw;
+}
+#wcastle-menu.wseason-admin .wseason-admin-tier--head {
+  color: rgba(252, 229, 188, 0.6);
+}
+#wcastle-menu.wseason-admin .wseason-admin-tier .admin-match3-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0;
+}
+#wcastle-menu.wseason-admin .wseason-admin-from,
+#wcastle-menu.wseason-admin .wseason-admin-cut {
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 0.3cqw;
+}
+#wcastle-menu.wseason-admin .wseason-admin-from .wseason-muted {
+  font-size: 1.3cqw;
+}
+#wcastle-menu.wseason-admin .wseason-reward-icon {
+  width: 3.6cqw;
+  height: 3.6cqw;
+}
+.wseason-reward--removable {
+  cursor: var(--cursor-pointer);
+}
+.wseason-reward--removable:hover .wseason-reward-icon {
+  outline: 0.2cqw solid rgba(255, 110, 90, 0.9);
+}
+.wseason-add {
+  min-width: 3.4cqw;
+  height: 3.4cqw;
+  border: 0.15cqw solid rgba(158, 155, 104, 0.8);
+  border-radius: 0.8cqw;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(252, 229, 188, 0.95);
+  font: 2.2cqw / 1 'DejaVuSans', sans-serif;
+  cursor: var(--cursor-pointer);
+}
+#wcastle-menu.wseason-admin .wseason-admin-row {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.8cqw;
+  margin-top: 1cqw;
+}
+#wcastle-menu.wseason-admin .wseason-admin-row .wtop-period-tab {
+  min-height: 3.6cqw;
+  padding: 0.3cqw 1.4cqw;
+  font-size: 1.7cqw;
+}
+#wcastle-menu.wseason-admin .admin-match3-hint {
+  display: block;
+  margin-top: 1cqw;
+}
+#wcastle-menu.wseason-admin .castle-menu-item-checkbox label {
+  font-size: 1.8cqw;
+}
+/* preview: accounts without reward (main + twink in one battle) */
+.wseason-excluded {
+  align-self: stretch;
+  max-height: 22cqh;
+  overflow-y: auto;
+  margin: 0 2cqw;
+}
+.wseason-excluded:empty {
+  display: none;
+}
+.wseason-excluded-row {
+  font-size: 1.6cqw;
+  color: rgba(255, 200, 180, 0.9);
+  padding: 0.2cqw 0;
+}
+#wcastle-menu.wcastle-menu--quest-bg.admin-match3 .castle-menu-item-button.wseason-danger {
+  border-color: rgba(230, 90, 70, 0.9);
+  color: rgba(255, 200, 180, 1);
+}
+.wseason-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* item picker: own layer above #wcastle-menu (Splash 9999 stayed under the window) */
+.wseason-pick-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 2147483647;
+}
+#wcastle-menu.wseason-pick {
+  max-height: 86cqh;
+  display: flex;
+  flex-flow: column nowrap;
+}
+.wseason-pick-tabs {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.6cqw;
+  margin: 1cqw 2cqw 0;
+}
+.wseason-pick-tabs .wtop-period-tab {
+  min-height: 3.6cqw;
+  padding: 0.3cqw 1.4cqw;
+  font-size: 1.8cqw;
+}
+.wseason-pick-filter {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 1.5cqw;
+  margin: 1cqw 2cqw;
+  color: rgba(252, 229, 188, 0.8);
+  font-size: 1.7cqw;
+}
+.wseason-pick-filter .admin-match3-input {
+  flex: 1 1 auto;
+  margin-top: 0;
+  font-size: 1.9cqw;
+}
+.wseason-pick-grid {
+  display: grid;
+  align-self: stretch;
+  width: calc(100% - 4cqw);
+  box-sizing: border-box;
+  grid-template-columns: repeat(auto-fill, minmax(14cqw, 1fr));
+  gap: 0.8cqw;
+  margin: 0 2cqw;
+  min-height: 20cqh;
+  max-height: 56cqh;
+  overflow-y: auto;
+  font-size: 1.5cqw;
+}
+.wseason-pick-item {
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: center;
+  gap: 0.4cqw;
+  padding: 0.6cqw;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.8cqw;
+  background: rgba(0, 24, 36, 0.58);
+  color: rgba(255, 255, 255, 0.86);
+  text-align: center;
+  cursor: var(--cursor-pointer);
+}
+.wseason-pick-item:hover {
+  border-color: rgba(220, 186, 87, 0.9);
+}
+.wseason-pick-item .wseason-reward-icon {
+  width: 7cqw;
+  height: 7cqw;
+}
+.wseason-pick-item .wseason-reward-icon--c4 {
+  width: 12cqw;
 }

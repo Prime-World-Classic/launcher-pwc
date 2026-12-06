@@ -5,6 +5,7 @@ import { App } from './app.js';
 import { MM } from './mm.js';
 import { domAudioPresets } from './domAudioPresets.js';
 import { Settings } from './settings.js';
+import { TrainingBots } from './trainingBots.js';
 
 export class CastleNAVBAR {
   static state = false;
@@ -54,8 +55,17 @@ export class CastleNAVBAR {
     return `gm${modeId === CastleNAVBAR.TRAINING_MODE ? 7 : modeId + 1}`;
   }
 
+  // Тренировка двух видов, у обеих режим 99: одиночная (кнопка «Тренировка» в списке —
+  // обычный бой на тренировочной карте, как раньше, только у себя, пати не трогает) и
+  // с ботами (шлемы «+»: игроки пати + боты, режим всей пати). trainingBots — какая выбрана.
+  static trainingBots = false;
+
   static isTraining() {
     return CastleNAVBAR.mode === CastleNAVBAR.TRAINING_MODE;
+  }
+
+  static isBotsTraining() {
+    return CastleNAVBAR.isTraining() && CastleNAVBAR.trainingBots;
   }
 
   // Бан поиска (mm.searchBan): за неподтверждённый «бой найден» или АФК в тамбуре.
@@ -287,16 +297,23 @@ export class CastleNAVBAR {
     CastleNAVBAR.trainingButton = DOM({ domaudio: domAudioPresets.defaultButton, style: 'castle-button-play-m7' });
     CastleNAVBAR.body.append(CastleNAVBAR.trainingButton);
 
-    CastleNAVBAR.body.children[3].onclick = () => {};
-
-    CastleNAVBAR.body.children[4].onclick = () => {};
-
+    // Шлемы «+» по бокам от круга режима: выбирают тренировку с ботами (боты появляются
+    // в пати, trainingBots.js), в том числе из одиночной. Бой запускается кнопкой «В бой!».
+    // В тренировке с ботами правый шлем (children[4]) с «−» выключает её, левый (children[3])
+    // убирает / возвращает ботов-союзников.
     for (const index of [3, 4]) {
+      CastleNAVBAR.body.children[index].onclick = () => {
+        if (!CastleNAVBAR.isBotsTraining()) CastleNAVBAR.selectTrainingWithBots();
+        else if (index === 4) CastleNAVBAR.leaveTrainingByHelmet();
+        else CastleNAVBAR.toggleTrainingAllies();
+      };
       CastleNAVBAR.body.children[index].append(DOM({ style: ['account-rating-tooltip', 'castle-training-tooltip'] },
         DOM({ style: 'account-rating-tooltip-title' }, Lang.text('trainingBotsTooltipTitle')),
         DOM({ style: 'account-rating-tooltip-body' }, Lang.text('trainingBotsTooltipBody')),
       ));
     }
+
+    CastleNAVBAR.applyTrainingNotice();
 
     CastleNAVBAR.renderFightButton();
     /*
@@ -360,6 +377,13 @@ export class CastleNAVBAR {
       }
 
       element.onclick = () => {
+        // «Тренировка» в списке — одиночная (без ботов), переключатель: повторный клик
+        // возвращает прежний режим; из тренировки с ботами переводит в одиночную
+        if (modeId === CastleNAVBAR.TRAINING_MODE) {
+          if (CastleNAVBAR.isTraining() && !CastleNAVBAR.trainingBots) CastleNAVBAR.leaveTraining();
+          else CastleNAVBAR.setMode(modeId + 1, { bots: false });
+          return;
+        }
         CastleNAVBAR.setMode(modeId + 1);
       };
     }
@@ -381,6 +405,139 @@ export class CastleNAVBAR {
     CastleNAVBAR.applyModeView();
 
     return CastleNAVBAR.body.children[5];
+  }
+
+  // Уведомление о новой тренировке с ботами: после обновления шлемы «+» светятся, а их
+  // подсказка открыта сама с заголовком «Новое», пока игрок не нажмёт на шлем (или на
+  // само уведомление). Нажатие запоминается в localStorage по аккаунту — один раз.
+  static TRAINING_NOTICE_KEY = 'trainingBotsNoticeSeen';
+
+  static trainingNoticeKey() {
+    return `${CastleNAVBAR.TRAINING_NOTICE_KEY}:${App.storage?.data?.id || 0}`;
+  }
+
+  static trainingNoticeSeen() {
+    try {
+      return globalThis.localStorage?.getItem(CastleNAVBAR.trainingNoticeKey()) === '1';
+    } catch {
+      return true;
+    }
+  }
+
+  static applyTrainingNotice() {
+    const helmets = [CastleNAVBAR.body?.children[3], CastleNAVBAR.body?.children[4]].filter(Boolean);
+    const active = !CastleNAVBAR.trainingNoticeSeen();
+
+    helmets.forEach((helmet, index) => {
+      helmet.classList.toggle('castle-training-new', active);
+      // открытая подсказка — одна, у правого шлема (children[4])
+      helmet.classList.toggle('castle-training-new-tip', active && index === 1);
+    });
+
+    CastleNAVBAR.applyHelmetTooltips();
+  }
+
+  // Подсказки шлемов — у каждого своя и по состоянию: вне тренировки правый рассказывает о
+  // режиме, левый — о ботах-союзниках; в тренировке правый — «Выключить тренировку», левый —
+  // «Убрать / Вернуть ботов-союзников». Пока висит уведомление «Новое», заголовок — оно.
+  static applyHelmetTooltips() {
+    if (!CastleNAVBAR.body) return;
+    const training = CastleNAVBAR.isBotsTraining();
+    const notice = !training && !CastleNAVBAR.trainingNoticeSeen();
+    const leader = !MM.partyId || String(MM.partyId) === String(App.storage?.data?.id);
+    const alliesOff = leader ? TrainingBots.alliesOff : Boolean(TrainingBots.party.get(String(MM.partyId))?.alliesOff);
+    const texts = {
+      4: training ? ['trainingBotsLeaveTitle', 'trainingBotsLeaveBody'] : ['trainingBotsTooltipTitle', 'trainingBotsTooltipBody'],
+      3: !training
+        ? ['trainingBotsTooltipTitle', 'trainingBotsAlliesTooltipBody']
+        : alliesOff
+          ? ['trainingBotsAlliesReturnTitle', 'trainingBotsAlliesReturnBody']
+          : ['trainingBotsAlliesRemoveTitle', 'trainingBotsAlliesRemoveBody'],
+    };
+
+    for (const index of [3, 4]) {
+      const tooltip = CastleNAVBAR.body.children[index]?.querySelector('.castle-training-tooltip');
+      if (!tooltip) continue;
+      const [title, body] = texts[index];
+      // уведомление «Новое» — свой короткий текст обо всём режиме (одинаковый у обоих шлемов)
+      tooltip.children[0].textContent = Lang.text(notice ? 'trainingBotsNewTitle' : title);
+      tooltip.children[1].textContent = Lang.text(notice ? 'trainingBotsNoticeBody' : body);
+      tooltip.querySelector('.castle-training-new-hint')?.remove();
+      if (!notice && training && index === 3 && !leader) {
+        tooltip.append(DOM({ style: ['account-rating-tooltip-body', 'castle-training-new-hint'] }, Lang.text('trainingBotLeaderPicks')));
+      }
+    }
+  }
+
+  static dismissTrainingNotice() {
+    try {
+      globalThis.localStorage?.setItem(CastleNAVBAR.trainingNoticeKey(), '1');
+    } catch {
+      // нет localStorage — уведомление уйдёт до перезапуска
+    }
+    CastleNAVBAR.applyTrainingNotice();
+  }
+
+  // Шлем «+»: выбрать тренировку с ботами (игрок + 4 бота против 5 ботов), в том числе из
+  // одиночной. Только выбор — в бой игрок идёт кнопкой «В бой!». В поиске режим не меняем.
+  static selectTrainingWithBots() {
+    CastleNAVBAR.dismissTrainingNotice();
+
+    if (MM.active) {
+      App.notify(Lang.text('youSearchFight'));
+      return;
+    }
+
+    if (!CastleNAVBAR.isBotsTraining()) CastleNAVBAR.setMode(CastleNAVBAR.TRAINING_MODE + 1, { bots: true });
+  }
+
+  // Режим до «Тренировки» — куда вернуть повторным кликом по её кнопке.
+  static modeBeforeTraining = 0;
+
+  static leaveTraining() {
+    const back = CastleNAVBAR.MODES.includes(CastleNAVBAR.modeBeforeTraining) && CastleNAVBAR.modeBeforeTraining !== CastleNAVBAR.TRAINING_MODE
+      ? CastleNAVBAR.modeBeforeTraining
+      : 0;
+    CastleNAVBAR.setMode(back + 1);
+  }
+
+  // Правый шлем «−» в тренировке: выключить режим с ботами (вернуть прежний режим).
+  static leaveTrainingByHelmet() {
+    CastleNAVBAR.dismissTrainingNotice();
+
+    if (MM.active) {
+      App.notify(Lang.text('youSearchFight'));
+      return;
+    }
+
+    CastleNAVBAR.leaveTraining();
+  }
+
+  // Левый шлем в режиме тренировки: команда без ботов-союзников (только игроки пати) / с ними.
+  static toggleTrainingAllies() {
+    CastleNAVBAR.dismissTrainingNotice();
+    // ботов пати задаёт лидер
+    if (MM.partyId && String(MM.partyId) !== String(App.storage?.data?.id)) {
+      App.notify(Lang.text('trainingBotLeaderPicks'));
+      return;
+    }
+    TrainingBots.loadChoice(App.storage?.data?.id);
+    TrainingBots.setAlliesOff(!TrainingBots.alliesOff);
+    App.notify(Lang.text(TrainingBots.alliesOff ? 'trainingBotsAlliesOff' : 'trainingBotsAlliesOn'));
+    window.dispatchEvent(new CustomEvent('TrainingBotsChanged'));
+  }
+
+  // Вид кнопок под режим: «Тренировка» в списке подсвечена, пока включена одиночная; правый
+  // шлем в тренировке с ботами с «−» (выключает её); левый приглушён, когда боты-союзники убраны.
+  static applyTrainingAlliesView() {
+    if (!CastleNAVBAR.body) return;
+    const training = CastleNAVBAR.isBotsTraining();
+    const leader = !MM.partyId || String(MM.partyId) === String(App.storage?.data?.id);
+    const alliesOff = leader ? TrainingBots.alliesOff : Boolean(TrainingBots.party.get(String(MM.partyId))?.alliesOff);
+    CastleNAVBAR.trainingButton?.classList.toggle('is-active', CastleNAVBAR.isTraining() && !training);
+    CastleNAVBAR.body.children[4]?.classList.toggle('castle-training-leave', training);
+    CastleNAVBAR.body.children[3]?.classList.toggle('castle-training-allies-off', training && alliesOff);
+    CastleNAVBAR.applyHelmetTooltips();
   }
 
   static defaultMode(id) {
@@ -500,6 +657,8 @@ export class CastleNAVBAR {
   // в левое крыло, остальные — в правое; шлем пати — в лунке у круга.
   static layoutModes() {
     const { scale, end, pitch, slotLeft, slotRight } = CastleNAVBAR.WING;
+    // выбранный режим (и «Тренировка» тоже) стоит в круге, в крыльях его нет;
+    // выйти из тренировки — выбрать другой режим
     const others = CastleNAVBAR.MODES.filter((modeId) => modeId !== CastleNAVBAR.mode);
     const leftCount = Math.ceil(others.length / 2);
     const sides = [others.slice(0, leftCount), others.slice(leftCount)];
@@ -622,6 +781,8 @@ export class CastleNAVBAR {
     }
   }
 
+  // options.bots — вид тренировки (режим 99): true — с ботами, false — одиночная. Режим 99 из
+  // данных пати (syncParty: false) — всегда с ботами: одиночная в пати не уходит.
   static setMode(type, options = {}) {
     const { syncParty = true } = options || {};
     let modeSelect = type - 1;
@@ -630,6 +791,20 @@ export class CastleNAVBAR {
     if (!CastleNAVBAR.modeButton(modeSelect)) {
       return;
     }
+
+    const training = modeSelect === CastleNAVBAR.TRAINING_MODE;
+
+    // одиночная тренировка — только у себя: режим пати (PMode/PUpdate, в том числе эхо
+    // своей же смены) её не сбрасывает; переводит только тренировка с ботами от лидера
+    if (!syncParty && !training && CastleNAVBAR.isTraining() && !CastleNAVBAR.trainingBots) {
+      return;
+    }
+
+    if (training && CastleNAVBAR.mode !== CastleNAVBAR.TRAINING_MODE) {
+      CastleNAVBAR.modeBeforeTraining = CastleNAVBAR.mode;
+    }
+
+    CastleNAVBAR.trainingBots = training && (options && 'bots' in options ? Boolean(options.bots) : !syncParty || CastleNAVBAR.trainingBots);
 
     CastleNAVBAR.mode = modeSelect;
 
@@ -647,16 +822,20 @@ export class CastleNAVBAR {
 
     CastleNAVBAR.applyModeTooltips();
 
+    CastleNAVBAR.applyTrainingAlliesView();
+
 	window.dispatchEvent(new CustomEvent('CastleModeChanged', { detail: { mode: CastleNAVBAR.mode } }));
 
 	// бан за АФК в тамбуре действует только в режимах с тамбуром
 	CastleNAVBAR.refreshSearchBan();
 	
-	// тренировка локальная (бэкенд не даёт поставить её пати) — режим пати не трогаем
+	// «Тренировка» с ботами — режим всей пати (pw-api trainingBots.js), как и остальные
+	// одиночная тренировка — только у себя: пати остаётся (или возвращается) в прежнем режиме
+	const partyMode = training && !CastleNAVBAR.trainingBots ? CastleNAVBAR.modeBeforeTraining : CastleNAVBAR.mode;
 	const inParty = Number(MM.partyMembersCount || 1) > 1;
-	if(syncParty && inParty && !CastleNAVBAR.isTraining() && MM.partyId && (String(MM.partyId) === String(App.storage?.data?.id))){
-		
-		App.api.request(App.CURRENT_MM,'modeParty',{id:MM.partyId,mode:CastleNAVBAR.mode}).catch((error) => {
+	if(syncParty && inParty && MM.partyId && (String(MM.partyId) === String(App.storage?.data?.id))){
+
+		App.api.request(App.CURRENT_MM,'modeParty',{id:MM.partyId,mode:partyMode}).catch((error) => {
 			
 			App.error(error);
 			

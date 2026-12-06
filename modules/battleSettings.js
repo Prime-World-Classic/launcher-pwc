@@ -10,9 +10,11 @@ import { Settings } from './settings.js';
 import { Voice } from './voice.js';
 import { domAudioPresets } from './domAudioPresets.js';
 import { KeybindStore } from './keybindings/keybindings.store.js';
-import { loadKeybinds, saveKeybinds } from './keybindings/keybindings.io.js';
+import { loadKeybinds, saveKeybinds, resetKeybinds } from './keybindings/keybindings.io.js';
 import { normalizeKey, attachGameKeyCapture } from './keybindings/keybindings.input.js';
 import { GameSettingsSync } from './gameSettingsSync.js';
+import { ChatFilter } from './chatFilter.js';
+import { CastleWinter } from './castleWinter.js';
 
 // ---------------------------------------------------------------- user.cfg
 
@@ -49,6 +51,7 @@ export const UserCfg = {
       const m = /^\s*setvar\s+(\S+)\s*=\s*(.*?)\s*$/.exec(line);
       if (m) this.values.set(m[1], m[2]);
     }
+    ChatFilter.setEnabled(this.num(ChatFilter.VARIABLE, 1) !== 0); // мат-фильтр чата замка — та же настройка
   },
 
   get(name, def) {
@@ -61,7 +64,9 @@ export const UserCfg = {
   },
 
   // changes: { name: value }; строки setvar меняются на месте, новые встают по алфавиту (как пишет игра)
-  async set(changes) {
+  // user — изменение игрока в окне настроек (не теряется, даже если копия с сервера ещё не получена);
+  // fair.js пишет выбор ярмарки сам и передаёт false
+  async set(changes, { user = true } = {}) {
     for (const [name, raw] of Object.entries(changes)) {
       const value = String(raw);
       this.values.set(name, value);
@@ -81,11 +86,12 @@ export const UserCfg = {
       }
       this.lines.splice(at, 0, line);
     }
+    if (ChatFilter.VARIABLE in changes) ChatFilter.setEnabled(Number(changes[ChatFilter.VARIABLE]) !== 0);
     if (!this.path) return;
     try {
       await NativeAPI.fileSystem.promises.mkdir(NativeAPI.path.dirname(this.path), { recursive: true });
       await NativeAPI.fileSystem.promises.writeFile(this.path, this.lines.join(this.eol) + this.eol, 'utf8');
-      GameSettingsSync.launcherWrote(this.path); // изменение лончера — в копию на сервере
+      GameSettingsSync.launcherWrote(this.path, { user }); // изменение лончера — в копию на сервере
     } catch (e) {
       console.error('battleSettings: user.cfg write failed', e);
       App.error(Lang.text('bsSaveError'));
@@ -121,6 +127,9 @@ const PAGES = {
     { type: 'slider', id: 'team_portraits_scale', variable: 'team_portraits_scale', def: 100, min: 50, max: 200, steps: 16, fmt: 'pct', label: 'bsAdvTeamPortraitsScale' },
     { type: 'slider', id: 'cursor_scale', variable: 'cursor_scale', def: 100, min: 50, max: 300, steps: 26, fmt: 'pct', label: 'bsAdvCursorScale' },
     { type: 'slider', id: 'minimap_icon_scale', variable: 'minimap_icon_scale', def: 100, min: 50, max: 200, steps: 16, fmt: 'pct', label: 'bsAdvMinimapIconScale' },
+    // вражеская башня или ГЗ выбрали целью своего героя: звук FMOD и надпись над героем (только этому игроку)
+    { type: 'check', id: 'tower_target_sound', variable: 'tower_target_sound', def: 1, label: 'bsAdvTowerTargetSound' },
+    { type: 'check', id: 'tower_target_text', variable: 'tower_target_text', def: 1, label: 'bsAdvTowerTargetText' },
   ],
   comm: [
     { type: 'header', label: 'bsAdvHdrSignals' },
@@ -133,6 +142,7 @@ const PAGES = {
     { type: 'check', id: 'show_ability_status', variable: 'show_ability_status_messages', def: 1, label: 'bsAdvShowAbilityStatus' },
     { type: 'note', label: 'bsAdvNoteAbilityStatus' },
     { type: 'check', id: 'bad_words', variable: 'use_badwords_filter', def: 1, label: 'bsPrefUseBadWordsFilter' },
+    { type: 'note', label: 'advNoteBadWordsFilter' },
     { type: 'check', id: 'chat_off', variable: 'session_chat_off', def: 0, label: 'bsPrefChatOff' },
     // голосовой чат — отдельной вкладкой «Голосовая связь» (battleVoiceRows)
   ],
@@ -466,7 +476,8 @@ export function voiceMicControls(inputStyle = 'bs-key') {
 }
 
 // клавиша игры (input_new.cfg): имена клавиш — как у игры, конфликт подсвечивается
-function bindKeyInput(command, value = null, onChange = null) {
+// onBefore(before) — до изменения (before — клавиши до него), onChange(before, after) — после
+function bindKeyInput(command, value = null, onChange = null, onBefore = null) {
   const input = DOM({ tag: 'input', style: 'bs-key', readOnly: true });
   const refresh = () => {
     input.value = formatKeys(KeybindStore.displayKeys(command, value));
@@ -474,17 +485,17 @@ function bindKeyInput(command, value = null, onChange = null) {
     input.classList.toggle('is-conflict', conflict);
     input.title = conflict ? Lang.text('keybindConflict') : '';
   };
+  const change = (apply) => {
+    const before = formatKeys(KeybindStore.displayKeys(command, value));
+    onBefore?.(before);
+    apply();
+    refresh();
+    const after = formatKeys(KeybindStore.displayKeys(command, value));
+    onChange?.(before, after);
+  };
   attachGameKeyCapture(input, {
-    onKeys: (keys) => {
-      KeybindStore.setBind(command, keys, value);
-      refresh();
-      onChange?.();
-    },
-    onClear: () => {
-      KeybindStore.clearBind(command, value);
-      refresh();
-      onChange?.();
-    },
+    onKeys: (keys) => change(() => KeybindStore.setBind(command, keys, value)),
+    onClear: () => change(() => KeybindStore.clearBind(command, value)),
   });
   input.refresh = refresh;
   refresh();
@@ -508,6 +519,36 @@ function button(text, onClick, red = false) {
     },
     text,
   );
+}
+
+// «Папка настроек» во всех вкладках «Настроек боя» (все они пишут в user.cfg / input_new.cfg): открыть
+// в Проводнике папку игры — по пути её не находят, а AppData у многих скрыта. В браузере кнопки нет.
+// В «Настройках замка» её нет: там настройки лаунчера, не файлы игры.
+function settingsFolderButton() {
+  if (!NativeAPI.status) return null;
+  return button(Lang.text('bsOpenSettingsFolder'), () => {
+    if (!NativeAPI.openGameUserDir()) App.error(Lang.text('bsOpenSettingsFolderError'));
+  });
+}
+
+// «Сбросить» в «Клавишах»: все клавиши — по умолчанию. Второе нажатие в течение 4 с подтверждает.
+function resetKeysButton(onReset) {
+  let armed = null;
+  const el = button(Lang.text('bsKeysReset'), async () => {
+    if (!armed) {
+      el.textContent = Lang.text('bsKeysResetConfirm');
+      armed = setTimeout(() => {
+        armed = null;
+        el.textContent = Lang.text('bsKeysReset');
+      }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = null;
+    el.textContent = Lang.text('bsKeysReset');
+    await onReset();
+  });
+  return el;
 }
 
 function checkbox(checked, onChange) {
@@ -1086,16 +1127,30 @@ function buildGamePage(ctx) {
 
 // ---------------------------------------------------------------- страница «Клавиши»
 
+// Клавиши сохраняются сразу после назначения (как остальные настройки окна). Каждое изменение
+// кладёт в ctx.keysHistory снимок модели до него — «Отменить» возвращает по одному шагу, в том числе
+// «Сбросить». История живёт, пока открыто окно.
 function buildKeysPage(ctx) {
   const page = DOM({ style: 'bs-page' });
   const inputs = [];
   for (const group of KEY_GROUPS) {
     page.append(header(group.title));
     for (const r of group.rows) {
-      const input = bindKeyInput(r.command, r.value ?? null, () => {
-        ctx.keysDirty = true;
-        inputs.forEach((i) => i.refresh());
-      });
+      let snapshot = null;
+      const input = bindKeyInput(
+        r.command,
+        r.value ?? null,
+        async (before, after) => {
+          inputs.forEach((i) => i.refresh());
+          if (before === after) return;
+          ctx.keysHistory.push({ model: snapshot, what: `${Lang.text(r.label)}: ${before || '—'} → ${after || '—'}` });
+          ctx.onKeysHistory?.();
+          await ctx.saveKeys();
+        },
+        () => {
+          snapshot = structuredClone(KeybindStore.fileModel);
+        },
+      );
       inputs.push(input);
       page.append(row(Lang.text(r.label), input));
     }
@@ -1123,21 +1178,19 @@ export async function battleSettings() {
   const keysLoaded = await loadKeybinds();
   NativeAPI.unregisterVoiceHotkeys?.();
 
-  const ctx = { keysDirty: false };
+  // записи файла клавиш идут по очереди: быстрые переназначения не обгоняют друг друга
+  let keysSaving = Promise.resolve();
+  const ctx = {
+    keysHistory: [],
+    saveKeys: (opts) => (keysSaving = keysSaving.then(() => saveKeybinds(opts))),
+  };
   const content = DOM({ style: ['bs-content', 'wtop-list-scroll'] });
   const footer = DOM({ style: 'bs-footer' });
   const sidebar = DOM({ style: 'bs-sidebar' });
   const catButtons = new Map();
 
-  // несохранённые клавиши «Клавиш» отбрасываются при уходе со страницы (как «Отменить» в игре)
-  const discardKeys = async () => {
-    if (!ctx.keysDirty) return;
-    ctx.keysDirty = false;
-    await loadKeybinds();
-  };
-
   const show = async (id) => {
-    if (shownCategory === 'keys' && id !== 'keys') await discardKeys();
+    ctx.onKeysHistory = null;
     shownCategory = id;
     for (const [cid, el] of catButtons) el.classList.toggle('is-active', cid === id);
     content.replaceChildren();
@@ -1149,13 +1202,30 @@ export async function battleSettings() {
     else if (id === 'keys') {
       page = keysLoaded ? buildKeysPage(ctx) : DOM({ style: 'bs-note' }, Lang.text('settingsReadError'));
       if (keysLoaded) {
+        // «Отменить» — шаг назад по истории; подсказка говорит, что именно вернётся
+        const undo = button(Lang.text('bsCancel'), async () => {
+          const step = ctx.keysHistory.pop();
+          if (!step) return;
+          KeybindStore.init(step.model, KeybindStore.source, KeybindStore.configPath);
+          page.refreshKeys?.();
+          updateUndo();
+          if (await ctx.saveKeys({ quiet: true })) App.notify(`${Lang.text('bsKeysUndone')} ${step.what}`);
+        });
+        const updateUndo = () => {
+          const last = ctx.keysHistory.at(-1);
+          undo.classList.toggle('is-disabled', !last);
+          undo.title = last ? `${Lang.text('bsKeysUndoHint')} ${last.what}` : '';
+        };
+        ctx.onKeysHistory = updateUndo;
+        updateUndo();
         footer.append(
-          button(Lang.text('bsAccept'), async () => {
-            if (await saveKeybinds()) ctx.keysDirty = false;
-          }),
-          button(Lang.text('bsCancel'), async () => {
-            ctx.keysDirty = true;
-            await discardKeys();
+          undo,
+          resetKeysButton(async () => {
+            const snapshot = structuredClone(KeybindStore.fileModel);
+            await keysSaving;
+            if (!(await resetKeybinds())) return;
+            ctx.keysHistory.push({ model: snapshot, what: Lang.text('bsKeysResetStep') });
+            updateUndo();
             page.refreshKeys?.();
           }),
         );
@@ -1163,6 +1233,8 @@ export async function battleSettings() {
     } else if (id === 'voice') page = buildCastlePage(battleVoiceRows(), ctx);
     else page = buildRowsPage(PAGES[id], ctx);
     content.append(page);
+    const folder = settingsFolderButton();
+    if (folder) footer.append(folder);
     footer.append(button(Lang.text('back'), () => root.requestClose?.(), true));
   };
 
@@ -1187,7 +1259,6 @@ export async function battleSettings() {
   if (!NativeAPI.status) root.append(DOM({ style: 'bs-warning' }, Lang.text('bsBrowserOnly')));
 
   root.cleanup = () => {
-    if (ctx.keysDirty) loadKeybinds();
     NativeAPI.refreshVoiceHotkeys?.();
   };
 
@@ -1255,6 +1326,18 @@ const CASTLE_PAGES = {
     // выкл — нет ни слоя осадков, ни затемнения света/усиления ветра под погодой
     { type: 'setting', id: 'weather', label: 'weather', get: () => S().weather !== false, set: (on) => (S().weather = on) },
     { type: 'note', label: 'advNoteWeather' },
+    // зиму включает админ для всех (CastleWinter.server), здесь игрок выключает её у себя
+    {
+      type: 'setting',
+      id: 'castleWinter',
+      label: 'castleWinter',
+      get: () => S().castleWinter !== false,
+      set: (on) => {
+        S().castleWinter = on;
+        CastleWinter.sync();
+      },
+    },
+    { type: 'note', label: 'advNoteCastleWinter' },
   ],
   sound: [
     { type: 'header', label: 'advHdrVolume' },
@@ -1274,6 +1357,21 @@ const CASTLE_PAGES = {
     // вкл — все режимы видны у «В бой», выкл — меню по наведению на круг режима
     { type: 'setting', id: 'castleModesWings', label: 'castleModesWings', get: () => S().castleModesWings === true, set: (on, ctx) => ((S().castleModesWings = on), ctx.onModesWings?.()) },
     { type: 'note', label: 'advNoteModesWings' },
+    // вкл — суточные квесты выдаются уже принятыми (quest.list autoAccept), выкл — кнопкой «Начать»
+    { type: 'setting', id: 'questAutoAccept', label: 'questAutoAccept', get: () => S().questAutoAccept !== false, set: (on) => (S().questAutoAccept = on) },
+    // мат-фильтр — игровая настройка (user.cfg use_badwords_filter), та же галочка, что в «Настройках боя» и в игре;
+    // файл перечитывается перед записью, чтобы не затереть остальное; чат замка меняется в UserCfg.set
+    {
+      type: 'setting',
+      id: 'badWordsFilter',
+      label: 'bsPrefUseBadWordsFilter',
+      get: () => ChatFilter.enabled,
+      set: async (on) => {
+        await UserCfg.load();
+        await UserCfg.set({ [ChatFilter.VARIABLE]: on ? 1 : 0 });
+      },
+    },
+    { type: 'note', label: 'advNoteBadWordsFilter' },
     { type: 'language' },
   ],
   voice: [

@@ -563,8 +563,7 @@ export class EaselScene {
         inst.setPlacement(pos);
         inst.colors = { recolor: col };
       }
-      fx.beam('laser', from, to, col);
-      fx.beam('laser2', from, to, [1, 1, 1, 1]);
+      // луч от тележки до цели не рисуем (laser/laser2) — только точка цели и источник
       if (blast) {
         if (!this.aimFx) this.aimFx = fx.spawn('paintBlastAim', {});
         if (this.aimFx) this.aimFx.setPlacement(fromLogic(plat.collision));

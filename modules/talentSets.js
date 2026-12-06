@@ -14,6 +14,8 @@ export class TalentSets {
         mainNeed: s?.mainNeed,
         // Custom per-talent cooldown shifts from set synergies.
         cdMods: s?.cdMods,
+        // Таланты, откат которых меняет только сам сет (снижение КД героя и чужие сеты не действуют).
+        cdProtected: s?.cdProtected,
         // Таланты пока только у тестового клиента: сет виден, когда они есть в справочнике.
         testOnly: Boolean(s?.testOnly),
         _manualOrder: (s?.talents || []).filter((id) => Number(id) > 0),

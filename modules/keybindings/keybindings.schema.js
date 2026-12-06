@@ -520,5 +520,7 @@ export function repairFileModel(fileModel, linkedGroups = LINKED_GROUPS) {
     bind.keys = freePlaceholder(fileModel);
     fixes.push(`cmd_action_bar_slot${n}: added '${comboOf(bind.keys)}'`);
   }
+  // Одну клавишу у нескольких слотов панели не снимаем: игра применяет первый слева, который не
+  // восстанавливается (AdventureScreen::PickSharedKeySlot)
   return fixes;
 }

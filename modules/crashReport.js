@@ -159,6 +159,13 @@ export class CrashReport {
     C0000602: 'fail fast (RaiseFailFastException)',
     CFFFFFFF: 'игра закрыта как зависшая',
     E0000BAD: 'главный поток не отвечал, стек снят сторожем',
+    // игра выходит с HRESULT Direct3D, когда устройство не восстановить (Render/renderer.cpp ExitOnDeviceFailure)
+    88760874: 'видеодрайвер завис и был сброшен Windows (D3DERR_DEVICEHUNG)',
+    88760870: 'видеокарта отключена или драйвер переустановлен (D3DERR_DEVICEREMOVED)',
+    88760827: 'внутренняя ошибка видеодрайвера (D3DERR_DRIVERINTERNALERROR)',
+    88760869: 'не удалось восстановить видеоустройство (D3DERR_DEVICENOTRESET)',
+    '8876086C': 'не удалось восстановить видеоустройство (D3DERR_INVALIDCALL)',
+    '8876017C': 'не хватило видеопамяти при восстановлении (D3DERR_OUTOFVIDEOMEMORY)',
     80000003: 'breakpoint',
     40000015: 'abort()',
     E06D7363: 'необработанное C++-исключение',
@@ -234,9 +241,10 @@ export class CrashReport {
     return (code >>> 0).toString(16).toUpperCase().padStart(8, '0');
   }
 
-  // NTSTATUS-ошибки (0xC…), breakpoint, abort() — краш; прочие коды игра ставит сама
+  // NTSTATUS-ошибки (0xC…), breakpoint, abort(), ошибки Direct3D (0x8876xxxx: видеоустройство
+  // не восстановить) — краш; прочие коды игра ставит сама
   static isCrashExit(code) {
-    return code >= 0xc0000000 || code === 0x80000003 || code === 0x40000015 || code === 3;
+    return code >= 0xc0000000 || code === 0x80000003 || code === 0x40000015 || code === 3 || code >>> 16 === 0x8876;
   }
 
   // Папка логов этого запуска: самая новая, созданная после старта игры
@@ -649,7 +657,8 @@ export class CrashReport {
       let detail = '';
       if (item.type === 'dll') {
         if (/^bad/.test(f.signature || '')) title = 'DLL с неверной подписью';
-        detail = fileOf(f.path || '');
+        else if (/^nofile/.test(f.signature || '')) title = 'DLL, файла которой нет на диске';
+        detail = `${fileOf(f.path || '')}${f.signer ? ` (подписал ${f.signer})` : ''}`;
       } else if (item.type === 'game_dll') {
         detail = `${fileOf(f.path || '')} (штамп ${f.stamp}, ждали ${f.expected_stamp})`;
       } else if (item.type === 'thread') {
@@ -657,9 +666,12 @@ export class CrashReport {
         const where = / where=(.*?)(?: region_size=\S+)?$/.exec(item.line);
         detail = `старт ${f.start}${where ? `, ${CrashReport.homePath(where[1])}` : ''}`;
       } else if (item.type === 'exec_pe') {
-        detail = `${f.base}, ${f.region_size ? `0x${f.region_size}` : ''} ${f.protect || ''}`.trim();
+        // чем назвался модуль (новые exe читают имя из экспорта, PDB и ресурса версии)
+        // у отображённого файла (type=mapped) ядро называет сам файл — он важнее имени
+        const names = [f.file ? fileOf(f.file) : '', f.company, f.original || f.export].filter(Boolean).join(', ');
+        detail = `${f.base}, ${f.region_size ? `0x${f.region_size}` : ''} ${f.protect || ''}${f.type === 'mapped' ? ' (файл)' : ''}${names ? ` — ${names}` : ''}`.trim();
       } else if (item.type === 'hidden_image') {
-        detail = `${f.base} ${f.device_path || ''}`.trim();
+        detail = `${f.base} ${f.path ? fileOf(f.path) : f.device_path || ''}${f.signature ? `, подпись ${f.signature}` : ''}`.trim();
       } else if (item.type === 'text_patch') {
         const target = / target=(.*)$/.exec(item.line);
         detail = `${f.rva}, ${f.len} байт${target ? `, переход в ${CrashReport.homePath(target[1])}` : ''}`;
@@ -842,9 +854,14 @@ export class CrashReport {
   static async processSnapshot(crashTime = Date.now()) {
     if (!CrashReport.supported()) return '';
     const head = `Снято: ${new Date().toISOString()}, краш: ${new Date(crashTime).toISOString()}`;
+    // У процессов, запущенных от администратора, и у служб WMI пути не даёт; QueryFullProcessImageName
+    // с PROCESS_QUERY_LIMITED_INFORMATION (0x1000) отдаёт его и без прав администратора
     const script = [
       '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
-      'Get-CimInstance Win32_Process | Sort-Object ProcessId | ForEach-Object { "{0}`t{1}`t{2}`t{3}" -f $_.ProcessId, $_.ParentProcessId, $_.Name, $_.ExecutablePath }',
+      '$sig = \'[DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint a, bool b, uint c); [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageNameW(IntPtr h, uint f, System.Text.StringBuilder s, ref uint n); [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);\'',
+      'try { $k = Add-Type -MemberDefinition $sig -Name ImagePath -Namespace PwcSnapshot -PassThru } catch { $k = $null }',
+      'function Get-PwcImagePath($id) { if (-not $k) { return \'\' }; $h = $k::OpenProcess(0x1000, $false, [uint32]$id); if ($h -eq [IntPtr]::Zero) { return \'\' }; try { $sb = New-Object System.Text.StringBuilder 1024; $n = [uint32]1024; if ($k::QueryFullProcessImageNameW($h, 0, $sb, [ref]$n)) { $sb.ToString() } else { \'\' } } finally { [void]$k::CloseHandle($h) } }',
+      'Get-CimInstance Win32_Process | Sort-Object ProcessId | ForEach-Object { $p = $_.ExecutablePath; if (-not $p -and $_.ProcessId -gt 4) { $p = Get-PwcImagePath $_.ProcessId }; "{0}`t{1}`t{2}`t{3}" -f $_.ProcessId, $_.ParentProcessId, $_.Name, $p }',
     ].join('; ');
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     const cim = await CrashReport.runCapture('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded]);

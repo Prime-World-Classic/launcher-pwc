@@ -2681,10 +2681,10 @@
   "286": {
     "txtNum": "",
     "stats": {
-      "hp": "96"
+      "sr": "9.5"
     },
     "statsRefine": {
-      "hp": "21"
+      "sr": "0.7"
     }
   },
   "287": {
@@ -5640,8 +5640,12 @@
   },
   "582": {
     "txtNum": "12,0,dopdam",
-    "stats": "",
-    "statsRefine": ""
+    "stats": {
+      "ph": "2.6"
+    },
+    "statsRefine": {
+      "ph": "0.4"
+    }
   },
   "583": {
     "txtNum": "20,2,dopdam",
@@ -7521,6 +7525,178 @@
     },
     "statsRefine": {
       "srsv": "2"
+    }
+  },
+  "783": {
+    "txtNum": "",
+    "stats": {
+      "regenmp": "2.7"
+    },
+    "statsRefine": {
+      "regenmp": "0.2"
+    }
+  },
+  "784": {
+    "txtNum": "",
+    "stats": {
+      "sr": "7.2"
+    },
+    "statsRefine": {
+      "sr": "0.5"
+    }
+  },
+  "785": {
+    "txtNum": "",
+    "stats": {
+      "hpmp": "810"
+    },
+    "statsRefine": {
+      "hpmp": "60"
+    }
+  },
+  "786": {
+    "txtNum": "7,0,speed",
+    "stats": {
+      "hp": "138"
+    },
+    "statsRefine": {
+      "hp": "12"
+    }
+  },
+  "787": {
+    "txtNum": "",
+    "stats": {
+      "ph": "13"
+    },
+    "statsRefine": {
+      "ph": "1"
+    }
+  },
+  "788": {
+    "txtNum": "",
+    "stats": {
+      "sila": "5",
+      "razum": "5",
+      "provorstvo": "5",
+      "hitrost": "5",
+      "stoikost": "5",
+      "volia": "5"
+    },
+    "statsRefine": {
+      "sila": "0.5",
+      "razum": "0.5",
+      "provorstvo": "0.5",
+      "hitrost": "0.5",
+      "stoikost": "0.5",
+      "volia": "0.5"
+    }
+  },
+  "789": {
+    "txtNum": "",
+    "stats": {
+      "sr": "16.6"
+    },
+    "statsRefine": {
+      "sr": "2"
+    }
+  },
+  "790": {
+    "txtNum": "",
+    "stats": {
+      "sv": "13"
+    },
+    "statsRefine": {
+      "sv": "1"
+    }
+  },
+  "791": {
+    "txtNum": "",
+    "stats": {
+      "provorstvo": "19"
+    },
+    "statsRefine": {
+      "provorstvo": "1.4"
+    }
+  },
+  "792": {
+    "txtNum": "",
+    "stats": {
+      "sr": "13"
+    },
+    "statsRefine": {
+      "sr": "1"
+    }
+  },
+  "793": {
+    "txtNum": "",
+    "stats": {
+      "hitrost": "19"
+    },
+    "statsRefine": {
+      "hitrost": "1.4"
+    }
+  },
+  "794": {
+    "txtNum": "",
+    "stats": {
+      "ph": "7.2"
+    },
+    "statsRefine": {
+      "ph": "0.5"
+    }
+  },
+  "795": {
+    "txtNum": "",
+    "stats": {
+      "ph": "27"
+    },
+    "statsRefine": {
+      "ph": "2"
+    }
+  },
+  "796": {
+    "txtNum": "7,0,speed",
+    "stats": {
+      "sr": "3"
+    },
+    "statsRefine": {
+      "sr": "0.8"
+    }
+  },
+  "797": {
+    "txtNum": "",
+    "stats": {
+      "sv": "13"
+    },
+    "statsRefine": {
+      "sv": "1"
+    }
+  },
+  "798": {
+    "txtNum": "",
+    "stats": {
+      "sr": "7.2"
+    },
+    "statsRefine": {
+      "sr": "0.5"
+    }
+  },
+  "799": {
+    "txtNum": "",
+    "stats": {
+      "ph": "7.2"
+    },
+    "statsRefine": {
+      "ph": "0.5"
+    }
+  },
+  "800": {
+    "txtNum": "",
+    "stats": {
+      "regenmp": "2.7"
+    },
+    "statsRefine": {
+      "regenmp": "0.2"
     }
   }
 }

@@ -3,8 +3,11 @@ import { Lang } from './lang.js';
 import { NativeAPI } from './nativeApi.js';
 import { ReplayUpload } from './replayUpload.js';
 import { CrashReport } from './crashReport.js';
+import { BattleLeave } from './battleLeave.js';
 import { GameSettingsSync } from './gameSettingsSync.js';
 import { renderBackendToken } from './gameRender.js';
+import { readExeVersion } from './gameExeVersion.js';
+import { findMissingDlls } from './gameDlls.js';
 
 export class PWGame {
   static PATH = '../Game/Bin/PW_Game.exe';
@@ -32,7 +35,17 @@ export class PWGame {
 
   static isUpdateFailed = false;
 
+  // Игра жива (её exe и память-мапнутые Packs/*.pile держат файлы дерева). Апдейтер, запущенный
+  // в этот момент, не может дописать дерево — фоновая проверка и старт обновления обязаны это
+  // учитывать (иначе прогон съедает трафик и оставляет полузаписанное дерево).
+  static isGameRunning = false;
+
   static isTestHashesFailed = false;
+
+  // Последняя сверка версии exe не прошла: на диске PW_Game.exe другой версии, чем
+  // App.PW_VERSION. В отличие от прочих предупреждений об обновлении, это блок: игра
+  // с такой строкой запуска сразу закрывается окном «Game update has failed!».
+  static exeVersionBlocked = false;
 
   // Протокол текущего запуска. Формируется в start() из токена сессии бэкенда;
   // до запуска игры протокола нет (дебажной сессии с фиксированным токеном больше нет).
@@ -66,7 +79,9 @@ export class PWGame {
     }
   }
 
-  static GetPlayPwProtocol(id, ips, port, method = 'runGame') {
+  // options — именованные опции «/key=value» от лаунчера (тренировка с ботами:
+  // «/bots=…», trainingBots.js). Ставятся перед render=, как и он — после языка.
+  static GetPlayPwProtocol(id, ips, port, method = 'runGame', options = '') {
     // 5th token is the legacy mirror index. Mirror selection is gone: the
     // pool block is pre-sorted by the launcher (fastest reachable first),
     // so the client always starts from index 0.
@@ -93,7 +108,7 @@ export class PWGame {
     // в любой позиции после метода (PW_Client/Game.cpp).
     // Пока Vulkan не работает, пункта в настройках нет и всегда идёт d3d9:
     // кто успел включить Vulkan раньше, иначе не смог бы его выключить.
-    protocol = `${protocol}${renderBackendToken('d3d9')}`;
+    protocol = `${protocol}${options || ''}${renderBackendToken('d3d9')}`;
     return protocol;
   }
 
@@ -248,7 +263,7 @@ export class PWGame {
     App.api.request(App.CURRENT_MM, 'reportPing', { seq: data.seq, ips: ips });
   }
 
-  static async start(id, callback, ips, port, method = 'runGame') {
+  static async start(id, callback, ips, port, method = 'runGame', options = '') {
     await PWGame.check();
 
     // бой уже найден, а апдейтер ещё пишет файлы игры (обновление началось во время подтверждения):
@@ -258,6 +273,23 @@ export class PWGame {
       while (NativeAPI.updateInProgress) {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
+    }
+
+    // exe не той версии закроется сам окном «Game update has failed! Try to run from web-launcher» —
+    // не запускаем его, говорим игроку причину и докачиваем обновление
+    const exeProblem = await PWGame.exeVersionProblem();
+    if (exeProblem) {
+      App.error(exeProblem, 30000);
+      callback();
+      return;
+    }
+
+    // нет DLL, которую грузит exe (обычно её удалил антивирус) — Windows не запустит игру
+    const dllProblem = await PWGame.missingDllProblem();
+    if (dllProblem) {
+      App.error(dllProblem, 60000);
+      callback();
+      return;
     }
 
     // копия настроек с сервера на диск (чужие изменения файлов не уходят в базу) — параллельно с замером серверов
@@ -279,30 +311,50 @@ export class PWGame {
     // что изменится в файлах настроек до выхода из игры — изменения игры (уйдут в копию на сервере)
     const settingsBefore = GameSettingsSync.beforeGame();
 
-    PWGame.currentPlayPwProtocol = PWGame.GetPlayPwProtocol(id, ips, port, method);
+    PWGame.currentPlayPwProtocol = PWGame.GetPlayPwProtocol(id, ips, port, method, options);
 
     PWGame.openProtocolSocket();
 
     // краш игры (окно «Unhandled Exception») — дамп, лог и реплей на бэкенд, не дожидаясь закрытия окна (crashReport.js)
     CrashReport.watch(id);
 
+    // как игрок уйдёт из боя (кнопка «Выйти», вылет, снятый процесс, сеть) — battleLeave.js
+    if (method !== 'spectate') {
+      BattleLeave.start(id);
+    }
+
     // игра закрыта — реплей этого боя на бэкенд (replayUpload.js), зрителю не нужно
     const onGameExit = (error = null) => {
+      PWGame.isGameRunning = false;
       GameSettingsSync.afterGame(settingsBefore);
       CrashReport.afterGame(error && error.code);
       if (method !== 'spectate') {
         ReplayUpload.afterGame(id);
+        BattleLeave.finish(error && error.code).catch((e) => console.warn('leave: finish failed', e));
       }
+      // файлы игры освобождены: пропущенный из-за игры апдейт можно догнать сразу, не дожидаясь
+      // следующего тика наблюдателя (он и так проверит isSafeToRestart — в поиске/бою не тронет)
+      try {
+        NativeAPI.checkContentUpdate().catch(() => {});
+      } catch {}
       callback();
     };
 
-    if (NativeAPI.platform == 'linux') {
-      let spawn = await NativeAPI.childProcess.exec(PWGame.LUTRIS_EXEC);
-      spawn.on('close', async (code) => {
-        onGameExit();
-      });
-    } else {
-      await NativeAPI.exec(PWGame.PATH, PWGame.WORKING_DIR_PATH, ['protocol', PWGame.currentPlayPwProtocol], onGameExit);
+    PWGame.isGameRunning = true;
+    try {
+      if (NativeAPI.platform == 'linux') {
+        let spawn = await NativeAPI.childProcess.exec(PWGame.LUTRIS_EXEC);
+        spawn.on('close', async (code) => {
+          onGameExit();
+        });
+        // запуск не состоялся (нет Lutris/игры) — иначе флаг «игра жива» заблокировал бы обновления
+        spawn.on('error', (error) => onGameExit(error || new Error('lutris spawn failed')));
+      } else {
+        await NativeAPI.exec(PWGame.PATH, PWGame.WORKING_DIR_PATH, ['protocol', PWGame.currentPlayPwProtocol], onGameExit);
+      }
+    } catch (error) {
+      PWGame.isGameRunning = false;
+      throw error;
     }
   }
 
@@ -311,8 +363,9 @@ export class PWGame {
   }
 
   // Live match viewing: key = <session 32><spectator key 64><user id>
-  static async spectate(key, callback, ips, port) {
-    return PWGame.start(key, callback, ips, port, 'spectate');
+  // options — «/bots=…» для тренировки с ботами (spectator.watch отдаёт data.bots)
+  static async spectate(key, callback, ips, port, options = '') {
+    return PWGame.start(key, callback, ips, port, 'spectate', options);
   }
 
   static async check() {
@@ -323,7 +376,66 @@ export class PWGame {
     await NativeAPI.fileSystem.promises.access(PWGame.PATH);
   }
 
+  // Сверка версии PW_Game.exe с App.PW_VERSION. null — всё в порядке или проверить нечем
+  // (нет файла, нет ресурса версии: тогда решает сам exe); иначе текст для игрока.
+  // При расхождении заново запускает обновление (если апдейтер есть и сейчас свободен).
+  static async exeVersionProblem() {
+    PWGame.exeVersionBlocked = false;
+    if (!NativeAPI.fileSystem) return null;
+    const have = await readExeVersion(NativeAPI.fileSystem, PWGame.PATH);
+    const need = App.PW_VERSION;
+    if (!have || !need || have === need) return null;
+
+    PWGame.exeVersionBlocked = true;
+    const updaterPath = NativeAPI.platform == 'linux' ? PWGame.PATH_UPDATE_LINUX : PWGame.PATH_UPDATE;
+    let hasUpdater = false;
+    try {
+      await NativeAPI.fileSystem.promises.access(updaterPath);
+      hasUpdater = true;
+    } catch {}
+    try {
+      NativeAPI.logUpdate('exe-version-mismatch', `exe=${have} launcher=${need} updater=${hasUpdater}`);
+    } catch {}
+    if (hasUpdater && !NativeAPI.updateInProgress && !PWGame.isGameRunning) {
+      try {
+        Promise.resolve(NativeAPI.update(null, { background: true })).catch(() => {});
+      } catch {}
+    }
+    return Lang.text(hasUpdater ? 'gameExeOutdated' : 'gameExeOutdatedSteam').replace('{have}', have).replace('{need}', need);
+  }
+
+  // DLL из импорта PW_Game.exe, которых нет на диске (gameDlls.js). null — всё на месте;
+  // иначе текст для игрока. Апдейтер возвращает удалённые файлы — запускаем его, если он есть.
+  static async missingDllProblem() {
+    if (!NativeAPI.fileSystem || NativeAPI.platform == 'linux') return null;
+    const missing = await findMissingDlls(NativeAPI.fileSystem, PWGame.PATH, PWGame.WORKING_DIR_PATH);
+    if (!missing.length) return null;
+
+    let hasUpdater = false;
+    try {
+      await NativeAPI.fileSystem.promises.access(PWGame.PATH_UPDATE);
+      hasUpdater = true;
+    } catch {}
+    try {
+      NativeAPI.logUpdate('game-dll-missing', `${missing.join(',')} updater=${hasUpdater}`);
+    } catch {}
+    if (hasUpdater && !NativeAPI.updateInProgress && !PWGame.isGameRunning) {
+      try {
+        Promise.resolve(NativeAPI.update(null, { background: true })).catch(() => {});
+      } catch {}
+    }
+    return Lang.text(hasUpdater ? 'gameDllMissing' : 'gameDllMissingSteam').replace('{files}', missing.join(', '));
+  }
+
   static async checkUpdates() {
+    const exeProblem = await PWGame.exeVersionProblem();
+    if (exeProblem) {
+      throw exeProblem;
+    }
+    const dllProblem = await PWGame.missingDllProblem();
+    if (dllProblem) {
+      throw dllProblem;
+    }
     if (PWGame.isUpdateFailed) {
       throw 'Не удалось обновить игру! Обратитесь в поддержку PWClassic';
     }

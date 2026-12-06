@@ -22,6 +22,8 @@ import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { loadKeybinds } from './keybindings/keybindings.io.js';
 import { LanePositionQueue } from './lanePositionQueue.js';
 import { HeroFrameSelect } from './heroFrameSelect.js';
+import { TamburBuild } from './tamburBuild.js';
+import { TrainingBots } from './trainingBots.js';
 
 export class MM {
   static id = '';
@@ -382,6 +384,7 @@ export class MM {
     try {
       if (!MM.active) {
         PWGame.gameConnectionTestIsActive = true;
+        PWGame.exeVersionBlocked = false;
 
         await PWGame.check();
 
@@ -398,14 +401,22 @@ export class MM {
         MM.button.firstChild.innerText = Lang.text('fight');
       }
 
-      return App.error(error);
+      App.error(error);
+
+      // exe не той версии — в поиск не пускаем: бой найдётся, а игра закроется
+      // окном «Game update has failed!». Остальные ошибки проверки — только
+      // предупреждение, как и раньше.
+      return PWGame.exeVersionBlocked ? false : undefined;
     }
   }
 
-  // Тренировка (режим 99): бой с манекенами и ботами сразу, без поиска. Бэкенд берёт
-  // героя из слота пати, поэтому сначала heroParty. Общая для «В бой!» в режиме
-  // «Тренировка» и кнопки «Тренировка» в билде (build/heroPanel.js).
-  static async startTraining(heroId) {
+  // Тренировка (режим 99): бой сразу, без поиска. Бэкенд берёт героя из слота пати,
+  // поэтому сначала heroParty. Общая для «В бой!» в режиме «Тренировка» и кнопки
+  // «Тренировка» в билде (build/heroPanel.js). options.bots — тренировка с ботами (шлемы «+»):
+  // игрок + 4 бота против 5 ботов (trainingBots.js), состав уходит игре опцией bots=
+  // строки запуска (MM.finish). Без него — одиночная тренировка на тестовой карте
+  // (кнопка «Тренировка» в списке режимов и в билде).
+  static async startTraining(heroId, options = {}) {
     // уже запускаем: повторное нажатие упиралось в кд бэкенда (кнопка серая, castleNavBar.js)
     if (CastleNAVBAR.trainingStarting) return;
     if (MM.isBlockedByUpdate()) return;
@@ -414,13 +425,29 @@ export class MM {
     CastleNAVBAR.setTrainingStarting(true);
 
     try {
-      await MM.gameStartCheck();
+      if ((await MM.gameStartCheck()) === false) {
+        CastleNAVBAR.setTrainingStarting(false);
+        return;
+      }
       await App.api.request(App.CURRENT_MM, 'heroParty', { id: MM.partyId, hero: heroId });
+      TrainingBots.disarm();
+      if (options.bots) {
+        await TrainingBots.loadPersistentIds();
+        if (!Array.isArray(MM.hero) || !MM.hero.length) MM.hero = await View.getPartyHeroes();
+        TrainingBots.loadChoice(App.storage?.data?.id);
+        // состав ботов лидера — в pw-api до старта: его бэкенд и отдаст всем в MMEnd (bots)
+        await View.pushTrainingBots(null, true);
+        // запасной состав, если бэкенд ещё без тренировки с ботами (MMEnd без bots)
+        const party = View.trainingBotsParty();
+        if (!TrainingBots.arm(heroId, MM.hero, { teamHeroes: party.teamHeroes, count: TrainingBots.allyCount(party.humans) })) throw Lang.text('trainingBotsNoHeroes');
+      }
       await App.api.request(App.CURRENT_MM, 'start', {
         version: App.PW_VERSION, mode: CastleNAVBAR.TRAINING_MODE, mac: await NativeAPI.getMACAdresses(), cache: await NativeAPI.getCacheIndex(), v: 2,
+        ...(options.bots ? { bots: 1 } : {}),
       });
       // успех — кнопку вернёт MM.finish (игра запущена) или страховочный таймер
     } catch (error) {
+      TrainingBots.disarm();
       CastleNAVBAR.setTrainingStarting(false);
       App.error(error);
     }
@@ -432,7 +459,8 @@ export class MM {
       const heroId = Number(MM.activeSelectHero) || 0;
 
       if (heroId > 0) {
-        return MM.startTraining(heroId);
+        // кнопка «Тренировка» в списке — одиночная, шлемы «+» — с ботами
+        return MM.startTraining(heroId, { bots: CastleNAVBAR.trainingBots });
       }
 
       const myCard = document.querySelector(`.castle-play-lobby-player[data-id="${App.storage.data.id}"]`);
@@ -450,7 +478,9 @@ export class MM {
     }
 
     if (NativeAPI.status) {
-      await MM.gameStartCheck();
+      if ((await MM.gameStartCheck()) === false) {
+        return;
+      }
     } else {
       const downloadMessage = DOM({
         tag: 'p',
@@ -633,8 +663,9 @@ export class MM {
 
     if (MM.preview) {
       const renderPreviewBuild = (offset) => {
-        const previewBuild = Array.from({ length: 36 }, (_, index) => (index + offset) % 36 + 1);
-        MM.lobbyBuildField.replaceChildren(Build.viewModel(previewBuild, false, false));
+        // часть слотов пустая — видно «+» досборки
+        const previewBuild = Array.from({ length: 36 }, (_, index) => ((index + offset) % 7 === 3 ? 0 : (index + offset) % 36 + 1));
+        TamburBuild.show(MM.lobbyBuildField, { heroId, buildId: 0, body: previewBuild, preview: true });
       };
       renderPreviewBuild(0);
       const nameKeys = ['mmPreviewBuildMain', 'mmPreviewBuildLong', 'mmPreviewBuildTeam', 'mmPreviewBuildAttack', 'mmRandomBuild'];
@@ -664,6 +695,14 @@ export class MM {
 
     let target = 0;
 
+    // поле билда с досборкой (tamburBuild.js); правки оттуда — в тело билда вкладки
+    const showBuild = (build) => TamburBuild.show(MM.lobbyBuildField, {
+      heroId, buildId: build.id, body: build.body,
+      onChange: (ids) => {
+        build.body = ids;
+      },
+    });
+
     for (let build of builds) {
       let tab = DOM(
         {
@@ -681,11 +720,7 @@ export class MM {
 
               tab.style.background = 'rgba(255,255,255,0.3)';
 
-              if (MM.lobbyBuildField.firstChild) {
-                MM.lobbyBuildField.firstChild.remove();
-              }
-
-              MM.lobbyBuildField.append(Build.viewModel(build.body, false, false));
+              showBuild(build);
             },
           ],
         },
@@ -698,11 +733,7 @@ export class MM {
 
         tab.style.background = 'rgba(255,255,255,0.3)';
 
-        if (MM.lobbyBuildField.firstChild) {
-          MM.lobbyBuildField.firstChild.remove();
-        }
-
-        MM.lobbyBuildField.append(Build.viewModel(build.body, false, false));
+        showBuild(build);
       }
 
       MM.lobbyBuildTab.append(tab);
@@ -733,17 +764,12 @@ export class MM {
                 id: target,
               });
 
-              if (MM.lobbyBuildField.firstChild) {
-                MM.lobbyBuildField.firstChild.remove();
-              }
-
-              MM.lobbyBuildField.append(Build.viewModel(build.body, false, false));
-
               notify = true;
 
               for (let item of builds) {
                 if (item.id == target) {
                   item.body = build.body;
+                  showBuild(item);
                 }
               }
 
@@ -1049,6 +1075,8 @@ export class MM {
 
     MM.lobbyUsers = data.users;
     MM.lobbyMirror = new Set((data.mirror || []).map(Number));
+    // зеркалки для случайных героев ботов тренировки (heroAll флага mirror не отдаёт)
+    TrainingBots.setExtraMirror(MM.lobbyMirror);
 
     MM.targetHeroId = data.users[currentUserId].hero;
 
@@ -1138,7 +1166,13 @@ export class MM {
 
       let rank = Rank.createRankNode(data.users[key].rating);
 
-      hero.append(rank, DOM({ style: 'mm-frame' }));
+      // рамка союзника сразу при открытии тамбура (pw-api LobbySnapshot.getWithFrames) — для героя на портрете
+      const frameNode = DOM({ style: 'mm-frame' });
+      const startFrameId = Number(data.users[key].frameId) || 0;
+      if (startFrameId > 0 && Number(data.users[key].frameHero) === Number(data.users[key].hero)) {
+        frameNode.style.backgroundImage = `url(content/frames/${startFrameId}.png)`;
+      }
+      hero.append(rank, frameNode);
       hero.append(
         DOM({ style: 'mm-lobby-selection-comet' }),
         DOM({ tag: 'span', style: 'mm-lobby-hero-tooltip' },
@@ -1841,7 +1875,12 @@ export class MM {
     // раскладка расходников в бою — по билду этого героя (cbar, voiceGameBridge.js)
     VoiceGameBridge.battleHero = Math.max(0, Math.trunc(Number(data.hero) || 0));
 
-    PWGame.start(data.key, MM.gameStopEvent, data.ips, data.port);
+    // тренировка с ботами: состав ботов — опцией bots=. Его присылает pw-api в MMEnd (один на
+    // всех игроков пати); без него — запасной состав, если бой запущен из этого лаунчера
+    // (другие лаунчеры аккаунта тоже получают MMEnd, у них запроса нет — обычная тренировка).
+    const botsOption = TrainingBots.protocolToken(data);
+
+    PWGame.start(data.key, MM.gameStopEvent, data.ips, data.port, 'runGame', botsOption);
   }
 
   static eventChangeHero(data) {

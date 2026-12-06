@@ -34,11 +34,15 @@ import { uiIcon } from './uiIcon.js';
 import { TalentAdmin } from './talentAdmin.js';
 import { ReplayUpload } from './replayUpload.js';
 import { CrashReport } from './crashReport.js';
+import { BattleLeave } from './battleLeave.js';
 import { HeroFrame } from './heroFrame.js';
 import { HeroFrameSelect } from './heroFrameSelect.js';
 import { HeroStar } from './heroStar.js';
+import { CastleHeroDrag } from './castleHeroDrag.js';
 import { Stats } from './stats.js';
 import { CastleFarm } from './castleFarm.js';
+import { TrainingBots } from './trainingBots.js';
+import { renderSeasonsTab } from './seasons.js';
 
 const KEYBOARD_LAYOUT_EN_TO_RU = {
   q: 'й',
@@ -708,6 +712,7 @@ export class View {
     }
 
     MM.activeSelectHero = numericHeroId;
+    View.syncCastleTrainingBots();
     return true;
   }
 
@@ -787,8 +792,14 @@ export class View {
       window.removeEventListener('CastleModeChanged', View.castleModeHeroAutoOpenHandler);
     }
 
+    if (!View.trainingBotsChangedBound) {
+      View.trainingBotsChangedBound = true;
+      window.addEventListener('TrainingBotsChanged', () => View.syncCastleTrainingBots());
+    }
+
     View.castleModeHeroAutoOpenHandler = async (event) => {
       const mode = Number(event?.detail?.mode);
+      View.syncCastleTrainingBots();
       const myCard = document.querySelector(`.castle-play-lobby-player[data-id="${App.storage.data.id}"]`);
       if (!myCard) {
         return;
@@ -984,6 +995,10 @@ export class View {
   static castleQuestBody = DOM({ style: ['quest', 'left-offset-no-shift'] });
   static castleQuestTimerIntervals = new Set();
   static castleQuestIssueTimeout = 0;
+  // Где игрок оставил список квестов (первый видимый) и какие квесты уже были с галочкой:
+  // при обновлении списка позиция сохраняется, наверх — только если появилась новая галочка.
+  static castleQuestStart = 0;
+  static castleQuestDoneIds = null;
   static completedQuestHeroRewards = new Set();
 
   static clearCastleQuestTimers() {
@@ -1004,7 +1019,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261118-fair-unowned-1';
+    const cssVersion = '20261203-quest-height-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -1084,6 +1099,9 @@ export class View {
       } catch {}
       View._actionBarCfgEnsured = true;
     }
+
+    // экран билда (#viewbuild) уходит — его страница «Герой» не удаляется (View.stashBuildHeroesFrame)
+    if (View.active && View.active !== template) View.stashBuildHeroesFrame(View.active);
 
     if (View.active) {
       if (View.animationIsEnabled) {
@@ -1560,6 +1578,7 @@ export class View {
     GameSettingsSync.pullOnLogin().finally(() => syncFairGameFiles());
     ReplayUpload.resume(); // недосланные реплеи боёв (после перезапуска лончера тоже)
     CrashReport.resume(); // недосланные отчёты о крашах игры
+    BattleLeave.resume(); // как игрок ушёл из прошлых боёв (недосланное, бой при закрытом лончере)
 
     View.setCss('content/castle.css');
 
@@ -1733,7 +1752,8 @@ export class View {
     // Устаревший PUpdate (нас уже кикнули / пати распалась) — нас нет в users:
     // берём актуальное состояние с сервера, а не падаем на data.users[myId].
     const myId = App.storage?.data?.id; // в DEV-превью (?previewBuild=1) App.storage нет
-    if (partyData && !partyData?.users?.[myId]) {
+    // на DEV-стенде (?previewCastle=1) сокета нет — App.api не создан
+    if (partyData && !partyData?.users?.[myId] && App.api) {
       data = await App.api.request(App.CURRENT_MM, 'loadParty');
     }
     if (!data || typeof data.users !== 'object' || !data.users) {
@@ -1741,6 +1761,16 @@ export class View {
     }
 
     MM.partyId = data.id;
+    // боты тренировки, заданные лидером пати (pw-api trainingBots.js)
+    if (data && 'trainingBots' in data) {
+      TrainingBots.setPartySettings(data.id, data.trainingBots);
+      View.adoptTrainingBotsAsLeader(data.id);
+    }
+    // лидер после перезапуска лаунчера: игроки-противники — из данных пати, дальше — свой выбор
+    if (data && String(data.id) === String(myId) && TrainingBots.enemyPlayersParty !== String(data.id)) {
+      TrainingBots.enemyPlayersParty = String(data.id);
+      TrainingBots.enemyPlayers = TrainingBots.partyEnemyPlayers(data.id);
+    }
     MM.partyMembersCount = Object.keys(data?.users || {}).length || 1;
     if (data && ('mode' in data) && !options?.preserveMode) {
       CastleNAVBAR.setMode(Number(data.mode) + 1, { syncParty: false });
@@ -2075,7 +2105,425 @@ export class View {
     body.append(CastleNAVBAR.body, lobby);
     if (!options.previewData) View.bindCastleModeHeroAutoOpen();
 
+    // режим «Тренировка» и игрок один: 4 союзных бота в слотах пати (trainingBots.js)
+    View.syncCastleTrainingBots(lobby);
+    // уведомление «Новое» у шлемов: флаг по аккаунту, а панель могла собраться до входа
+    CastleNAVBAR.applyTrainingNotice();
+
     return body;
+  }
+
+  // Пати для ботов тренировки: игроки (по карточкам лобби) и их герои — из портретов, чтобы
+  // смена героя участником (PHero, без перерисовки пати) тоже учитывалась. Игроки, которых
+  // лидер перетащил во второй ряд (TrainingBots.enemyPlayers), — в команде противников.
+  //   humans/teamHeroes/myHero — своя команда (teamHeroes без себя), enemyHeroes — противники.
+  static trainingBotsParty(lobbyNode = null) {
+    const lobby = lobbyNode || document.querySelector('#castle-body .castle-play-lobby');
+    const cards = lobby ? [...lobby.children].filter((node) => node.classList?.contains('castle-party-middle-item') && !node.classList.contains('castle-party-bot')) : [];
+    // порядок карточек пати до перетаскиваний: второй ряд переставляет их в DOM
+    cards.forEach((card, index) => {
+      if (!card.dataset.partyOrder) card.dataset.partyOrder = String(index);
+    });
+    cards.sort((a, b) => Number(a.dataset.partyOrder) - Number(b.dataset.partyOrder));
+    const myId = String(App.storage?.data?.id || '');
+    const leader = !MM.partyId || String(MM.partyId) === myId;
+    const ids = cards.map((card) => String(card.dataset.id));
+    const enemySet = new Set(TrainingBots.partyEnemyPlayers(MM.partyId || myId, leader).filter((id) => ids.includes(id)));
+    // своя команда не бывает пустой
+    if (enemySet.size >= ids.length) enemySet.clear();
+    const heroOf = (card) => {
+      if (String(card.dataset.id) === myId) return Number(MM.activeSelectHero) || 0;
+      const match = String(card.querySelector('.castle-play-lobby-player')?.style.backgroundImage || '').match(/content\/hero\/(\d+)\//);
+      return match ? Number(match[1]) : 0;
+    };
+    const allyCards = cards.filter((card) => !enemySet.has(String(card.dataset.id)));
+    const enemyCards = cards.filter((card) => enemySet.has(String(card.dataset.id)));
+    return {
+      humans: Math.max(1, allyCards.length),
+      cards,
+      allyCards,
+      enemyCards,
+      memberIds: ids,
+      myHero: enemySet.has(myId) ? 0 : Number(MM.activeSelectHero) || 0,
+      teamHeroes: allyCards.filter((card) => String(card.dataset.id) !== myId).map(heroOf).filter(Boolean),
+      enemyHeroes: enemyCards.map(heroOf).filter(Boolean),
+      leader,
+    };
+  }
+
+  // Союзные боты тренировки в пати замка: тот же вид слотов, что у игроков пати, портрет
+  // героя бота и пометка «Бот». Бой = все игроки пати + боты до 5 против 5 ботов, поэтому
+  // ботов столько, сколько свободных мест (пересчёт при каждой отрисовке пати: приглашение,
+  // выход, кик — PUpdate; смене героя — PHero; смене режима). Героев ботам выбирает лидер:
+  // его лаунчер подставляет случайных и отправляет состав в pw-api (mm.trainingBots), а
+  // участники рисуют пати по данным пати (trainingBots в PUpdate/loadParty, событие
+  // PTrainingBots) — у всех одно и то же. Этот же состав бэкенд отдаёт игре в MMEnd.
+  //
+  // Второй ряд — команда противников: игроки, которых лидер перетащил туда (как карточку
+  // героя из полосы героев в список, castleHeroDrag.js), и боты на оставшиеся места.
+  static syncCastleTrainingBots(lobbyNode = null) {
+    const lobby = lobbyNode || document.querySelector('#castle-body .castle-play-lobby');
+    if (!lobby) return;
+
+    // надписи пати подгоняются под карточки после отрисовки (кадр спустя, все пути ниже)
+    View.fitCastlePartyLabels(lobby);
+
+    for (const card of [...lobby.querySelectorAll('.castle-party-bot')]) card.remove();
+
+    if (App.storage?.data?.id) TrainingBots.loadChoice(App.storage.data.id);
+    const party = View.trainingBotsParty(lobby);
+    CastleNAVBAR.applyTrainingAlliesView();
+
+    const layout = (count) => {
+      const maxInRow = count <= 5 ? Math.max(1, count) : 5;
+      lobby.style.setProperty('--castle-play-lobby-max-in-row', String(maxInRow));
+      lobby.dataset.rows = String(Math.max(1, Math.ceil(count / maxInRow)));
+    };
+
+    // игроки — в исходном порядке; второй ряд снимается
+    const placeHumans = (enemyCards = []) => {
+      for (const card of party.cards) {
+        const enemy = enemyCards.includes(card);
+        card.classList.toggle('castle-party-enemy-player', enemy);
+        if (!enemy) lobby.append(card);
+      }
+    };
+
+    if (!CastleNAVBAR.isBotsTraining() || !App.storage?.data?.id) {
+      placeHumans();
+      layout(party.cards.length || 1);
+      return;
+    }
+
+    if (!TrainingBots.pids) {
+      TrainingBots.loadPersistentIds()
+        .then(() => View.syncCastleTrainingBots(lobbyNode))
+        .catch((error) => console.warn('training bots: persistent_ids.json', error));
+      return;
+    }
+
+    for (const card of party.cards) View.attachTrainingPlayerDrag(card);
+
+    let bots, enemies;
+    if (party.leader) {
+      // лидер: свой выбор + случайные без повторов команды, состав — в pw-api для всех
+      TrainingBots.enemyPlayers = party.enemyCards.map((card) => String(card.dataset.id));
+      const full = View.trainingBotAllies(party);
+      bots = full.slice(0, TrainingBots.allyCount(party.humans));
+      enemies = View.trainingBotEnemies(bots, party);
+      View.pushTrainingBots(full, false, enemies);
+    } else {
+      bots = TrainingBots.partyAllies(MM.partyId, party.humans);
+      enemies = TrainingBots.partyEnemies(MM.partyId);
+    }
+
+    placeHumans(party.enemyCards);
+    bots.forEach((bot, slot) => lobby.append(View.castleTrainingBotCard(bot, slot, party)));
+
+    // второй ряд — команда противников (5 мест), как вторая пятёрка в пати до 10 игроков
+    // (data-rows=2, черта между рядами): перетащенные игроки, потом боты. Неполная своя
+    // команда (левый шлем) — перенос строки.
+    if (party.allyCards.length + bots.length < 5) lobby.append(DOM({ style: ['castle-party-bot', 'castle-training-row-break'] }));
+    for (const card of party.enemyCards) lobby.append(card);
+    enemies
+      .slice(0, Math.max(0, TrainingBots.ENEMY_SLOTS - party.enemyCards.length))
+      .forEach((bot, slot) => lobby.append(View.castleTrainingBotCard(bot, slot, party, 'enemy')));
+    lobby.style.setProperty('--castle-play-lobby-max-in-row', '5');
+    lobby.dataset.rows = '2';
+  }
+
+  // Союзники лидера (все 4 слота) по составу пати.
+  static trainingBotAllies(party = View.trainingBotsParty()) {
+    const mirror = TrainingBots.mirrorSet(MM.hero);
+    return TrainingBots.allies(party.myHero, MM.hero, {
+      teamHeroes: party.teamHeroes,
+      avoid: party.enemyHeroes.filter((id) => !mirror.has(id)),
+    });
+  }
+
+  // Противники лидера по союзникам, как они стоят в пати (случайные не повторяют команду).
+  static trainingBotEnemies(allies, party = View.trainingBotsParty()) {
+    return TrainingBots.enemies(party.myHero, MM.hero, {
+      teamHeroes: party.teamHeroes,
+      allies: allies.map((bot) => bot.hero),
+      enemyHumans: party.enemyHeroes,
+    });
+  }
+
+  // ---- перетаскивание игрока пати между командами (лидер, режим «Тренировка»):
+  // тот же castleHeroDrag.js, что у полосы героев, без значков «+»/«−».
+  static trainingPlayerDragCtx = null;
+
+  static attachTrainingPlayerDrag(card) {
+    if (card.dataset.trainingDrag) return;
+    card.dataset.trainingDrag = '1';
+    CastleHeroDrag.attach(card, { id: String(card.dataset.id) }, View.getTrainingPlayerDragCtx());
+  }
+
+  static trainingPlayerSide(id) {
+    const lobby = document.querySelector('#castle-body .castle-play-lobby');
+    const card = lobby && [...lobby.children].find((node) => String(node.dataset?.id) === String(id) && !node.classList.contains('castle-party-bot'));
+    return card?.classList.contains('castle-party-enemy-player') ? 2 : 1;
+  }
+
+  static getTrainingPlayerDragCtx() {
+    if (View.trainingPlayerDragCtx) return View.trainingPlayerDragCtx;
+    const heroCtx = View.getCastleHeroDragCtx();
+    const lobbyNode = () => document.querySelector('#castle-body .castle-play-lobby');
+    View.trainingPlayerDragCtx = {
+      badges: false,
+      canDrag: (item) => {
+        if (!CastleNAVBAR.isBotsTraining() || MM.active) return false;
+        const party = View.trainingBotsParty();
+        return party.leader && party.memberIds.length > 1 && party.memberIds.includes(String(item.id));
+      },
+      selectedList: () => 0,
+      inList: (item, listId) => View.trainingPlayerSide(item.id) === listId,
+      listName: (listId) => Lang.text(listId === 2 ? 'trainingDragToEnemies' : 'trainingDragToAllies'),
+      // приёмники — все карточки ряда (игроки и боты), кроме перетаскиваемой
+      targets: () => {
+        const lobby = lobbyNode();
+        if (!lobby) return [];
+        return [...lobby.children]
+          .filter((node) => node.classList?.contains('castle-party-middle-item') && !node.classList.contains('castle-training-row-break'))
+          .filter((node) => !node.classList.contains('castle-hero-drag-source'))
+          .map((el) => ({
+            el,
+            listId: el.classList.contains('castle-party-bot-enemy') || el.classList.contains('castle-party-enemy-player') ? 2 : 1,
+          }));
+      },
+      blocked: (item, listId) => {
+        if (listId !== 2 || View.trainingPlayerSide(item.id) === 2) return false;
+        const party = View.trainingBotsParty();
+        return party.allyCards.length <= 1 || party.enemyCards.length >= TrainingBots.ENEMY_SLOTS;
+      },
+      blockedText: () => Lang.text('trainingDragLastAlly'),
+      apply: (action, listId, item) => {
+        const party = View.trainingBotsParty();
+        if (!TrainingBots.setEnemyPlayer(item.id, listId === 2, party.memberIds)) return;
+        View.syncCastleTrainingBots();
+      },
+      burstTarget: (listId, item) => {
+        const lobby = lobbyNode();
+        return lobby ? [...lobby.children].find((node) => String(node.dataset?.id) === String(item.id) && !node.classList.contains('castle-party-bot')) : null;
+      },
+      text: (key) => (key === 'heroListDragAdd' ? '{name}' : Lang.text(key === 'heroListDragAlready' ? 'trainingDragAlready' : key)),
+      sound: (name) => heroCtx.sound(name),
+    };
+    return View.trainingPlayerDragCtx;
+  }
+
+  // Состав ботов лидера — в pw-api (mm.trainingBots), только если изменился. Ответ рассылается
+  // участникам пати (PTrainingBots). immediate — перед «В бой!», без задержки.
+  static trainingBotsPushTimer = 0;
+
+  // свой состав ждёт отправки (таймер) или ответа pw-api — чужой с сервера тогда не принимаем
+  static trainingBotsPushTimerSet = false;
+
+  static trainingBotsPushesInFlight = 0;
+
+  static pushTrainingBots(full = null, immediate = false, enemyBots = null) {
+    const party = View.trainingBotsParty();
+    const bots = full || View.trainingBotAllies(party);
+    const enemies = enemyBots || View.trainingBotEnemies(bots.slice(0, TrainingBots.allyCount(party.humans)), party);
+    const payload = TrainingBots.settingsPayload(bots, enemies);
+    const partyId = Number(MM.partyId || App.storage?.data?.id) || 0;
+    if (!partyId || !App.api || TrainingBots.sameAsParty(partyId, payload)) return Promise.resolve();
+
+    clearTimeout(View.trainingBotsPushTimer);
+    View.trainingBotsPushTimerSet = false;
+    const send = () => {
+      View.trainingBotsPushTimerSet = false;
+      View.trainingBotsPushesInFlight++;
+      return App.api
+        .request(App.CURRENT_MM, 'trainingBots', { id: partyId, ...payload })
+        .then((value) => TrainingBots.setPartySettings(partyId, value))
+        .catch((error) => console.warn('training bots: push failed', error))
+        .finally(() => {
+          View.trainingBotsPushesInFlight--;
+        });
+    };
+    if (immediate) return send();
+    View.trainingBotsPushTimerSet = true;
+    View.trainingBotsPushTimer = setTimeout(send, 300);
+    return Promise.resolve();
+  }
+
+  // Состав своей пати пришёл от pw-api (PTrainingBots, loadParty): лидер принимает его как
+  // свой (TrainingBots.adoptParty) — иначе два лаунчера одного аккаунта перебрасывались
+  // составом. Пока свой состав ждёт отправки или ответа, оставляем свой: он новее.
+  static adoptTrainingBotsAsLeader(partyId) {
+    const myId = String(App.storage?.data?.id || '');
+    if (!myId || String(partyId || '') !== myId) return false;
+    if (View.trainingBotsPushTimerSet || View.trainingBotsPushesInFlight > 0) return false;
+    return TrainingBots.adoptParty(partyId, myId);
+  }
+
+  // Надписи пати замка — ник (имя героя бота) в плашке над портретом и кнопка под ним
+  // («Готов!», «Подтвердить», «Бот») — должны помещаться в карточку при любом шрифте и
+  // размере окна. Меряем после отрисовки: не влезает — уменьшаем шрифт (--castle-label-fit),
+  // у кнопки сначала ужимаем поля. Всё в пати задано в cq-единицах и масштабируется вместе,
+  // поэтому найденная доля верна и после смены размера окна. Совсем длинный ник —
+  // минимальный шрифт и прокрутка при наведении (castle-name-autoscroll).
+  static CASTLE_LABEL_MIN_FIT = 0.72;
+
+  static fitCastlePartyLabels(lobby) {
+    if (!lobby || lobby.labelFitQueued) return;
+    lobby.labelFitQueued = true;
+    let tries = 0;
+    const run = () => {
+      // карточки ещё не в документе (castlePlay вставляет пати позже) или замок скрыт
+      if (!lobby.isConnected || !lobby.offsetWidth) {
+        if (++tries < 120) requestAnimationFrame(run);
+        else lobby.labelFitQueued = false;
+        return;
+      }
+      lobby.labelFitQueued = false;
+      View.fitCastlePartyLabelsNow(lobby);
+    };
+    requestAnimationFrame(run);
+  }
+
+  static fitCastlePartyLabelsNow(lobby) {
+    const min = View.CASTLE_LABEL_MIN_FIT;
+    const textWidth = (node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().width;
+    };
+    const room = (node) => {
+      const style = getComputedStyle(node);
+      return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+    const fitOf = (space, need) => Math.max(min, Math.floor((space / need) * 0.98 * 1000) / 1000);
+
+    for (const text of lobby.querySelectorAll('.castle-party-middle-item-nickname-hidden-overflow > .castle-player-nickname')) {
+      text.style.removeProperty('--castle-label-fit');
+      text.classList.remove('castle-name-autoscroll');
+      const space = room(text.parentElement);
+      const need = textWidth(text);
+      // скрытая карточка (display: none) — ширины нет
+      if (!(space > 0) || !(need > space)) continue;
+      text.style.setProperty('--castle-label-fit', String(fitOf(space, need)));
+      if (space / need < min) text.classList.add('castle-name-autoscroll');
+    }
+
+    for (const label of lobby.querySelectorAll('.castle-party-middle-item-ready-notready > div')) {
+      label.style.removeProperty('--castle-label-fit');
+      label.classList.remove('castle-party-label-tight');
+      if (!label.clientWidth || label.scrollWidth <= label.clientWidth) continue;
+      label.classList.add('castle-party-label-tight');
+      if (label.scrollWidth <= label.clientWidth) continue;
+      const space = room(label);
+      const need = textWidth(label);
+      if (space > 0 && need > space) label.style.setProperty('--castle-label-fit', String(fitOf(space, need)));
+    }
+  }
+
+  // side: 'ally' — бот в своей команде (первый ряд), 'enemy' — противник (второй ряд)
+  static castleTrainingBotCard(bot, slot, party = {}, side = 'ally') {
+    // случайный бот — в капюшоне, пока ему не выберут героя (кто выпал, видно только в бою)
+    const heroId = bot.chosen ? Number(bot.hero) || 0 : 0;
+    const heroName = heroId ? Lang.heroName(heroId, 1) || '' : '';
+    const enemy = side === 'enemy';
+    const botId = `${enemy ? 'enemy' : 'bot'}-${slot + 1}`;
+
+    const item = DOM({ domaudio: domAudioPresets.bigButton, style: 'castle-play-lobby-player', data: { id: botId } });
+    const rank = Rank.createRankNode(1100);
+    rank.style.display = 'none';
+    item.append(HeroFrame.createNode(null), rank);
+
+    // у бота всегда первый (основной) образ героя: скин бота выбирает игра
+    const heroImg = heroId ? `url(content/hero/${heroId}/1.webp)` : 'url(content/hero/empty.webp)';
+    item.style.backgroundImage = `${heroImg}, url(content/hero/background.png)`;
+    item.style.backgroundRepeat = 'no-repeat, no-repeat';
+    item.style.backgroundPosition = 'center, center';
+    item.style.backgroundSize = 'contain, contain';
+
+    const status = DOM(
+      { style: ['castle-party-middle-item-ready-notready', 'castle-party-middle-item-ready', 'castle-party-bot-status'] },
+      DOM({}, Lang.text('trainingBot')),
+    );
+
+    // в нике — имя выбранного героя или «Случайный герой»
+    const nicknameValue = heroName || Lang.text('trainingBotRandom');
+    const nicknameText = DOM({}, nicknameValue);
+    nicknameText.classList.add('castle-player-nickname');
+    if (nicknameValue.length > 20) nicknameText.classList.add('castle-name-autoscroll');
+    const nickname = DOM(
+      { style: 'castle-party-middle-item-nickname' },
+      DOM({ style: 'castle-party-middle-item-nickname-hidden-overflow' }, nicknameText),
+    );
+
+    const card = DOM(
+      { id: `PP${botId}`, style: ['castle-party-middle-item', 'castle-party-bot', ...(enemy ? ['castle-party-bot-enemy'] : [])] },
+      nickname,
+      item,
+      status,
+    );
+    card.dataset.id = botId;
+    card.dataset.bot = String(slot);
+    card.dataset.side = enemy ? 'enemy' : 'ally';
+    // подсказка UiTooltip: заголовок — герой бота, строка — как его сменить (выбирает лидер)
+    item.dataset.tipTitle = heroName || Lang.text('trainingBotRandom');
+    item.dataset.tip = Lang.text(party.leader === false ? 'trainingBotLeaderPicks' : 'trainingBotPick');
+
+    item.addEventListener('click', () => {
+      if (party.leader === false) {
+        App.notify(Lang.text('trainingBotLeaderPicks'));
+        return;
+      }
+      View.openCastleBotHeroPicker(slot, side);
+    });
+
+    return card;
+  }
+
+  // Выбор героя боту тренировки: тот же список, что при выборе своего героя, первая
+  // плитка — «случайный герой». Ограничений нет: один герой может быть у любого числа ботов.
+  static async openCastleBotHeroPicker(slot, side = 'ally') {
+    if (MM.active) {
+      App.notify(Lang.text('youSearchFight'));
+      return;
+    }
+
+    let request;
+    try {
+      request = await View.getPartyHeroes();
+      await TrainingBots.loadPersistentIds();
+    } catch (error) {
+      App.error(error);
+      return;
+    }
+    if (!Array.isArray(request)) {
+      App.error(Lang.text('partyHeroListError'));
+      return;
+    }
+    MM.hero = request;
+
+    const pool = new Set(TrainingBots.pool(request));
+    const heroList = [{ id: 0 }, ...HeroStar.sort(request).filter((hero) => pool.has(Number(hero?.id)))];
+    const bodyHero = DOM({ style: 'party-hero' });
+    const preload = new PreloadImages(bodyHero);
+
+    for (const heroData of heroList) {
+      const hero = DOM({ domaudio: domAudioPresets.smallButton });
+      if (HeroStar.isStarred(heroData)) hero.classList.add('hero-starred');
+      hero.title = heroData.id ? Lang.heroName(heroData.id, 1) || '' : Lang.text('trainingBotRandom');
+
+      hero.addEventListener('click', () => {
+        const set = side === 'enemy' ? TrainingBots.setEnemy(slot, heroData.id, MM.hero) : TrainingBots.setAlly(slot, heroData.id, MM.hero);
+        if (set) {
+          Splash.hide();
+          View.syncCastleTrainingBots();
+        }
+      });
+
+      hero.dataset.url = heroData.id ? `content/hero/${heroData.id}/1.webp` : 'content/hero/empty.webp';
+      preload.add(hero);
+    }
+
+    Splash.show(bodyHero, false);
   }
 
   static castleBannerOnline() {
@@ -2353,13 +2801,7 @@ export class View {
         Chat.changeChatVisibility();
       }
     });
-    chatMenuItem.setAttribute('aria-pressed', String(!Chat.hide));
-    chatMenuItem.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        Chat.changeChatVisibility();
-      }
-    });
+    Chat.updateReplyBadge(chatMenuItem); // чат скрыт — число непрочитанных ответов мне на кнопке
     let notificationsMenuItem = App.createNotificationsButton();
     let heroesMenuItem = DOM({
       domaudio: domAudioPresets.defaultButton,
@@ -2623,7 +3065,8 @@ export class View {
     let request;
 
     try {
-      request = await App.api.request('quest', 'list');
+      // autoAccept — «Автопринятие ежедневных квестов» (Настройки замка → Интерфейс): суточные выдаются уже принятыми
+      request = await App.api.request('quest', 'list', { autoAccept: Settings.settings.questAutoAccept !== false });
 
       if (!('crystal' in request)) {
         alert(request);
@@ -2653,8 +3096,16 @@ export class View {
 
     const list = DOM({ style: 'quest-list' });
     const PAGE = 4;
-    let start = 0;
     const items = [];
+
+    // Выполненные (status 2, галочка) бэкенд отдаёт первыми. Новая галочка — показываем верх
+    // списка, иначе остаёмся там, куда игрок промотал.
+    const doneIds = new Set(request.quests.filter((item) => Number(item.status) === 2).map((item) => String(item.id)));
+    const prevDoneIds = View.castleQuestDoneIds;
+    const newDone = !prevDoneIds || [...doneIds].some((id) => !prevDoneIds.has(id));
+    View.castleQuestDoneIds = doneIds;
+    let start = newDone && doneIds.size ? 0 : View.castleQuestStart;
+    start = Math.max(0, Math.min(Number(start) || 0, request.quests.length - PAGE));
 
     const btnUp = DOM({
       domaudio: domAudioPresets.smallButton,
@@ -2725,16 +3176,21 @@ export class View {
         DOM(
           { style: 'quest-item-portrait-background' },
           hero,
-          Number(item.status) === 0 ? DOM({ style: 'quest-item-exclamation' }) : Number(item.status) === 2 ? DOM({ style: 'quest-item-completed' }) : '',
+          // «!» — квест ещё не открывали (seen = 0) или не приняли (status 0, кнопка «Начать»)
+          Number(item.status) === 2
+            ? DOM({ style: 'quest-item-completed' })
+            : Number(item.status) === 0 || Number(item.seen) === 0
+              ? DOM({ style: 'quest-item-exclamation' })
+              : '',
         ),
         hasTimer ? timer : '',
       );
 
       items.push(quest);
-      if (items.length <= PAGE) list.append(quest);
     }
 
     function render() {
+      View.castleQuestStart = start;
       list.innerHTML = '';
       const end = Math.min(start + PAGE, items.length);
       for (let i = start; i < end; i++) list.append(items[i]);
@@ -3096,6 +3552,142 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     }
   }
 
+  // контекст для castleHeroDrag.js: что можно бросить куда и что делать после броска
+  static getCastleHeroDragCtx() {
+    if (View.castleHeroDragCtx) return View.castleHeroDragCtx;
+    const sounds = {
+      pick: SOUNDS_LIBRARY.CLICK_BUTTON_PRESS_SMALL,
+      add: SOUNDS_LIBRARY.CLICK_OPEN_BIG,
+      remove: SOUNDS_LIBRARY.CLICK_CLOSE,
+      deny: SOUNDS_LIBRARY.ERROR,
+    };
+    View.castleHeroDragCtx = {
+      selectedList: () => Number(View.castleHeroSelectedList) || 0,
+      inList: (item, listId) => View.isCastleHeroInList(item, listId),
+      listName: (listId) => View.getCastleHeroListName(listId),
+      targets: () => {
+        const bar = View.castleHeroListsBar;
+        if (!bar || bar.classList.contains('castle-friend-lists-bar') || bar.classList.contains('castle-building-types-bar')) return [];
+        const visibleCount = Math.max(View.getCastleCreatedHeroListCount(), View.castleHeroPhantomList || 0);
+        // низ вкладок заходит под полосу героев и обрезан (clip-path) — ловить бросок только над полосой
+        const clipBottom = View.castleBottom?.getBoundingClientRect().top;
+        return Array.from(bar.querySelectorAll('[data-hero-drop]')).map((el) => {
+          const isNew = el.dataset.heroDrop === 'new';
+          return { el, isNew, clipBottom, listId: isNew ? View.castleHeroPhantomList || visibleCount + 1 : Number(el.dataset.heroDrop) };
+        });
+      },
+      apply: (action, listId, item) => View.applyCastleHeroDrag(action, listId, item),
+      text: (key) => Lang.text(key),
+      sound: (name) => {
+        const src = sounds[name];
+        if (!src) return;
+        try {
+          Sound.play(src, { id: `hero-drag-${name}`, volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
+        } catch {}
+      },
+    };
+    return View.castleHeroDragCtx;
+  }
+
+  // герой брошен во вкладку (add) или из открытого списка мимо вкладок (remove).
+  // Полосу героев не перерисовываем: обновляются вкладки и карточка редактора списка, а из полосы
+  // убирается только карточка, которая в ней больше не должна быть. Сервер — следом.
+  static applyCastleHeroDrag(action, listId, item) {
+    const id = Number(listId) || 0;
+    const heroId = Number(item?.id);
+    if (id < 1 || id > View.CASTLE_HERO_LISTS_MAX || !Number.isFinite(heroId)) return;
+    const selected = Number(View.castleHeroSelectedList) || 0;
+    View.patchCastleHeroListLocal(action, id, [heroId]);
+    View.castleHeroEditSelection?.delete?.(heroId);
+    View.castleHeroDeleteConfirmListId = 0;
+    View.updateCastleHeroListBackend(action, id, [heroId]);
+    if (action === 'add') {
+      View.rememberCastleHeroLastActiveList(id);
+      if (View.castleHeroPhantomList === id) View.castleHeroPhantomList = 0;
+    }
+
+    // из открытого списка убрали последнего героя — открываем «все герои» (тут полоса меняется целиком)
+    if (action === 'remove' && id === selected && !(View.castleHeroAll || []).some((hero) => View.isCastleHeroInList(hero, id))) {
+      View.castleHeroSelectedList = 0;
+      View.castleHeroListEditMode = '';
+      View.castleHeroEditSelection = new Set();
+      if (View.castleHeroPhantomList === id) View.castleHeroPhantomList = 0;
+      View.persistCastleHeroSelectedList();
+      View.renderCastleHeroesAnimated();
+      return;
+    }
+
+    View.renderCastleHeroListsToolbar();
+    if (selected > 0) View.castleHeroPinnedEditor?.replaceChildren(View.buildCastleHeroListEditorCard(selected));
+
+    // видна ли карточка в полосе теперь (те же правила, что в renderCastleHeroesFromCache)
+    if (selected > 0) {
+      const inList = View.isCastleHeroInList(item, selected);
+      const visible = View.castleHeroListEditMode === 'add' ? !inList : inList;
+      if (!visible) View.removeCastleHeroCardAnimated(heroId);
+    }
+  }
+
+  // убрать из полосы одну карточку: соседние плавно съезжают на её место
+  static removeCastleHeroCardAnimated(heroId) {
+    const container = View.castleBottom;
+    const card = container?.querySelector(`.castle-hero-item[data-hero-id="${heroId}"]`);
+    if (!card) return;
+    const rest = Array.from(container.querySelectorAll('.castle-hero-item[data-hero-id]')).filter((el) => el !== card);
+    if (!rest.length) {
+      // полоса опустела — нужна надпись «список пуст»
+      View.renderCastleHeroesFromCache({ refreshToolbar: false });
+      return;
+    }
+    const before = rest.map((el) => el.getBoundingClientRect().left);
+    card.remove();
+    const box = container.getBoundingClientRect();
+    rest.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      if (r.right < box.left || r.left > box.right) return;
+      const dx = before[i] - r.left;
+      if (Math.abs(dx) < 0.5) return;
+      el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], {
+        duration: 340,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      });
+    });
+    View.updateArrows();
+  }
+
+  // перерисовка полосы героев с FLIP: оставшиеся карточки съезжают на новые места, новые проявляются
+  static renderCastleHeroesAnimated() {
+    const container = View.castleBottom;
+    if (!container) return;
+    const before = new Map();
+    container.querySelectorAll('.castle-hero-item[data-hero-id]').forEach((el) => {
+      before.set(el.dataset.heroId, el.getBoundingClientRect().left);
+    });
+    View.renderCastleHeroesFromCache();
+    const width = container.getBoundingClientRect();
+    container.querySelectorAll('.castle-hero-item[data-hero-id]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.right < width.left || r.left > width.right) return;
+      const was = before.get(el.dataset.heroId);
+      if (was === undefined) {
+        el.animate(
+          [
+            { transform: 'scale(0.7)', opacity: 0 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        );
+        return;
+      }
+      const dx = was - r.left;
+      if (Math.abs(dx) < 0.5) return;
+      el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], {
+        duration: 340,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      });
+    });
+  }
+
   static getCastleListButtonLabel(listId) {
     return listId === 0 ? '' : String(listId);
   }
@@ -3243,6 +3835,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         },
         View.getCastleListButtonLabel(i),
       );
+      // приёмник перетаскивания героя (castleHeroDrag.js)
+      btn.dataset.heroDrop = String(i);
       bar.append(btn);
     }
 
@@ -3271,6 +3865,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         },
         '',
       );
+      addBtn.dataset.heroDrop = 'new';
       bar.append(addBtn);
     }
 
@@ -3419,6 +4014,11 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
             View.castleHeroListEditMode = '';
             View.castleHeroDeleteConfirmListId = 0;
             View.cleanupCastleHeroPhantomList();
+            // убрали последнего героя — открываем «все герои»
+            if (action === 'remove' && !(View.castleHeroAll || []).some((hero) => View.isCastleHeroInList(hero, listId))) {
+              View.castleHeroSelectedList = 0;
+              View.persistCastleHeroSelectedList();
+            }
             View.renderCastleHeroesFromCache();
           },
         ],
@@ -3594,6 +4194,9 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
 
       // выбор рамки героя — под портретом (heroFrameSelect.js); в правке списков не нужен
       if (!editMode) hero.append(HeroFrameSelect.button(item));
+
+      // перетаскивание во вкладку списка / из открытого списка — куда угодно, кроме вкладок
+      CastleHeroDrag.attach(hero, item, View.getCastleHeroDragCtx());
 
       if (editMode) {
         const selected = View.castleHeroEditSelection.has(Number(item.id));
@@ -4686,6 +5289,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     const STARS_TAB_ID = 7;
     const STARS_PAGE_SIZE = 25;
     const STARS_MAX_PAGES = 4;
+    // «Сезоны»: ступени рейтинга аккаунта, награды и итоги прошлых сезонов (seasons.js)
+    const SEASONS_TAB_ID = 8;
 
     const heroId = hero == null || hero === '' ? 0 : Number(hero) || 0;
     let activeMode = mode == null || mode === '' ? 0 : Number(mode);
@@ -4697,7 +5302,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     }
     const isHeroStatsView = activeMode === HERO_STATS_TAB_ID;
     const isStarsView = activeMode === STARS_TAB_ID;
-    if (!isHeroStatsView && !isStarsView && activeMode > WINS_TAB_ID) {
+    const isSeasonsView = activeMode === SEASONS_TAB_ID;
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView && activeMode > WINS_TAB_ID) {
       activeMode = 0;
     }
     const isWinsView = activeMode === WINS_TAB_ID;
@@ -5076,6 +5682,28 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       },
       Lang.text('topStarsTab')),
     );
+    modeBar.append(
+      DOM(
+        {
+          domaudio: domAudioPresets.defaultButton,
+          style: ['wtop-mode-tab', isSeasonsView ? 'is-active' : null].filter(Boolean),
+          tag: 'button',
+          type: 'button',
+          event: [
+            'click',
+            () => {
+              if (isSeasonsView) return;
+              if (isSplah) {
+                Window.show('main', 'top', heroId, SEASONS_TAB_ID);
+              } else {
+                View.show('top', heroId, false, SEASONS_TAB_ID);
+              }
+            },
+          ],
+        },
+        Lang.text('topSeasonsTab'),
+      ),
+    );
 
     const listScroll = DOM({ style: 'wtop-list-scroll' });
     let loadId = 0;
@@ -5162,6 +5790,17 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       const currentLoadId = ++loadId;
       listScroll.setAttribute('aria-busy', 'true');
       showListStatus('topLoading');
+      if (isSeasonsView) {
+        try {
+          await renderSeasonsTab(listScroll, () => body.isConnected && currentLoadId === loadId);
+        } catch (error) {
+          if (!body.isConnected || currentLoadId !== loadId) return;
+          console.error('Seasons failed to load', error);
+          showListStatus('topLoadError', true);
+        }
+        listScroll.removeAttribute('aria-busy');
+        return;
+      }
       try {
         const [result] = await Promise.all([
           isStarsView
@@ -5235,15 +5874,16 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       heroFilterImg,
     );
     heroFilterBtn.setAttribute('aria-label', Lang.text('topHeroFilterTooltip'));
-    if (!isHeroStatsView && !isStarsView) {
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView) {
       modeBar.append(DOM({ style: 'wtop-hero-filter-slot' }, heroFilterBtn));
     }
 
     const periodTabs = DOM({ style: 'wtop-period-tabs' });
     periodTabs.setAttribute('role', 'tablist');
     const periodButtons = [];
-    let activePlayerPeriod = 'all';
-    if (!isHeroStatsView && !isStarsView) {
+    // по умолчанию — «30 дней»: во «Всех игроках» висят давно не игравшие со старыми билдами
+    let activePlayerPeriod = 'recent';
+    if (!isHeroStatsView && !isStarsView && !isSeasonsView) {
       for (const period of ['recent', 'all']) {
         const button = DOM({
           domaudio: domAudioPresets.defaultButton,
@@ -5269,7 +5909,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       }
     }
 
-    const listRow = DOM({ style: 'wtop-list-row' }, ...(!isHeroStatsView && !isStarsView ? [periodTabs] : []), listScroll);
+    const listRow = DOM({ style: 'wtop-list-row' }, ...(!isHeroStatsView && !isStarsView && !isSeasonsView ? [periodTabs] : []), listScroll);
     const updateTime = DOM({ tag: 'span', style: 'wtop-update-time' });
     const updateFooter = DOM({ style: 'wtop-update-footer' }, Lang.text('topUpdateCountdown'), updateTime);
     let nextUpdateAt = Timer.getNextMoscowMidnight();
@@ -5293,7 +5933,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         DOM({ style: 'wtop-window-content' }, listRow),
       ),
       // звёзды начисляются сразу после боя — суточного обновления у этого топа нет
-      ...(isStarsView ? [] : [updateFooter]),
+      // у «Сезонов» суточного обновления тоже нет
+      ...(isStarsView || isSeasonsView ? [] : [updateFooter]),
     );
 
     const helpBtn = DOM({
@@ -5729,30 +6370,33 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
   // Живая страница вкладки «Герой» (iframe) последнего окна билда
   static buildHeroesFrame = null;
 
-  // Окно билда вот-вот уберут (смена героя): уносим его страницу «Герой» в скрытый контейнер,
-  // чтобы новое окно забрало её без перезагрузки. moveBefore не перезагружает iframe, а remove — да.
-  static stashBuildHeroesFrame() {
+  // Окно билда вот-вот уберут (смена героя, закрытие, Зал славы сменился другим окном): уносим его
+  // страницу «Герой» в скрытый контейнер, чтобы следующее окно забрало её без перезагрузки.
+  // moveBefore не перезагружает iframe, а remove — да. Страницу НЕ удаляем никогда: удалённый iframe
+  // обрывает свои загрузки портретов (content/hero/<id>/<облик>.webp — те же файлы, что у списка героев
+  // и квестов), и NW запоминал эти картинки битыми во всём лаунчере до перезапуска.
+  // within — убрать, только если страница лежит в этом окне.
+  static stashBuildHeroesFrame(within = null) {
     const frame = View.buildHeroesFrame;
     if (!frame?.isConnected || typeof document.body.moveBefore !== 'function') return;
+    if (within && !within.contains(frame)) return;
+    if (frame.parentElement?.id === 'build-heroes-stash') return;
     let stash = document.getElementById('build-heroes-stash');
     if (!stash) {
       stash = DOM({ id: 'build-heroes-stash', ariaHidden: 'true' });
       document.body.append(stash);
     }
     // тот же размер, что в окне: страница не перекладывается дважды
+    // (окно спрятано под Залом славы — размер нулевой, оставляем прежний)
     const rect = frame.getBoundingClientRect();
-    stash.style.cssText = `position: fixed; left: -100000px; top: 0; width: ${rect.width}px; height: ${rect.height}px; pointer-events: none;`;
+    if (rect.width > 0 && rect.height > 0) {
+      stash.style.cssText = `position: fixed; left: -100000px; top: 0; width: ${rect.width}px; height: ${rect.height}px; pointer-events: none;`;
+    } else if (!stash.style.cssText) {
+      stash.style.cssText = 'position: fixed; left: -100000px; top: 0; width: 1280px; height: 720px; pointer-events: none;';
+    }
     try {
       stash.moveBefore(frame, null);
-    } catch {
-      return;
-    }
-    clearTimeout(View.buildHeroesStashTimer);
-    // новое окно так и не забрало страницу (закрыли, ошибка) — не держим её в памяти
-    View.buildHeroesStashTimer = setTimeout(() => {
-      if (frame.parentElement === stash) frame.remove();
-      if (View.buildHeroesFrame === frame && !frame.isConnected) View.buildHeroesFrame = null;
-    }, 5000);
+    } catch {}
   }
 
   // Окно билда вставлено в документ: забрать в него страницу «Герой» прошлого окна

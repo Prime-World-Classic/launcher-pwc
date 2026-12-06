@@ -4202,6 +4202,131 @@
               ]
             }
           ]
+        },
+        {
+          "name": "pine_tree",
+          "translation": [1100.0, 1400.0],
+          "size": [6, 6],
+          "objects": [
+            {
+              "mesh": "christmas_12_02.bin",
+              "indexCount": 10575,
+              "shader": "shader_pos_tangent_norm_uv_ak",
+              "texture": "build/pine_tree",
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_01.bin",
+              "indexCount": 738,
+              "shader": "shader_pos_tangent_norm_uv",
+              "texture": "build/pine_tree",
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_glow.bin",
+              "indexCount": 129,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/pine_tree",
+              "tintColor": [0.6, 1, 1, 0.85],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_halo.bin",
+              "indexCount": 18,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.55],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_0.bin",
+              "indexCount": 270,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [0],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_1.bin",
+              "indexCount": 270,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [1],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_2.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [2],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_3.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [3],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_4.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [4],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            }
+          ]
         }
       ],
       "objects": [
@@ -8948,6 +9073,131 @@
               "tintColor": [1, 1, 1, 0.7],
               "transform": [
                 -5.115, 0, 0, 1090.0, 0, 0, 5.115, 26.1468, 0, 5.115, 0, 1373.025,
+
+                0, 0, 0, 1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pine_tree",
+          "translation": [1100.0, 1400.0],
+          "size": [6, 6],
+          "objects": [
+            {
+              "mesh": "christmas_12_02.bin",
+              "indexCount": 10575,
+              "shader": "shader_pos_tangent_norm_uv_ak",
+              "texture": "build/pine_tree",
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_01.bin",
+              "indexCount": 738,
+              "shader": "shader_pos_tangent_norm_uv",
+              "texture": "build/pine_tree",
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_glow.bin",
+              "indexCount": 129,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/pine_tree",
+              "tintColor": [0.6, 1, 1, 0.85],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_halo.bin",
+              "indexCount": 18,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.55],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_0.bin",
+              "indexCount": 270,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [0],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_1.bin",
+              "indexCount": 270,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [1],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_2.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [2],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_3.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [3],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "christmas_12_garland_4.bin",
+              "indexCount": 252,
+              "shader": "shader_pos_color_uv_falloff",
+              "texture": "build/garland_bulb",
+              "tintColor": [1, 1, 1, 0.95],
+              "blend": ["SRC_ALPHA", "ONE"],
+              "garland": [4],
+              "transform": [
+                3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
 
                 0, 0, 0, 1
               ]

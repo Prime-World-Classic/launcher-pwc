@@ -1,4 +1,5 @@
 import { DOM } from './dom.js';
+import { adminSeasons } from './seasons.js';
 import { ParentEvent } from './parentEvent.js';
 import { Lang } from './lang.js';
 import { View } from './view.js';
@@ -26,7 +27,9 @@ import { keybindings } from './keybindings/keybindings.window.js';
 import { battleSettings, castleSettings } from './battleSettings.js';
 import { fair } from './fair.js';
 import { PWGame } from './pwgame.js';
+import { TrainingBots } from './trainingBots.js';
 import { CastleNAVBAR } from './castleNavBar.js';
+import { PhoneLogin } from './phoneLogin.js';
 
 export class Window {
   static windows = {};
@@ -105,11 +108,22 @@ export class Window {
       // недоигравшее закрытие прошлого окна билда не должно мешать новому
       document.querySelectorAll('#wbuild.wbuild--closing').forEach((old) => old.remove());
     }
+    // Зал славы поверх своего билда (аватар героя в окне билда): билд не закрывается, а прячется
+    // и возвращается как был, когда Зал славы закроют. Зал славы сменяет сам себя (другой герой,
+    // вкладка) — билд ждёт дальше; любое другое окно вместо Зала славы — спрятанный билд закрывается.
+    const currentMain = category === 'main' ? Window.windows.main : null;
+    const hideBuild = template.id === 'wtop' && currentMain?.id === 'wbuild';
+    if (category === 'main' && !hideBuild && !(template.id === 'wtop' && currentMain?.id === 'wtop')) Window.dropHiddenBuild();
     if (category in Window.windows) {
       // окно билда сменяется окном билда (другой герой): страница «Герой» переезжает в новое живой
-      if (template.id === 'wbuild' && Window.windows[category].id === 'wbuild') View.stashBuildHeroesFrame();
-      Window.windows[category].cleanup?.();
-      Window.windows[category].remove();
+      if (hideBuild) {
+        Window.hideBuild(currentMain);
+      } else {
+        // и при смене билда на любое другое окно страница «Герой» не удаляется (View.stashBuildHeroesFrame)
+        View.stashBuildHeroesFrame(Window.windows[category]);
+        Window.windows[category].cleanup?.();
+        Window.windows[category].remove();
+      }
       const index = Window.windowOrder.indexOf(category);
       if (index > -1) {
         Window.windowOrder.splice(index, 1);
@@ -294,7 +308,9 @@ export class Window {
       } catch {}
     }
 
-    if (category === 'main' && typeof Build !== 'undefined' && Build.cleanup) {
+    // закрывают Зал славы над спрятанным билдом — билд остаётся жить и сейчас вернётся
+    const restoreBuild = category === 'main' && Window.windows.main?.id === 'wtop' && Window.hiddenBuild;
+    if (category === 'main' && !restoreBuild && typeof Build !== 'undefined' && Build.cleanup) {
       Build.cleanup();
     }
 
@@ -324,6 +340,7 @@ export class Window {
         closing.cleanup();
       }
       if (closing.id === 'wbuild') {
+        View.stashBuildHeroesFrame(closing);
         Window.removeBuildAnimated(closing);
       } else {
         closing.remove();
@@ -333,9 +350,53 @@ export class Window {
       if (index > -1) {
         Window.windowOrder.splice(index, 1);
       }
+      if (restoreBuild) Window.restoreHiddenBuild();
       return true;
     }
     return false;
+  }
+
+  // Спрятанное окно билда (под Залом славы): { template, editor }
+  static hiddenBuild = null;
+
+  static hideBuild(template) {
+    Window.dropHiddenBuild();
+    template.style.display = 'none';
+    if (template.windowOverlay) template.windowOverlay.style.display = 'none';
+    Window.hiddenBuild = { template, editor: Build.shown };
+  }
+
+  static restoreHiddenBuild() {
+    const hidden = Window.hiddenBuild;
+    Window.hiddenBuild = null;
+    if (!hidden) return;
+    const { template, editor } = hidden;
+    // ушли с экрана замка или билд уже сменили — возвращать нечего
+    if (!template.isConnected || (editor && Build.shown !== editor)) {
+      Window.discardBuild(hidden);
+      return;
+    }
+    template.style.display = '';
+    if (template.windowOverlay) template.windowOverlay.style.display = '';
+    Window.windows.main = template;
+    Window.windowOrder.unshift('main');
+    View.setCastleOpenedBuildHero(Number(template.dataset.buildHero) || 0);
+    View.fitBuildWindowToHeroList();
+    requestAnimationFrame(() => Voice.updatePanelPosition());
+  }
+
+  static dropHiddenBuild() {
+    const hidden = Window.hiddenBuild;
+    Window.hiddenBuild = null;
+    if (hidden) Window.discardBuild(hidden);
+  }
+
+  static discardBuild({ template, editor }) {
+    template.cleanup?.();
+    View.stashBuildHeroesFrame(template);
+    template.remove();
+    // новый билд уже открыт (например, после «Украсть билд») — старый редактор он закрыл сам
+    if (editor && Build.shown === editor) Build.cleanup();
   }
   static closeLast() {
     if (Window.windowOrder.length > 0) {
@@ -1013,7 +1074,9 @@ export class Window {
   }
 
   static async quest(item) {
+    // quest.get отмечает квест открытым (seen = 1): убираем «!» в списке квестов замка
     let quest = await App.api.request('quest', 'get', { id: item.id });
+    if (Number(item.seen) === 0) View.castleQuestUpdate().catch((error) => App.error(error));
     const status = Number(quest.status ?? item.status);
     View.refreshQuestHeroAvailability([{ ...item, ...quest, reward: item.reward }]);
     let helpBtn = DOM({
@@ -1126,55 +1189,53 @@ export class Window {
     content.appendChild(rewards);
     content.appendChild(avatarContainer);
 
-    switch (status) {
-      case 0:
-        content.appendChild(
-          DOM(
-            {
-              domaudio: domAudioPresets.bigButton,
-              style: 'quest-accept-button',
-              domaudio: domAudioPresets.defaultButton,
-              event: [
-                'click',
-                async () => {
-                  await App.api.request('quest', 'start', { id: quest.id });
+    // «Начать» — квест дольше суток, без срока или суточный при выключенном автопринятии (status 0):
+    // таймер day суток пойдёт с нажатия
+    if (status === 0) {
+      content.appendChild(
+        DOM(
+          {
+            style: 'quest-accept-button',
+            domaudio: domAudioPresets.defaultButton,
+            event: [
+              'click',
+              async () => {
+                await App.api.request('quest', 'start', { id: quest.id });
 
-                  Window.close('main');
+                Window.close('main');
 
-                  await View.castleQuestUpdate();
-                },
-              ],
-            },
-            DOM({ style: 'quest-button-text' }, Lang.text('questStart')),
-          ),
-        );
+                await View.castleQuestUpdate();
+              },
+            ],
+          },
+          DOM({ style: 'quest-button-text' }, Lang.text('questStart')),
+        ),
+      );
+    }
 
-        break;
+    // Выполненный квест (status 2) — забрать награду
+    if (status === 2) {
+      content.appendChild(
+        DOM(
+          {
+            domaudio: domAudioPresets.finishQuestButton,
+            style: 'quest-accept-button',
+            domaudio: domAudioPresets.defaultButton,
+            event: [
+              'click',
+              async () => {
+                await App.api.request('quest', 'finish', { id: quest.id });
 
-      case 2:
-        content.appendChild(
-          DOM(
-            {
-              domaudio: domAudioPresets.finishQuestButton,
-              style: 'quest-accept-button',
-              domaudio: domAudioPresets.defaultButton,
-              event: [
-                'click',
-                async () => {
-                  await App.api.request('quest', 'finish', { id: quest.id });
+                Window.close('main');
 
-                  Window.close('main');
-
-                  await View.castleQuestUpdate();
-                  if (rewardHeroId) View.refreshQuestHeroAvailability([], true);
-                },
-              ],
-            },
-            DOM({ style: 'quest-button-text' }, Lang.text('questFinish')),
-          ),
-        );
-
-        break;
+                await View.castleQuestUpdate();
+                if (rewardHeroId) View.refreshQuestHeroAvailability([], true);
+              },
+            ],
+          },
+          DOM({ style: 'quest-button-text' }, Lang.text('questFinish')),
+        ),
+      );
     }
 
     root.appendChild(content);
@@ -1209,6 +1270,10 @@ export class Window {
         DOM(
           { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'accountPanel')] },
           Lang.text('account'),
+        ),
+        DOM(
+          { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'phoneLogin')] },
+          Lang.text('phoneLoginMenu'),
         ),
         DOM(
           { style: 'castle-menu-item-button', domaudio: domAudioPresets.bigButton, event: ['click', () => Window.show('main', 'settings')] },
@@ -1701,6 +1766,89 @@ export class Window {
     );
   }
 
+  // Замок: зима отдельно для основы и теста (castle_settings.winter / winterTest в pw-api,
+  // build.castleWinter {main, test}). Бэкенд сразу шлёт пуш CastleWinter всем онлайн, лаунчер
+  // берёт флаг своего канала (mm/mmtest); игрок может выключить зиму у себя в настройках.
+  static async adminCastle() {
+    let state = { main: false, test: false };
+    let loaded = false;
+    try {
+      const response = await App.api.request('build', 'castleWinter', {});
+      // бэкенд до 2026-12-03 отдаёт только winter — это был флаг теста
+      state = { main: Boolean(response?.main), test: Boolean(response?.test ?? response?.winter) };
+      loaded = 'main' in (response || {});
+    } catch (error) {
+      App.error(error);
+    }
+
+    const toggles = {};
+    const makeToggle = (channel, title) => {
+      const toggle = DOM({
+        tag: 'input',
+        domaudio: domAudioPresets.defaultSelect,
+        type: 'checkbox',
+        id: `admin-castle-winter-${channel}`,
+        checked: state[channel],
+        event: [
+          'change',
+          async (e) => {
+            const input = e.target;
+            const enable = input.checked;
+            if (!window.confirm(`${enable ? 'ВКЛЮЧИТЬ' : 'ВЫКЛЮЧИТЬ'} зиму в замке — ${title}?`)) {
+              input.checked = !enable;
+              return;
+            }
+            input.disabled = true;
+            try {
+              const response = await App.api.request('build', 'castleWinter', { [channel]: enable });
+              for (const key of ['main', 'test']) toggles[key].checked = Boolean(response?.[key]);
+            } catch (error) {
+              input.checked = !enable;
+              App.error(error);
+            }
+            input.disabled = false;
+          },
+        ],
+      });
+      toggle.disabled = !loaded;
+      toggles[channel] = toggle;
+      return DOM(
+        { style: 'castle-menu-item-checkbox' },
+        toggle,
+        DOM({ tag: 'label', for: `admin-castle-winter-${channel}` }, `Зима в замке — ${title}`),
+      );
+    };
+
+    return DOM(
+      { id: 'wcastle-menu' },
+      DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, 'Замок')),
+      DOM(
+        { style: 'castle-menu-items' },
+        makeToggle('main', 'основа'),
+        makeToggle('test', 'тест'),
+        DOM(
+          { style: 'castle-menu-text' },
+          loaded
+            ? 'Снег у замков Адорнии и Доктов. Основа — лаунчер игроков, тест — лаунчер тестеров. Игрок может выключить зиму у себя: настройки замка → «Зима в замке».'
+            : 'Бэкенд ещё не обновлён (нет раздельной зимы для основы и теста) — нужен деплой pw-api.',
+        ),
+        DOM(
+          {
+            domaudio: domAudioPresets.bigButton,
+            style: 'castle-menu-item-button',
+            event: ['click', () => Window.show('main', 'adminPanel')],
+          },
+          Lang.text('back'),
+        ),
+      ),
+    );
+  }
+
+  // Сезоны рейтинга аккаунта: ступени, награды, «Сезонное снижение» (seasons.js, pw-api season.*).
+  static async adminSeasons() {
+    return adminSeasons(() => Window.show('main', 'adminPanel'));
+  }
+
   // Мини-игра «3 в ряд»: размер поля фарма, размер и баланс дуэли (match3.settings / match3.setSettings).
   // Новые значения действуют для новых партий, идущие доигрываются со своими.
   static async adminMatch3() {
@@ -2065,7 +2213,7 @@ export class Window {
       NativeAPI.app.unregisterGlobalHotKey(NativeAPI.altEnterShortcut);
     }
     try {
-      await PWGame.spectate(data.key, Window.spectateStopEvent, data.ips, data.port);
+      await PWGame.spectate(data.key, Window.spectateStopEvent, data.ips, data.port, TrainingBots.option(data.bots));
     } catch (error) {
       Window.spectateStopEvent();
       App.error(error);
@@ -2119,6 +2267,22 @@ export class Window {
           event: ['click', () => Window.show('main', 'adminMatch3')],
         },
         'Мини-игра «3 в ряд»',
+      ),
+      DOM(
+        {
+          domaudio: domAudioPresets.bigButton,
+          style: 'castle-menu-item-button',
+          event: ['click', () => Window.show('main', 'adminSeasons')],
+        },
+        'Сезоны',
+      ),
+      DOM(
+        {
+          domaudio: domAudioPresets.bigButton,
+          style: 'castle-menu-item-button',
+          event: ['click', () => Window.show('main', 'adminCastle')],
+        },
+        'Замок',
       ),
       DOM(
         {
@@ -2547,6 +2711,11 @@ export class Window {
       DOM({ style: 'frame-tier-title', data: { tip: Lang.text('heroFrameTierHint') } }, Lang.text('heroFrameTier')),
       DOM({ style: 'frame-tier-buttons' }, ...buttons),
     );
+  }
+
+  // Вход на телефоне: QR-код с автовходом на мобильный сайт билдов и чата (modules/phoneLogin.js)
+  static async phoneLogin() {
+    return PhoneLogin.view();
   }
 
   static async accountPanel() {

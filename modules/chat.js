@@ -7,6 +7,7 @@ import { domAudioPresets } from './domAudioPresets.js';
 import { uiIcon } from './uiIcon.js';
 import { CastleFarm } from './castleFarm.js';
 import { ChatImages } from './chatImages.js';
+import { ChatFilter } from './chatFilter.js';
 
 // Общий чат замка.
 // У сообщения один id — chat_message.id из БД: его несут и живая рассылка
@@ -59,6 +60,23 @@ export class Chat {
   static unread = 0;
 
   static history = { page: 0, loading: false, hasMore: true };
+  static jumping = false;
+
+  // Непрочитанные ответы мне (и обращения): id по возрастанию. Прочитано — когда сообщение
+  // побыло на экране в открытом чате или к нему перешли кнопкой счётчика. Хранится в localStorage
+  // по аккаунту: ответы, пришедшие, пока лаунчер был закрыт, тоже считаются.
+  static replyUnread = [];
+
+  // Последний учтённый id; -1 — первый запуск: старую историю не считаем, только новое.
+  static replyLast = -1;
+
+  static replyUser = 0;
+
+  static replySeenAt = new Map();
+
+  static replyTimer = 0;
+
+  static REPLY_READ_MS = 700;
 
   static syncing = false;
 
@@ -85,6 +103,13 @@ export class Chat {
 
   static init() {
     Chat.initView();
+
+    // Мат-фильтр включили/выключили (настройки замка, боя, игра) — уже показанные сообщения сразу меняются.
+    if (!Chat.filterHooked) {
+      Chat.filterHooked = true;
+      ChatFilter.onChange(() => ChatFilter.apply(Chat.body));
+    }
+    ChatFilter.refresh();
 
     document.addEventListener('keydown', (event) => {
       if (event.code == 'KeyM' && (event.ctrlKey || event.metaKey)) {
@@ -184,10 +209,23 @@ export class Chat {
       return button;
     };
 
+    // Непрочитанные ответы мне: число, клик — к следующему, от старых к новым.
+    Chat.repliesButton = DOM(
+      {
+        tag: 'button',
+        style: 'chat-replies',
+        domaudio: domAudioPresets.smallButton,
+        title: Lang.text('chatRepliesNext'),
+        event: ['click', () => Chat.jumpNextReply()],
+      },
+      DOM({ tag: 'span', style: 'chat-replies-count' }),
+    );
+
     Chat.input = DOM(
       { style: 'chat-input-container' },
       Chat.field,
       Chat.counter,
+      Chat.repliesButton,
       DOM({ style: 'chat-tabs' }, tab('all', Lang.text('chatTabAll')), tab('team', Lang.text('chatTabTeam'))),
       Chat.attachButton,
       Chat.fileInput,
@@ -224,8 +262,14 @@ export class Chat {
     });
     Chat.initResizeAnchor();
 
+    // Чат открыт (наведение или фокус) — следим, какие ответы мне видны, и отмечаем прочитанными.
+    Chat.body.addEventListener('mouseenter', () => Chat.watchReplies());
+    Chat.body.addEventListener('focusin', () => Chat.watchReplies());
+    Chat.list.addEventListener('scroll', () => Chat.watchReplies(), { passive: true });
+
     Chat.initTooltip();
     Chat.setTab('all');
+    Chat.updateReplyBadge();
   }
 
   static NOTICE_MS = 6000;
@@ -398,6 +442,153 @@ export class Chat {
       toggle.classList.toggle('chat-menu-item--muted', Chat.hide);
       toggle.setAttribute('aria-pressed', String(!Chat.hide));
     }
+    Chat.updateReplyBadge();
+  }
+
+  // ---- Непрочитанные ответы мне ----
+
+  static replyStorageKey() {
+    return `pwChatReplies:${Chat.myId}`;
+  }
+
+  // Состояние — своё у каждого аккаунта: при смене входа перечитываем.
+  static ensureReplyState() {
+    const userId = Chat.myId;
+    if (Chat.replyUser === userId) return userId > 0;
+    Chat.replyUser = userId;
+    Chat.replyUnread = [];
+    Chat.replyLast = -1;
+    Chat.replySeenAt.clear();
+    if (!(userId > 0)) return false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(Chat.replyStorageKey()) || 'null');
+      if (saved && Number.isFinite(Number(saved.last))) {
+        Chat.replyLast = Number(saved.last);
+        Chat.replyUnread = (Array.isArray(saved.unread) ? saved.unread : []).map(Number).filter((id) => id > 0);
+      }
+    } catch {
+      // нет доступа к хранилищу — считаем только за этот запуск
+    }
+    return true;
+  }
+
+  static saveReplyState() {
+    if (!(Chat.replyUser > 0) || Chat.replyLast < 0) return;
+    try {
+      localStorage.setItem(Chat.replyStorageKey(), JSON.stringify({ last: Chat.replyLast, unread: Chat.replyUnread.slice(-200) }));
+    } catch {
+      // не сохранилось — до перезапуска счётчик живёт в памяти
+    }
+  }
+
+  static isReplyToMe(message) {
+    if (!(message?.id > 0) || Chat.isOwn(message)) return false;
+    if (Chat.isMention(message)) return true;
+    return message.replyMessageId > 0 && Chat.replyQuoteData(message)?.userId === Chat.myId;
+  }
+
+  // live — пришло сейчас (UChat); история до первой загрузки не считается (первый запуск).
+  static trackReply(message, live) {
+    if (!Chat.ensureReplyState()) return;
+    const id = Number(message?.id || 0);
+    if (!(id > 0)) return;
+    const fresh = Chat.replyLast >= 0 ? id > Chat.replyLast : live;
+    if (Chat.replyLast >= 0 && id > Chat.replyLast) Chat.replyLast = id;
+    if (!fresh || Chat.replyUnread.includes(id) || !Chat.isReplyToMe(message)) return;
+    Chat.replyUnread.push(id);
+    Chat.replyUnread.sort((a, b) => a - b);
+    Chat.saveReplyState();
+    Chat.updateReplyBadge();
+    Chat.watchReplies();
+  }
+
+  // Первая загрузка истории без сохранённого состояния: всё, что уже в ленте, считаем прочитанным.
+  static setReplyBaseline() {
+    if (!Chat.ensureReplyState() || Chat.replyLast >= 0) return;
+    Chat.replyLast = Math.max(0, ...Chat.items.keys(), ...Chat.replyUnread);
+    Chat.saveReplyState();
+  }
+
+  static markReplyRead(id) {
+    const index = Chat.replyUnread.indexOf(id);
+    Chat.replySeenAt.delete(id);
+    if (index < 0) return;
+    Chat.replyUnread.splice(index, 1);
+    Chat.saveReplyState();
+    Chat.updateReplyBadge();
+  }
+
+  // menuItem — кнопка чата в меню, ещё не вставленная в документ (view.js).
+  static updateReplyBadge(menuItem = null) {
+    const count = Chat.ensureReplyState() ? Chat.replyUnread.length : 0;
+    const text = count > 99 ? '99+' : String(count);
+    if (Chat.repliesButton) {
+      Chat.repliesButton.classList.toggle('chat-replies--visible', count > 0);
+      Chat.repliesButton.lastChild.textContent = text;
+    }
+    // То же число на кнопке чата в меню замка — кружком, как число друзей онлайн.
+    const toggles = new Set(document.querySelectorAll('.chat-menu-item'));
+    if (menuItem) toggles.add(menuItem);
+    for (const toggle of toggles) {
+      let badge = toggle.querySelector('.chat-menu-replies');
+      if (!badge) {
+        badge = DOM({ tag: 'span', style: ['friends-menu-online-count', 'chat-menu-replies'] });
+        toggle.append(badge);
+      }
+      badge.textContent = text;
+      badge.style.display = count > 0 ? '' : 'none';
+    }
+  }
+
+  // Клик по счётчику: к самому старому непрочитанному ответу; он считается прочитанным.
+  static jumpNextReply() {
+    if (Chat.tab !== 'all') Chat.setTab('all');
+    while (Chat.replyUnread.length) {
+      const id = Chat.replyUnread[0];
+      if (Chat.flash(id)) {
+        Chat.markReplyRead(id);
+        return;
+      }
+      Chat.markReplyRead(id); // сообщения больше нет в ленте (скрыли)
+    }
+  }
+
+  static isChatOpen() {
+    return Boolean(
+      Chat.body?.isConnected &&
+        !Chat.hide &&
+        Chat.tab === 'all' &&
+        document.visibilityState !== 'hidden' &&
+        Chat.body.matches(':hover, :focus-within'),
+    );
+  }
+
+  // Пока чат открыт и есть непрочитанные — раз в 0,3 с смотрим, какие из них на экране.
+  static watchReplies() {
+    if (Chat.replyTimer || !Chat.replyUnread.length) return;
+    Chat.replyTimer = setInterval(() => Chat.checkVisibleReplies(), 300);
+    Chat.checkVisibleReplies();
+  }
+
+  static checkVisibleReplies() {
+    if (!Chat.replyUnread.length || !Chat.isChatOpen()) {
+      clearInterval(Chat.replyTimer);
+      Chat.replyTimer = 0;
+      Chat.replySeenAt.clear();
+      return;
+    }
+    const view = Chat.list.getBoundingClientRect();
+    const now = Date.now();
+    for (const id of [...Chat.replyUnread]) {
+      const rect = Chat.items.get(id)?.getBoundingClientRect();
+      const visible = rect && rect.height > 0 && Math.min(rect.bottom, view.bottom) - Math.max(rect.top, view.top) >= Math.min(rect.height, view.height) * 0.6;
+      if (!visible) {
+        Chat.replySeenAt.delete(id);
+        continue;
+      }
+      if (!Chat.replySeenAt.has(id)) Chat.replySeenAt.set(id, now);
+      else if (now - Chat.replySeenAt.get(id) >= Chat.REPLY_READ_MS) Chat.markReplyRead(id);
+    }
   }
 
   // ---- Данные ----
@@ -449,6 +640,7 @@ export class Chat {
       source: Chat.sourceOf(data),
       tgTag: String(data?.tgTag || ''),
       ...Chat.imageOf(data),
+      ...Chat.replyOf(data),
       echoId: String(data?.echoId || ''),
     };
   }
@@ -469,8 +661,28 @@ export class Chat {
       source: Chat.sourceOf(row),
       tgTag: String(row?.tgTag || ''),
       ...Chat.imageOf(row),
+      ...Chat.replyOf(row),
       echoId: '',
     };
+  }
+
+  // На какое сообщение эфира ответ (replyMessageId) и его цитата от pw-api (ник, начало текста):
+  // по ней цитата видна, даже если исходное не загружено в ленту. Старый pw-api цитату не шлёт.
+  static replyOf(data) {
+    const replyMessageId = Number(data?.replyMessageId || 0);
+    if (!(replyMessageId > 0)) return { replyMessageId: 0, replyQuote: null };
+    const replyQuote = data?.replyNickname
+      ? {
+          userId: Number(data?.replyUserId || 0),
+          nickname: String(data.replyNickname),
+          text: String(data?.replyText ?? ''),
+          image: Boolean(data?.replyImage),
+          source: String(data?.replySource || ''),
+          tgTag: String(data?.replyTgTag || ''),
+          star: 0,
+        }
+      : null;
+    return { replyMessageId, replyQuote };
   }
 
   static imageOf(data) {
@@ -507,6 +719,7 @@ export class Chat {
     }
     const isNew = !Chat.items.has(message.id);
     Chat.upsert(message, true);
+    Chat.trackReply(Chat.messages.get(message.id), true);
     if (isNew && !Chat.isOwn(message)) Chat.bumpTab('all');
     if (isNew && !Chat.isOwn(message) && !Chat.isAtBottom()) {
       Chat.unread++;
@@ -536,6 +749,24 @@ export class Chat {
     Chat.messages.delete(id);
     if (Chat.pinnedIds.delete(id)) Chat.renderPinned();
     if (Chat.editId === id) Chat.cancelCompose();
+    Chat.markReplyRead(id);
+    // Исходное скрыли — у ответов на него цитата без текста.
+    for (const message of Chat.messages.values()) {
+      if (message.replyMessageId === id) message.replyQuote = null;
+    }
+    Chat.refreshReplies(id);
+  }
+
+  // Исходное сообщение появилось в ленте или изменилось — перерисовываем цитаты ответов на него.
+  static refreshReplies(id) {
+    if (!(id > 0)) return;
+    for (const [replyId, element] of Chat.items) {
+      const message = Chat.messages.get(replyId);
+      if (!message || message.replyMessageId !== id) continue;
+      const fresh = Chat.renderMessage(message);
+      element.replaceWith(fresh);
+      Chat.items.set(replyId, fresh);
+    }
   }
 
   // Совместимость: старые вызовы Chat.viewMessage(UChat-данные).
@@ -556,6 +787,7 @@ export class Chat {
       if (existing) existing.replaceWith(element);
       else Chat.insertByOrder(element, merged.id);
       Chat.items.set(merged.id, element);
+      Chat.refreshReplies(merged.id);
     }
 
     const wasPinned = Chat.pinnedIds.has(merged.id);
@@ -605,8 +837,11 @@ export class Chat {
       const rows = await App.api.request('user', 'loadForumMessage', { category: 0, page });
       const list = Array.isArray(rows) ? rows : [];
       for (const row of list) {
-        Chat.upsert(Chat.fromHistory(row), true);
+        const message = Chat.fromHistory(row);
+        Chat.upsert(message, true);
+        Chat.trackReply(Chat.messages.get(message.id), false);
       }
+      if (page === 0) Chat.setReplyBaseline();
       if (list.length < Chat.HISTORY_PAGE_SIZE) Chat.history.hasMore = false;
       Chat.history.page = Math.max(Chat.history.page, page);
     } catch (error) {
@@ -652,6 +887,7 @@ export class Chat {
           for (const row of list) {
             const message = Chat.fromHistory(row);
             Chat.upsert(message, true);
+            Chat.trackReply(Chat.messages.get(message.id), false);
             cursor = Math.max(cursor, message.id);
           }
           total += list.length;
@@ -784,16 +1020,17 @@ export class Chat {
     }
 
     // Цвет роли важнее цвета звёзд: у администрации и хелперов со звёздами ник не перекрашивается.
+    // Админ из списка хелперов показывается всем как хелпер (права администратора остаются).
     const nick = DOM({ tag: 'span', style: 'chat-msg-nick' }, message.nickname);
     if (message.userId === 1) {
       nick.classList.add('owner-text');
       nick.dataset.tooltipRole = Lang.text('titleOwner');
-    } else if (App.isAdmin(message.userId)) {
-      nick.classList.add('administration-text');
-      nick.dataset.tooltipRole = Lang.text('titleAdministration');
     } else if (App.isHelper(message.userId)) {
       nick.classList.add('helper-text');
       nick.dataset.tooltipRole = Lang.text('titleHelper');
+    } else if (App.isAdmin(message.userId)) {
+      nick.classList.add('administration-text');
+      nick.dataset.tooltipRole = Lang.text('titleAdministration');
     } else if (message.star > 0) {
       nick.classList.add('chat-msg-nick--star');
     }
@@ -826,12 +1063,13 @@ export class Chat {
           });
           text.append(link);
         } else {
-          text.append(part);
+          text.append(ChatFilter.node(part));
         }
       }
       return text;
     }
-    text.textContent = message.text;
+    // мат-фильтр (игровая настройка use_badwords_filter): закрывается только показ, message.text не меняется
+    text.append(ChatFilter.node(message.text));
     return text;
   }
 
@@ -952,15 +1190,113 @@ export class Chat {
       Chat.renderTime(message),
       ...Chat.renderAuthor(message),
       DOM({ tag: 'span', style: 'chat-msg-colon' }, ': '),
-      Chat.renderText(message),
-      actions,
     );
+    // Ответ — как в Telegram: цитата исходного над текстом, обращение «@ник, » в тексте не повторяем.
+    const quote = Chat.renderReplyQuote(message);
+    if (quote) {
+      element.classList.add('chat-msg--reply');
+      element.append(quote, Chat.renderText({ ...message, text: Chat.stripQuotedHandle(message) }));
+    } else {
+      element.append(Chat.renderText(message));
+    }
+    element.append(actions);
     element.dataset.id = String(message.id || '');
     element.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       if (message.id > 0) Chat.openMenu(message.id);
     });
     return element;
+  }
+
+  // ---- Ответы (цитата как в Telegram) ----
+
+  // Что показать в цитате: исходное из ленты (свежий текст после правки), иначе цитата от pw-api.
+  static replyQuoteData(message) {
+    const original = Chat.messages.get(message.replyMessageId);
+    if (original) {
+      return {
+        userId: original.userId,
+        nickname: original.nickname,
+        text: ChatImages.caption(original),
+        image: Boolean(original.image || original.imageUrl),
+        source: original.source,
+        tgTag: original.tgTag,
+        star: original.star,
+      };
+    }
+    return message.replyQuote || null;
+  }
+
+  // Цвет ника — как в ленте: владелец, хелпер, администрация, звёзды, обычный.
+  static nickTone(userId, star) {
+    if (userId === 1) return 'owner';
+    if (App.isHelper(userId)) return 'helper';
+    if (App.isAdmin(userId)) return 'administration';
+    return star > 0 ? 'star' : '';
+  }
+
+  static renderReplyQuote(message, { jump = true } = {}) {
+    const id = Number(message.replyMessageId || 0);
+    if (!(id > 0)) return null;
+    const data = Chat.replyQuoteData(message);
+    let preview = '';
+    if (data) {
+      preview = Chat.stripReplyHandle(data.image && data.text === ChatImages.PLACEHOLDER ? '' : data.text).trim();
+      if (!preview && data.image) preview = Lang.text('chatImage');
+    } else {
+      preview = Lang.text('chatReplyMissing');
+    }
+    const tone = data ? Chat.nickTone(data.userId, data.star) : '';
+    const quote = DOM(
+      { style: ['chat-reply-quote', ...(tone ? [`chat-reply-quote--${tone}`] : [])] },
+      DOM({ tag: 'span', style: 'chat-reply-nick' }, data?.nickname || Lang.text('chatReplyTo')),
+      DOM({ tag: 'span', style: ['chat-reply-text', ...(data ? [] : ['chat-reply-text--missing'])] }, data ? ChatFilter.node(preview) : preview),
+    );
+    if (jump) {
+      quote.title = Lang.text('chatReplyJump');
+      quote.addEventListener('click', (event) => {
+        event.stopPropagation();
+        Chat.jumpTo(id);
+      });
+    }
+    return quote;
+  }
+
+  // Обращение к автору исходного в начале ответа («@ник, ») — его уже показывает цитата.
+  static stripQuotedHandle(message) {
+    const text = String(message.text || '');
+    const data = Chat.replyQuoteData(message);
+    if (!data) return text;
+    const handles = [`@${String(data.nickname || '').trim()}`];
+    if (data.tgTag) handles.push(`@${data.tgTag.replace(/^@+/, '')}`);
+    const lower = text.toLowerCase();
+    for (const handle of handles) {
+      if (handle.length < 2) continue;
+      const prefix = `${handle.toLowerCase()},`;
+      if (!lower.startsWith(prefix)) continue;
+      const rest = text.slice(prefix.length).replace(/^\s+/, '');
+      return rest || text;
+    }
+    return text;
+  }
+
+  // Клик по цитате: показать исходное; если его нет в ленте — догрузить историю (не больше 10 страниц).
+  static async jumpTo(id) {
+    if (Chat.flash(id)) return;
+    if (Chat.jumping) return;
+    Chat.jumping = true;
+    try {
+      for (let step = 0; step < 10 && !Chat.items.has(id) && Chat.history.hasMore; step++) {
+        const page = Chat.history.page + 1;
+        await Chat.loadHistoryPage(page);
+        if (Chat.history.page < page) break; // не загрузилось (нет связи)
+        const oldest = Math.min(...[...Chat.items.keys()].filter((key) => key > 0));
+        if (oldest > 0 && oldest < id) break; // исходное старше не будет — его скрыли
+      }
+    } finally {
+      Chat.jumping = false;
+    }
+    Chat.flash(id);
   }
 
   static actionButton(content, title, callback) {
@@ -1039,7 +1375,11 @@ export class Chat {
         event: ['click', () => Chat.setPinnedOpen(!Chat.pinnedOpen)],
       },
       uiIcon('pin'),
-      DOM({ tag: 'span', style: 'chat-pinned-preview' }, DOM({ tag: 'b' }, `${latest.nickname}: `), ChatImages.caption(latest) || Lang.text('chatImage')),
+      DOM(
+        { tag: 'span', style: 'chat-pinned-preview' },
+        DOM({ tag: 'b' }, `${latest.nickname}: `),
+        ChatImages.caption(latest) ? ChatFilter.node(ChatImages.caption(latest)) : Lang.text('chatImage'),
+      ),
       DOM({ tag: 'span', style: 'chat-pinned-count' }, String(list.length)),
     );
 
@@ -1214,7 +1554,8 @@ export class Chat {
     if (!message || message.userId <= 0) return;
     if (Chat.editId) Chat.cancelCompose();
     const body = Chat.field.value.startsWith(Chat.replyPrefix()) ? Chat.field.value.slice(Chat.replyPrefix().length) : Chat.field.value;
-    Chat.reply = { userId: message.userId, handle: Chat.replyHandle(message) };
+    // messageId — на какое сообщение ответ: по нему боты делают ответ цитатой в Telegram и ВК.
+    Chat.reply = { userId: message.userId, handle: Chat.replyHandle(message), messageId: Number(message.id || 0) };
     Chat.field.value = `${Chat.replyPrefix()}${body}`.slice(0, Chat.MAX_LENGTH);
     Chat.focusField();
     Chat.updateCompose();
@@ -1267,9 +1608,12 @@ export class Chat {
     else if (Chat.reply) label = `${Lang.text('chatReplyTo')} ${Chat.reply.handle}`;
     Chat.banner.replaceChildren();
     Chat.banner.classList.toggle('chat-compose-banner--visible', Boolean(label || Chat.attachment));
+    // Ответ — цитатой, как будет в ленте (клик — к исходному).
+    const quote = !Chat.editId && Chat.reply ? Chat.renderReplyQuote({ replyMessageId: Chat.reply.messageId }) : null;
+    if (quote) quote.firstChild.textContent = `${Lang.text('chatReplyTo')} ${quote.firstChild.textContent}`;
     if (label) {
       Chat.banner.append(
-        DOM({ tag: 'span' }, label),
+        quote || DOM({ tag: 'span' }, label),
         DOM({ tag: 'button', style: 'chat-msg-action', title: Lang.text('cancel'), event: ['click', () => Chat.cancelCompose()] }, uiIcon('cross')),
       );
     }
@@ -1411,6 +1755,8 @@ export class Chat {
       userId: Chat.myId,
       nickname: String(App.storage.data.login || ''),
       to: reply?.userId || 0,
+      replyMessageId: reply?.messageId || 0,
+      replyQuote: null,
       flag: 0,
       star: 0,
       text,
@@ -1439,6 +1785,7 @@ export class Chat {
       await App.api.request('user', 'chat', {
         message: text,
         to: reply?.userId || 0,
+        ...(reply?.messageId > 0 ? { replyMessageId: reply.messageId } : {}),
         client,
         echoId,
         v: Chat.PROTOCOL,
