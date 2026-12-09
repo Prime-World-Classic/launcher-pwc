@@ -24,6 +24,7 @@ import { SessionPulse } from './sessionPulse.js';
 import { HostRacer } from './hostRacer.js';
 import { uiIcon } from './uiIcon.js';
 import { Stats } from './stats.js';
+import { ModWindow } from './modWindow.js';
 
 export class App {
   static APP_VERSION = '0';
@@ -31,8 +32,8 @@ export class App {
   // PW_VERSION обязан совпадать с версией модели того режима, в который идёт
   // клиент: mm ↔ objects/mm.model.js, mmtest ↔ objects/mmtest.model.js
   // (`this.version`) — иначе каждый mm-запрос даёт «Вышло обновление …».
-  // С 2.16.0 обе модели одной версии (сейчас 3.2.0).
-  static PW_VERSION = '3.2.0';
+  // С 2.16.0 обе модели одной версии (сейчас 3.2.1).
+  static PW_VERSION = '3.2.1';
 
   // Режим матчмейкинга — по манифесту (clientChannel.js): тестовая сборка
   // (package.json.name с «Dev») → mmtest, публичная → mm. До 2026-10-19 значение
@@ -549,11 +550,15 @@ export class App {
         available.push({ id: available.length + 1, categoryId: 3, externalId: `${hero}/${skin}`, price: 50, enabled: true });
       }
     }
-    for (const flag of ['adornia', 'admin', 'apple', 'bike', 'ball']) {
+    // суточный набор как на бэкенде (shop.model.js limitAvailable): 15 флагов, 3 рамки, 6 экранов
+    for (const flag of ['adornia', 'admin', 'apple', 'bike', 'ball', 'albania', 'andorra', 'argentina', 'armenia', 'Moon', 'Rose', 'Samovar', 'Space', 'Pancakes', 'Agaric']) {
       available.push({ id: available.length + 1, categoryId: 1, externalId: flag, price: 20, enabled: true });
     }
-    for (const frame of [4, 8]) {
+    for (const frame of [4, 8, 12]) {
       available.push({ id: available.length + 1, categoryId: 2, externalId: String(frame), price: 100, enabled: true });
+    }
+    for (const screen of ['snow_fox', 'snowball', 'frost_scepter', 'winter_rider', 'angel', 'sunset']) {
+      available.push({ id: available.length + 1, categoryId: 4, externalId: screen, price: 50, enabled: true });
     }
     const purchased = [
       { ...available[0], enabled: true },
@@ -564,7 +569,7 @@ export class App {
     available[0].enabled = false;
     available[12].enabled = false;
     const requestedTab = new URLSearchParams(window.location.search).get('previewFairTab');
-    const previewTab = ['frame', 'skin'].includes(requestedTab) ? requestedTab : 'all';
+    const previewTab = ['frame', 'skin', 'flag', 'loadscreen'].includes(requestedTab) ? requestedTab : 'all';
     await Window.show('previewFair', 'shop', previewTab, {
       available, purchased, topHero: { heroId: 1, skinId: 1, frameId: 1 },
     });
@@ -1011,6 +1016,7 @@ export class App {
 
     // Игрок вошёл: снимаем отпечаток железа в фоне, не открывая аудит.
     Stats.captureOnLogin();
+    ModWindow.refresh(); // кнопка «Модерация» — только модераторам (решает сервер аудита)
     App.refreshNotifications({ showToasts: true });
     App.loadNotificationNews({ showToasts: true, render: false });
     return true;
@@ -3570,6 +3576,12 @@ export class App {
   }
 
   static async exit() {
+    // Гасим игровую сессию на сервере (pw-api user.logout): токен лаунчера и доступ модератора
+    // умирают вместе с выходом. Старый сервер такого метода не знает — не страшно.
+    try {
+      await Promise.race([App.api.request('user', 'logout', {}), new Promise((resolve) => setTimeout(resolve, 3000))]);
+    } catch {}
+    ModWindow.reset();
     await App.storage.set({ id: 0, token: '', login: '', launcherToken: '', auditToken: '' });
 
     App.notificationsAuthChanged();
@@ -3671,6 +3683,16 @@ export class App {
     return adminIds.includes(targetId) || (!id && adminLogins.includes(login));
   }
   
+  // Права модерации над найденным игроком — по полям ответа user.find (их
+  // отдаёт сервер по своим спискам, pw-api objects/staff.js): mute — может
+  // мутить и снимать мут (админ или хелпер), blocked — может банить (админ).
+  // Списки ниже (isAdmin/isHelper) — только для отображения, не для прав.
+  static moderationRights(found) {
+    const has = (key) => Boolean(found && typeof found === 'object' && key in found);
+    const ban = has('blocked');
+    return { ban, mute: ban || has('mute') };
+  }
+
   static isHelper(id = 0){
 	return [935, 1033, 6179, 8686].includes(Number(id ? id : App.storage?.data?.id));
   }

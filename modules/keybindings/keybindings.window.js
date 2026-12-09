@@ -178,6 +178,7 @@ function buildCamera() {
   const rows = [];
 
   rows.push(createRow(Lang.text('cameraMode'), createKeyInput({ command: 'camera_switch_attach_mode_down' })));
+  rows.push(createRow(Lang.text('bsKeySummonCenter'), createKeyInput({ command: 'camera_to_summon_down' })));
 
   const numeric = [
     [Lang.text('forwardPlus'), 'camera_forward', '+1.0'],

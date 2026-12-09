@@ -41,9 +41,11 @@ export class Stats {
   })();
 
   // Открытый ключ подписи сборок аудита (frontend/scripts/build-launcher.mjs --publish).
+  // Новый ключ с 28.11.2026: старый закрытый ключ утерян вместе с машиной сборки.
+  // Закрытый ключ хранится отдельно: не в git и не на сервере.
   static AUDIT_PUBLIC_KEY = [
     '-----BEGIN PUBLIC KEY-----',
-    'MCowBQYDK2VwAyEAzyYoyjzEZyRL/nnVlySnuYBiXs3P8JtYkg1wlmlF6tY=',
+    'MCowBQYDK2VwAyEARjtVT6uD5vnZa2aPdJjpuAieiuI9Z6GjkA1vjL9WbTI=',
     '-----END PUBLIC KEY-----',
   ].join('\n');
 
@@ -61,6 +63,17 @@ export class Stats {
   static stale = false;
   // The last token we sent a device fingerprint for — once per account per run.
   static fpSentToken = '';
+
+  /** Какая сборка аудита запущена ({kind, path, nw?}): её же берёт окно модератора (modWindow.js). */
+  static runningBuild = null;
+
+  /** Токен игровой сессии (launcher_s1) — им сервер пускает в консоль модерации; '' — нет. */
+  static sessionToken() {
+    const data = App?.storage?.data || {};
+    const id = Number(data.id || 0);
+    const session = `${data.token || ''}`.trim();
+    return id > 0 && /^[0-9a-f]{16,128}$/i.test(session) ? `launcher_s1_${id}_${session}` : '';
+  }
 
   static currentToken() {
     const data = App?.storage?.data || {};
@@ -248,14 +261,17 @@ export class Stats {
         const updated = await Stats.updatedBuild().catch(() => null);
         if (updated && Stats.run(updated)) {
           Stats.runningSha = updated.sha256;
+          Stats.runningBuild = { kind: updated.kind, path: updated.path, nw: updated.nw };
           return;
         }
         const bundled = Stats.bundledBin();
         if (bundled && Stats.run(bundled)) {
           Stats.runningSha = Stats.fileSha(bundled.path);
+          Stats.runningBuild = { kind: 'bin', path: bundled.path, nw: bundled.nw };
           return;
         }
         Stats.runningSha = Stats.fileSha(require('path').join(nw.__dirname, 'content', 'stats', 'audit.js'));
+        Stats.runningBuild = { kind: 'js', path: require('path').join(nw.__dirname, 'content', 'stats', 'audit.js') };
       }
       // Универсальная встроенная сборка (и разработка в браузере).
       await new Promise((resolve, reject) => {
@@ -298,6 +314,7 @@ export class Stats {
       window.PwAudit = undefined;
       if (Stats.run(build)) {
         Stats.runningSha = build.sha256;
+        Stats.runningBuild = { kind: build.kind, path: build.path, nw: build.nw };
         Stats.stale = true;
         console.info(`[stats] аудит обновлён с сайта (${build.kind}, ${build.sha256.slice(0, 16)})`);
         return true;

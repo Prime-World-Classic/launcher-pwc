@@ -124,6 +124,15 @@ export const en = {
     advCatSound: 'Sound',
     advCatInterface: 'Interface',
     advHdrVolume: 'Volume',
+    advCatAstra: 'Astra',
+    astraHdrGuard: 'Astra protection',
+    astraNoteGuardWhat: 'Before and during a match Astra compares running programs with the list of forbidden tools (Cheat Engine, speed hacks, memory editors, etc.): by file name, window title, file hash and digital signature publisher. Game files are also compared with the reference of the current version.',
+    astraNoteGuardSends: 'The comparison runs on your computer. Only a match is sent to the server: which rule matched, the program file name (without folders), its hash and signature publisher; for game files — which file differs. Your program list, folder paths and window titles are never sent.',
+    astraNoteGuardBlock: 'Entering a battle is blocked only on an exact match (file hash or signature of a forbidden program). A name-only match does not block — a moderator reviews it. Close the program and press “Check again”.',
+    astraNoteGuardTray: 'While the game is running, closing the launcher window hides it to the tray (icon near the clock) with “Open” and “Exit”.',
+    astraHdrReview: 'Match review',
+    astraReviewAfterMatch: 'Show the Astra match review after a game',
+    astraNoteReview: 'After a battle — a short window: result, strengths, mistakes and a tip based on match stats.',
     advCatVoice: 'Voice chat',
     advHdrScreen: 'Display',
     advHdrLight: 'Lighting',
@@ -858,6 +867,9 @@ export const en = {
     loadscreen_red_moon_name: 'Assassin',
     loadscreen_priest_name: 'Priest',
     loadscreen_sunset_name: 'Sunset',
+    loadscreen_snow_fox_name: 'Snow fox',
+    loadscreen_snowball_name: 'Snowball',
+    loadscreen_frost_scepter_name: 'Peak conqueror',
     praise_default_name: 'Default praise',
     praise_1_name: 'Happens',
     praise_1: 'Happens to the best of us',
@@ -2614,7 +2626,7 @@ export const en = {
       'For <num>6</num> sec., the hero deals <mag>%s</mag> damage to enemies behind them every <num>0.4</num> sec., can pass through living beings, and increases their Speed by <num>35%</num>.',
     htalent_73_name: "Heaven's Wrath <mana>340</mana> <CD>100</CD>",
     htalent_73_description:
-      "Deals <mag>%s</mag> damage to all enemy heroes. Can be used by the team no more than once every <num>10</num> sec.</br>\n<rz>If the target is on the hero's native terrain, their Speed is reduced by <num>80%</num> for <num>2</num> sec., and the enemy cannot use talents.</rz>",
+      "Deals <mag>%s</mag> damage to all enemy heroes. Can be used by the team no more than once every <num>25</num> sec.</br>\n<rz>If the target is on the hero's native terrain, their Speed is reduced by <num>80%</num> for <num>2</num> sec., and the enemy cannot use talents.</rz>",
     htalent_74_name: 'Electric Discharge',
     htalent_74_description:
       "The Thunderclap talent additionally deals <fiz>%s</fiz> damage per <num>1</num> Chain Lightning.<br>After Thunderclap's cooldown, additional damage cannot be dealt for <num>5</num> sec. per <num>1</num> Chain Lightning.<br>A five-stack hammer deals <fiz>%s</fiz> damage.",
@@ -3704,7 +3716,7 @@ export const en = {
       "The Rainbow Jump talent increases the hero's Stamina and Will by <num>%s</num> (from Intellect) for <num>5</num> seconds.",
     htalent_464_name: 'Master of Training',
     htalent_464_description:
-      'Flute-enchanted creatures deal additional <fiz>%s</fiz> damage (from the greatest Strength and Intellect).',
+      'Flute-enchanted creatures deal additional <fiz>%s</fiz> damage (from the greatest Strength and Intellect). The bonus does not apply to towers and buildings.',
     htalent_465_name: 'Master of the Forest <mana>50</mana> <CD>15</CD>',
     htalent_465_description:
       'With the help of talent, the Call of the flute forces an additional Goblin to serve itself. Once every <num>15</num> seconds, you can order a Goblin to use an ability that stuns enemies around for <num>1</num> second.',
@@ -4744,7 +4756,7 @@ export const en = {
       'Each time the hero takes any damage from an enemy, their Health regeneration increases by <num>%s</num> (from Strength) for <num>5</num> sec. The effect stacks up to <num>10</num> times, each stack lasts on its own.',
     htalent_846_name: 'Hoof Strike <mana>60</mana>  <CD>1</CD>',
     htalent_846_description:
-      'While the talent key is held, the hero charges the strike (at least <num>0.5</num> and at most <num>1.3</num> sec), then stamps the ground with a hoof, dealing from <num>50%</num> up to <num>100%</num> of <fiz>%s</fiz> damage (from Strength) to all enemies around: the longer the charge, the stronger the strike. The strike radius grows while the talent charges: from <num>2.5</num> to <num>11.0</num>.<br>A fully charged strike stuns the enemies hit for <num>1.0</num> sec.',
+      'While the talent key is held, the hero charges the strike (at least <num>0.2</num> and at most <num>0.6</num> sec), then stamps the ground with a hoof, dealing from <num>50%</num> up to <num>100%</num> of <fiz>%s</fiz> damage (from Strength) to all enemies around: the longer the charge, the stronger the strike. The strike radius grows while the talent charges: from <num>2.5</num> to <num>11.0</num>.<br>A fully charged strike stuns the enemies hit for <num>1.0</num> sec.',
     htalent_847_name: 'Restrained Fury <mana>50</mana>  <CD>1</CD>',
     htalent_847_description:
       'Every <num>4%</num> of max Health the hero loses to damage gives a fury charge (up to <num>15</num>). When the talent is used, the hero spends all charges and for <num>8</num> sec moves <num>3%</num> faster per charge. Each gathered charge lowers the damage taken by <num>1.2%</num>. No charges gather while the haste lasts.',
@@ -4759,7 +4771,7 @@ export const en = {
       'Curses an enemy hero for <num>7</num> sec: slows them by <num>20%</num> and stops the cooldowns of their talents. The curse ends earlier if the target deals <num>%s</num> (from Strength) damage.',
     htalent_851_name: 'Battering Ram <mana>120</mana>  <CD>1</CD>',
     htalent_851_description:
-      'While the talent key is held (up to <num>1.5</num> sec), the hero prepares to charge: the run range grows from <num>8</num> to <num>25</num> and the direction follows the cursor. The hero is immune to control effects while preparing and running. Then the hero charges forward, hooking all enemies on the way and dragging them to the end of the run. While running, the hero turns after the cursor. On hitting an obstacle the hero stops, and the enemies pinned against it are stunned for <num>1.0</num> sec.',
+      'The hero instantly, without preparation, charges over <num>25</num> towards the cursor. The hero is immune to control effects while running. The hero charges, hooking all enemies on the way and dragging them to the end of the run. While running, the hero turns after the cursor. At the end of the run the dragged enemies are stunned for <num>0.5</num> sec. On hitting an obstacle the hero stops, and the enemies pinned against it are stunned for <num>1.0</num> sec.',
     htalent_852_name: 'Frozen Veins',
     htalent_852_description:
       'An enemy hero under Obedience is slowed by <num>10%</num> more for each of their class talents on cooldown (up to <num>4</num>).',
@@ -4768,7 +4780,7 @@ export const en = {
       'Battering Ram deals <fiz>%s</fiz> damage (from Strength) to the enemies hit and slows them by <num>50%</num> for <num>2</num> sec after the drag.',
     htalent_854_name: 'Mighty Leap <mana>120</mana>  <CD>1</CD>',
     htalent_854_description:
-      'While the talent key is held (up to <num>1.5</num> sec), the hero prepares to leap: the range grows from <num>8</num> to <num>25</num> and the direction follows the cursor. The hero is immune to control effects while preparing and in flight. Then the hero leaps to the cursor (but no farther than the charged range), turning slightly after the cursor in the air, and on landing deals <fiz>%s</fiz> damage (from Strength) to all enemies within <num>4.0</num>, slowing them by <num>50%</num> for <num>2</num> sec.',
+      'The hero instantly, without preparation, leaps to the cursor, but no farther than <num>25</num>. The hero is immune to control effects in flight and turns slightly after the cursor in the air. On landing the hero deals <fiz>%s</fiz> damage (from Strength) to all enemies within <num>4.0</num>, stunning them for <num>0.5</num> sec and slowing them by <num>50%</num> for <num>2</num> sec.',
     htalent_855_name: 'Crushing Landing',
     htalent_855_description:
       'The enemies hit by Mighty Leap lose <num>%s</num> Stamina (from Strength) for <num>6</num> sec and are tossed up. The strike radius grows to <num>4.6</num>.',
@@ -7388,6 +7400,7 @@ export const en = {
     bsKeyGameActionHeader: 'Battle',
     bsKeyHeader: 'Keys',
     bsKeyHeroCenter: 'Center on Hero',
+    bsKeySummonCenter: 'Center on Summon',
     bsKeyHold: 'Stop',
     bsKeyMove: 'Move Without Attacking',
     bsKeyOpenChat: 'Open/Close Chat',

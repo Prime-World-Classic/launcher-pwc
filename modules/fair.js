@@ -540,6 +540,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
     const styles = ['fair-cards'];
     if (items.length && items.every((item) => item.categoryId === CAT.loadscreen)) styles.push('fair-cards--loadscreens');
     if (items.length && items.every((item) => item.categoryId === CAT.frame)) styles.push('fair-cards--frames');
+    if (items.length && items.every((item) => item.categoryId === CAT.flag)) styles.push('fair-cards--flags');
     const el = DOM({ style: styles });
     for (const item of items) el.append(card(item));
     return el;
