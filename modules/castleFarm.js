@@ -1149,10 +1149,11 @@ export class CastleFarm {
   }
 
   static previewState() {
+    // цены улучшений — с каучуком, как Farm.withRubber в pw-api: resource2 = меньшему из ресурсов цены
     const PRICES = {
-      light_farm: [{ resource3: 35 }, { resource1: 15, resource3: 20 }],
-      heavy_farm: [{ resource1: 50 }, { resource1: 30, resource3: 20 }],
-      food_farm: [{ resource1: 25 }, { resource1: 20 }],
+      light_farm: [{ resource3: 35 }, { resource1: 15, resource2: 15, resource3: 20 }],
+      heavy_farm: [{ resource1: 50 }, { resource1: 30, resource2: 20, resource3: 20 }],
+      food_farm: [{ resource1: 25 }, { resource1: 20, resource2: 20 }],
       pine_tree: [{}, null],
     };
     const buildings = {};
@@ -1175,7 +1176,7 @@ export class CastleFarm {
     const purchases = Object.fromEntries(Object.entries(PURCHASE_PRICES).map(([name, price]) => [name, { bought: CastleFarm.previewBought.has(name), price }]));
     const LIMITS = [500, 550, 600, 750];
     const level = CastleFarm.previewStorageLevel;
-    const storage = { level, maxLevel: 3, limit: LIMITS[level], nextLimit: level < 3 ? LIMITS[level + 1] : null, price: level < 3 ? [{}, {}, { resource1: 25, resource3: 5 }, { resource1: 25, resource3: 5 }][level + 1] : null };
+    const storage = { level, maxLevel: 3, limit: LIMITS[level], nextLimit: level < 3 ? LIMITS[level + 1] : null, price: level < 3 ? [{}, {}, { resource1: 25, resource2: 5, resource3: 5 }, { resource1: 25, resource2: 5, resource3: 5 }][level + 1] : null };
     return { now: Date.now(), wallet: { ...CastleFarm.previewWallet, silver: 33051 }, limit: storage.limit, buildings, purchases, storage };
   }
 

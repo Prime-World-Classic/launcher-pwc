@@ -53,6 +53,8 @@ export function createEmptyFileModel() {
 
           { type: 'bind', command: 'camera_switch_attach_mode_down', value: null, negated: false, keys: null },
           { type: 'bind', command: 'camera_switch_attach_mode_up', value: null, negated: true, keys: null },
+          { type: 'bind', command: 'camera_to_summon_down', value: null, negated: false, keys: null },
+          { type: 'bind', command: 'camera_to_summon_up', value: null, negated: true, keys: null },
 
           { type: 'bind', command: 'show_statistics', value: null, negated: false, keys: null },
           { type: 'bind', command: 'hide_statistics', value: null, negated: true, keys: null },
@@ -282,6 +284,7 @@ export const UI_BINDS = [
   battle('show_inventory', 'bsKeyShowInventory'),
   battle('show_talents', 'bsKeyShowTalents'),
   battle('camera_switch_attach_mode_down', 'bsKeyHeroCenter'),
+  battle('camera_to_summon_down', 'bsKeySummonCenter'),
   camera('camera_forward', '+1.0', 'bsKeyCameraUp'),
   camera('camera_forward', '-1.0', 'bsKeyCameraDown'),
   camera('camera_strafe', '-1.0', 'bsKeyCameraLeft'),
@@ -411,6 +414,13 @@ export const LINKED_GROUPS = {
     ],
     sections: ['adventure_screen'],
   },
+  cameraSummon: {
+    members: [
+      { command: 'camera_to_summon_down', negated: false },
+      { command: 'camera_to_summon_up', negated: true },
+    ],
+    sections: ['adventure_screen'],
+  },
   mouseWheelPair: {
     members: [
       { command: 'cs_mouse_wheel_down', negated: false },
@@ -484,6 +494,11 @@ export function displayKeys(bind) {
   return keys && !isPlaceholder(keys) ? keys : [];
 }
 
+// Клавиши по умолчанию команд, добавленных в игру позже (AdventureScreen::EnsureDefaultCameraSummonBind)
+const NEW_COMMAND_KEYS = {
+  camera_to_summon_down: ['SHIFT', 'SPACE'],
+};
+
 function setLinked(fileModel, bind, keys, linkedGroups) {
   for (const b of findLinkedBinds(fileModel, bind, linkedGroups)) b.keys = keys ? [...keys] : null;
 }
@@ -519,6 +534,16 @@ export function repairFileModel(fileModel, linkedGroups = LINKED_GROUPS) {
     if (!bind || bind.keys) continue;
     bind.keys = freePlaceholder(fileModel);
     fixes.push(`cmd_action_bar_slot${n}: added '${comboOf(bind.keys)}'`);
+  }
+  // Новые команды игры: строки ещё нет в файле — клавиша по умолчанию (игра повесила бы её сама в бою),
+  // если это сочетание не занято
+  for (const [command, keys] of Object.entries(NEW_COMMAND_KEYS)) {
+    const bind = findBind(fileModel, command);
+    if (!bind || bind.keys) continue;
+    const combo = comboOf(keys);
+    if (fileModel.sections.some((s) => s.binds.some((b) => b.keys && comboOf(b.keys) === combo))) continue;
+    setLinked(fileModel, bind, keys, linkedGroups);
+    fixes.push(`${command}: added '${combo}'`);
   }
   // Одну клавишу у нескольких слотов панели не снимаем: игра применяет первый слева, который не
   // восстанавливается (AdventureScreen::PickSharedKeySlot)

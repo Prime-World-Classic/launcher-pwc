@@ -82,6 +82,13 @@ const EMPTY_CONTEXT = {
 
 // Пары «Сила или Разум» и т. п.: условие в данных игры выбирает стат по рекомендованным
 // статам героя (_commonData/conditionFormula_StrOrInt…); в лаунчере это составной стат.
+// «к наибольшему из Силы, Разума, Стойкости, Воли» (Призма мастерства G791): четыре половины,
+// условие каждой — сравнение «галочка ×10000 + база» со всеми остальными через && (есть все 4 стата)
+const STAT_QUAD = {
+  condition: { test: (src) => [15, 16, 19, 20].every((n) => src.includes(`IsRecommended(${n})`)) },
+  stats: ['Strength', 'Intellect', 'Stamina', 'Will'],
+  key: 'srsv',
+};
 const STAT_PAIRS = [
   { condition: /IsRecommended\(15\)>pFirst->IsRecommended\(16\)/, stats: ['Strength', 'Intellect'], key: 'sr' },
   { condition: /IsRecommended\(19\)>pFirst->IsRecommended\(20\)/, stats: ['Stamina', 'Will'], key: 'sv' },
@@ -331,6 +338,13 @@ export class BuildClientTooltip {
       let key = null;
       let pair = null;
       if (enabled === 'true') key = HERO_STAT_KEYS[mod.stat];
+      else if (STAT_QUAD.condition.test(enabled) && STAT_QUAD.stats.includes(mod.stat)) {
+        pair = STAT_QUAD;
+        key = STAT_QUAD.key;
+      }
+      // пара под добавочным условием (бонус сета «собрано N»: cStormHarpy_KitCounter == 2 && …) —
+      // не стат таланта: бонусы сетов лаунчер берёт из sets.list.js
+      else if (/&&|\|\|/.test(enabled)) continue;
       else {
         pair = STAT_PAIRS.find((item) => item.condition.test(enabled) && item.stats.includes(mod.stat));
         // «к наименьшему» (customApplyType Minimize) выбирается своим условием, не по рекомендованным

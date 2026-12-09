@@ -16980,9 +16980,14 @@ body:has(> * > #wcastle-call)::before {
   gap: 1.2cqh;
 }
 
+/* daily set (pw-api limitAvailable): loading screens 6 = 2 rows x 3, frames 3 in a row, flags 15 = 3 rows x 5 */
 .fair-cards--loadscreens,
 .fair-cards--frames {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fair-cards--flags {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .fair-cards--frames .fair-frame {
@@ -17036,6 +17041,12 @@ body:has(> * > #wcastle-call)::before {
 
 .fair-cards--loadscreens .fair-name {
   overflow-wrap: anywhere;
+  margin-bottom: 0.6cqh;
+}
+
+/* the "loading screen" subtitle under every card repeats the section title; without it 2 rows of 3 fit without scrolling */
+.fair-cards--loadscreens .fair-sub {
+  display: none;
 }
 
 .fair-loadscreen-preview {
@@ -18135,7 +18146,8 @@ body:has(> * > #wcastle-call)::before {
 body:has(> .main > .tadm) .launcher-notifications-quick-tab,
 body:has(> .main > .tadm) .launcher-hall-of-fame-quick-tab,
 body:has(> .main > .tadm) .launcher-minigames-quick,
-body:has(> .main > .tadm) .launcher-restart-quick-tab {
+body:has(> .main > .tadm) .launcher-restart-quick-tab,
+body:has(> .main > .tadm) .launcher-moderation-quick-tab {
   display: none;
 }
 
@@ -18370,12 +18382,13 @@ body:has(> .main > .tadm) .launcher-restart-quick-tab {
   background: #071014;
 }
 
-/* Быстрые кнопки замка (новости, зал славы, мини-игры, перезапуск) висят в body
-   поверх любого экрана — на экране аудита их не показываем, иначе они налезают на него. */
+/* Быстрые кнопки замка (новости, зал славы, мини-игры, перезапуск) висят в body поверх любого
+   экрана — на экране аудита их не показываем, иначе они налезают на его страницы. */
 body:has(.stats-screen) .launcher-notifications-quick-tab,
 body:has(.stats-screen) .launcher-hall-of-fame-quick-tab,
 body:has(.stats-screen) .launcher-minigames-quick,
-body:has(.stats-screen) .launcher-restart-quick-tab {
+body:has(.stats-screen) .launcher-restart-quick-tab,
+body:has(.stats-screen) .launcher-moderation-quick-tab {
   display: none;
 }
 

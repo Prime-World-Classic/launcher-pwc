@@ -627,6 +627,7 @@ body.castle-cinematic > .launcher-notifications-quick-tab,
 body.castle-cinematic > .launcher-hall-of-fame-quick-tab,
 body.castle-cinematic > .launcher-minigames-quick,
 body.castle-cinematic > .launcher-restart-quick-tab,
+body.castle-cinematic > .launcher-moderation-quick-tab,
 body.castle-cinematic > .launcher-notifications-toast-root,
 body.castle-cinematic > .launcher-notifications-panel,
 body.castle-cinematic > .launcher-notifications-panel-backdrop,
@@ -8001,4 +8002,53 @@ body > :has(> #wbuild) .castle-bottom-content {
   border-radius: 50%;
   pointer-events: none;
   box-shadow: 0 0 0.8vh currentColor;
+}
+
+/* Окно модератора (modules/modWindow.js): кнопка видна только модераторам, сразу под «Мини-играми»
+   (под «Перезапуском», если он показан); меньше остальных и по их оси */
+.launcher-moderation-quick-tab {
+  position: fixed;
+  right: 2.05cqh;
+  top: 36.6cqh;
+  z-index: 80;
+  width: 4.6cqh;
+  height: 4.6cqh;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0.25cqh solid #e1c64d;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #2b5b5a, #0d3f3d 70%);
+  opacity: 0.85;
+  cursor: var(--cursor-pointer);
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+.launcher-moderation-quick-tab::before {
+  content: '';
+  position: absolute;
+  inset: 27%;
+  background: #ffe5b7;
+  /* щит */
+  clip-path: polygon(50% 0, 100% 18%, 92% 62%, 50% 100%, 8% 62%, 0 18%);
+}
+body:has(> .launcher-restart-quick-tab) .launcher-moderation-quick-tab {
+  top: 43.4cqh;
+}
+.launcher-moderation-quick-tab:hover,
+.launcher-moderation-quick-tab:focus-visible {
+  opacity: 1;
+  filter: brightness(1.1);
+}
+.launcher-moderation-quick-tab[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  right: 120%;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 0.6cqh 1.2cqh;
+  border-radius: 0.8cqh;
+  background: rgba(7, 16, 18, 0.92);
+  border: 1px solid #d0b776;
+  color: #ffe5b7;
+  font-size: 1.6cqh;
 }

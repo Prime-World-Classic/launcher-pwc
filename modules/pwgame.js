@@ -8,6 +8,7 @@ import { GameSettingsSync } from './gameSettingsSync.js';
 import { renderBackendToken } from './gameRender.js';
 import { readExeVersion } from './gameExeVersion.js';
 import { findMissingDlls } from './gameDlls.js';
+import { AstraGuard } from './astraGuard.js';
 
 export class PWGame {
   static PATH = '../Game/Bin/PW_Game.exe';
@@ -292,6 +293,9 @@ export class PWGame {
       return;
     }
 
+    // Astra Guard: проверка перед боем идёт параллельно с замером серверов, ждём её перед запуском
+    const guarding = method === 'runGame' ? AstraGuard.preBattle() : Promise.resolve({ ok: true });
+
     // копия настроек с сервера на диск (чужие изменения файлов не уходят в базу) — параллельно с замером серверов
     const pulling = Promise.race([GameSettingsSync.pull(), new Promise((resolve) => setTimeout(resolve, 3000))]).catch((e) =>
       console.error('game settings pull before game failed', e),
@@ -304,6 +308,22 @@ export class PWGame {
     }
 
     await pulling;
+
+    // Astra Guard: проверка перед боем (astraGuard.js). Подтверждённое нарушение при включённом
+    // policy.blockConfirmed/blockIntegrity — игру не запускаем, окно «что найдено / как исправить».
+    // Только Windows; правил нет или проверка не успела — запускаем как обычно.
+    {
+      const guard = await guarding;
+      if (!guard.ok) {
+        callback();
+        AstraGuard.showBlock(guard, async () => {
+          const { MM } = await import('./mm.js');
+          MM.gameRunEvent();
+          PWGame.start(id, callback, ips, port, method);
+        });
+        return;
+      }
+    }
 
     // загрузочный экран «Ярмарки»: каждый бой — случайный из ротации (пишется в user.cfg до запуска игры)
     await import('./fair.js').then(({ syncFairGameFiles }) => syncFairGameFiles()).catch((e) => console.error('fair: sync before game failed', e));
@@ -326,6 +346,7 @@ export class PWGame {
     // игра закрыта — реплей этого боя на бэкенд (replayUpload.js), зрителю не нужно
     const onGameExit = (error = null) => {
       PWGame.isGameRunning = false;
+      AstraGuard.gameStopped();
       GameSettingsSync.afterGame(settingsBefore);
       CrashReport.afterGame(error && error.code);
       if (method !== 'spectate') {
@@ -339,6 +360,9 @@ export class PWGame {
       } catch {}
       callback();
     };
+
+    // пока идёт игра — лаунчер в трее, Astra перепроверяет процессы
+    AstraGuard.gameStarted({ kind: method === 'spectate' ? 'spectate' : 'launched' });
 
     PWGame.isGameRunning = true;
     try {
@@ -354,11 +378,17 @@ export class PWGame {
       }
     } catch (error) {
       PWGame.isGameRunning = false;
+      AstraGuard.gameStopped();
       throw error;
     }
   }
 
   static async reconnect(id, callback, ips, port) {
+    // лаунчер перезапустили во время боя, игра ещё идёт (Astra нашла PW_Game.exe) — вторую не запускаем
+    if (await AstraGuard.attachedGameAlive()) {
+      AstraGuard.onAttachedExit(callback);
+      return;
+    }
     this.start(id, callback, ips, port);
   }
 

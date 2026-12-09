@@ -237,7 +237,10 @@ export class StatEngine {
     for (const key in talent.stats) {
       let value = statWithRefine(talent, key);
       if (this.combat && key.includes('stak')) value *= this.combat.factor;
-      add[this.composite(key)] = value;
+      // «Проворство» и «к наибольшему из Проворства и Хитрости» могут попасть в один стат —
+      // в игре это два модификатора, прибавки складываются
+      const target = this.composite(key);
+      add[target] = target in add ? parseFloat(add[target]) + parseFloat(value) : value;
     }
     let speed = null;
     let speedBonus = 0;

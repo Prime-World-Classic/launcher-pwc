@@ -15,6 +15,7 @@ import { normalizeKey, attachGameKeyCapture } from './keybindings/keybindings.in
 import { GameSettingsSync } from './gameSettingsSync.js';
 import { ChatFilter } from './chatFilter.js';
 import { CastleWinter } from './castleWinter.js';
+import { AstraReport } from './astraReport.js';
 
 // ---------------------------------------------------------------- user.cfg
 
@@ -208,6 +209,7 @@ const KEY_GROUPS = [
     title: 'bsKeyCameraHeader',
     rows: [
       { command: 'camera_switch_attach_mode_down', label: 'bsKeyHeroCenter' },
+      { command: 'camera_to_summon_down', label: 'bsKeySummonCenter' },
       { command: 'camera_forward', value: '+1.0', label: 'bsKeyCameraUp' },
       { command: 'camera_forward', value: '-1.0', label: 'bsKeyCameraDown' },
       { command: 'camera_strafe', value: '-1.0', label: 'bsKeyCameraLeft' },
@@ -1420,6 +1422,17 @@ const CASTLE_PAGES = {
     { type: 'header', label: 'voiceMic' },
     { type: 'launcherMic' },
   ],
+  // Astra: что проверяет защита (прозрачность для игрока) и разбор матча после игры (astraGuard.js, astraReport.js)
+  astra: [
+    { type: 'header', label: 'astraHdrGuard' },
+    { type: 'note', label: 'astraNoteGuardWhat' },
+    { type: 'note', label: 'astraNoteGuardSends' },
+    { type: 'note', label: 'astraNoteGuardBlock' },
+    { type: 'note', label: 'astraNoteGuardTray' },
+    { type: 'header', label: 'astraHdrReview' },
+    { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
+    { type: 'note', label: 'astraNoteReview' },
+  ],
 };
 
 // «Голосовая связь» в «Настройках боя» — та же вкладка, что в «Настройках замка», плюс игровая
@@ -1437,6 +1450,7 @@ const CASTLE_CATEGORIES = [
   { id: 'castle', label: 'advCatCastle' },
   { id: 'sound', label: 'advCatSound' },
   { id: 'voice', label: 'advCatVoice' },
+  { id: 'astra', label: 'advCatAstra' },
 ];
 
 let shownCastleCategory = CASTLE_CATEGORIES[0].id;

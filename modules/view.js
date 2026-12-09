@@ -1019,7 +1019,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261203-quest-height-1';
+    const cssVersion = '20261209-fair-layout-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -4594,10 +4594,23 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
             const request = await App.api.request('user', 'find', { nickname: input.value });
             while (body.firstChild) body.firstChild.remove();
             for (const found of request || []) {
+              // Пункты по правам из ответа сервера (App.moderationRights): хелперу —
+              // мут/снятие мута, админу — ещё бан/разбан и сброс пароля.
+              const rights = App.moderationRights(found);
               const openAdminFoundUserModal = () => {
                 let adminBody = document.createDocumentFragment();
-                adminBody.append(
+                // Место под будущий блок «Astra» (данные — с сайта статистики);
+                // пока скрыт и ничего не запрашивает.
+                const astraSlot = DOM({ id: 'moderation-astra-slot', style: 'moderation-astra-slot' });
+                astraSlot.hidden = true;
+                astraSlot.dataset.userId = String(found.id);
+                const items = [
                   DOM({}, found.nickname),
+                  // Бан/разбан — явное действие по текущему состоянию (found.blocked
+                  // сервер считает с учётом твинка и срока): {force:true} только банит,
+                  // {unblock:true} только снимает. Раньше слали {id} — тумблер на сервере
+                  // (устарел, оставлен для старых лаунчеров): повторный «бан» снимал бан.
+                  rights.ban &&
                   DOM(
                     {
                       domaudio: domAudioPresets.bigButton,
@@ -4605,27 +4618,67 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
                       event: [
                         'click',
                         async () => {
-                          await App.api.request('user', 'blocked', { id: found.id });
+                          const unblock = Boolean(found.blocked);
+                          try {
+                            const result = await App.api.request(
+                              'user',
+                              'blocked',
+                              unblock ? { id: found.id, unblock: true } : { id: found.id, force: true },
+                            );
+                            const text = {
+                              blocked: 'Аккаунт заблокирован',
+                              eternal: 'Бан стал вечным',
+                              unblocked: 'Аккаунт разблокирован',
+                              already: unblock ? 'Аккаунт не заблокирован' : 'Аккаунт уже заблокирован',
+                              notfound: 'Аккаунт не найден',
+                            }[result];
+                            if (text) App.notify(`${found.nickname}: ${text}`);
+                          } catch (error) {
+                            App.notify(String(error));
+                          }
                           Splash.hide();
                         },
                       ],
                     },
-                    found.blocked ? 'Разблокировать' : 'Заблокировать',
+                    found.blocked ? 'Разбанить' : 'Забанить',
                   ),
+                  rights.mute &&
                   DOM(
                     {
                       domaudio: domAudioPresets.bigButton,
                       style: 'splash-content-button',
                       event: [
                         'click',
+                        // По текущему состоянию (found.mute — действующий мут, свой или
+                        // основного): «Убрать мут» — user.unmute, «Мут чата» — user.mute.
+                        // Раньше обе вызывали user.mute, и «Убрать мут» ничего не снимал.
                         async () => {
-                          await App.api.request('user', 'mute', { id: found.id });
+                          const unmute = Boolean(found.mute);
+                          try {
+                            const result = await App.api.request('user', unmute ? 'unmute' : 'mute', { id: found.id });
+                            const text = {
+                              muted: 'Чат заблокирован',
+                              eternal: 'Мут стал вечным',
+                              unmuted: 'Мут снят',
+                              already: unmute ? 'Мута нет' : 'Чат уже заблокирован',
+                              notfound: 'Аккаунт не найден',
+                            }[result];
+                            if (text) App.notify(`${found.nickname}: ${text}`);
+                          } catch (error) {
+                            // Старый сервер без user.unmute отвечает «Not method in object.»
+                            App.notify(
+                              unmute && String(error).includes('Not method')
+                                ? 'Сервер не поддерживает снятие мута — нужно обновить сервер'
+                                : String(error),
+                            );
+                          }
                           Splash.hide();
                         },
                       ],
                     },
                     found.mute ? 'Убрать мут' : 'Мут чата',
                   ),
+                  rights.ban &&
                   DOM(
                     {
                       domaudio: domAudioPresets.bigButton,
@@ -4649,7 +4702,9 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
                     },
                     Lang.text('cancel'),
                   ),
-                );
+                  astraSlot,
+                ];
+                adminBody.append(...items.filter(Boolean));
                 Splash.show(adminBody);
               };
 
@@ -4673,7 +4728,11 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
                 found.nickname,
               );
 
-              if (App.isAdmin() && 'blocked' in found) {
+              // Меню модерации — админам и хелперам. Права берём из ответа сервера:
+              // user.find отдаёт поле mute тем, кто может мутить (pw-api Staff.canMute),
+              // и blocked — тем, кто может банить (Staff.canBan). Клиентские списки
+              // App.isAdmin/isHelper для этого не используются; сервер проверяет сам.
+              if (rights.mute || rights.ban) {
                 template.addEventListener('contextmenu', (event) => {
                   event.preventDefault();
                   openAdminFoundUserModal();
