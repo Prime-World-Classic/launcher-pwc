@@ -166,6 +166,7 @@ export class View {
   static castleHeroPinnedEditor = null;
   static castleFriendAll = [];
   static castleFriendInvitesPending = new Set();
+  static castleFriendModerationPending = new Map();
   static castleOnlinePlayersAll = [];
   static castleFriendSelectedList = 0;
   static castleFriendSearch = '';
@@ -4549,6 +4550,109 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     );
   }
 
+  static buildCastleFriendSearchModeration(found, name, rights, pending) {
+    const actions = DOM({ style: 'friend-invite-moderation-actions' });
+    const status = DOM({ style: 'friend-invite-moderation-status' });
+    status.setAttribute('role', 'status');
+    const buttons = {};
+    const id = Number(found.id);
+
+    const updateLabels = () => {
+      const labels = {
+        mute: found.mute ? 'friendModerationUnmute' : 'friendModerationMute',
+        blocked: found.blocked ? 'friendModerationUnban' : 'friendModerationBan',
+        restore: 'friendModerationResetPassword',
+      };
+      for (const [action, button] of Object.entries(buttons)) {
+        const label = Lang.text(labels[action]);
+        button.textContent = label;
+        button.setAttribute('aria-label', `${label} — ${found.nickname}`);
+      }
+      name.classList.toggle('friend-invite-name-muted', Boolean(found.mute));
+      name.classList.toggle('friend-invite-name-blocked', Boolean(found.blocked));
+    };
+
+    const showPending = async (request) => {
+      for (const button of Object.values(buttons)) button.setAttribute('aria-disabled', 'true');
+      status.classList.remove('friend-invite-moderation-error');
+      status.textContent = Lang.text('friendModerationPending');
+
+      const { key, error, field, active, password } = await request;
+      if (field) found[field] = active;
+      updateLabels();
+      status.classList.toggle('friend-invite-moderation-error', Boolean(error));
+      status.textContent = Lang.text(key).replace('{password}', () => password);
+      for (const button of Object.values(buttons)) button.removeAttribute('aria-disabled');
+    };
+
+    const addAction = (action) => {
+      const button = DOM({ tag: 'button', type: 'button', style: 'friend-invite-action', domaudio: domAudioPresets.defaultButton });
+      button.addEventListener('keydown', (event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && (event.repeat || button.hasAttribute('aria-disabled'))) {
+          event.preventDefault();
+        }
+      });
+      button.addEventListener('click', (event) => {
+        if (event.detail > 1 || View.castleFriendModerationPending.has(id)) return;
+        const request = View.runCastleFriendModeration(found, action).finally(() => View.castleFriendModerationPending.delete(id));
+        View.castleFriendModerationPending.set(id, request);
+        showPending(request);
+      });
+      buttons[action] = button;
+      actions.append(button);
+    };
+
+    if (rights.mute) addAction('mute');
+    if (rights.ban) {
+      addAction('blocked');
+      addAction('restore');
+    }
+    updateLabels();
+    const request = View.castleFriendModerationPending.get(id) ?? pending;
+    if (request) showPending(request);
+    return DOM({ style: 'friend-invite-moderation' }, actions, status);
+  }
+
+  static async runCastleFriendModeration(found, action) {
+    const { id } = found;
+    const isBan = action === 'blocked';
+    const active = !found[action];
+    const method = action === 'mute' && !active ? 'unmute' : action;
+    const params = isBan ? (active ? { id, force: true } : { id, unblock: true }) : { id };
+    try {
+      const result = await App.api.request('user', method, params);
+      if (action === 'restore') {
+        if (typeof result !== 'string' || !result) return { key: 'friendModerationError', error: true };
+        try {
+          await navigator.clipboard.writeText(result);
+          return { key: 'friendModerationPasswordCopied' };
+        } catch {
+          return { key: 'friendModerationPasswordCopyError', error: true, password: result };
+        }
+      }
+
+      if (result === 'notfound') return { key: 'friendModerationNotFound', error: true };
+      if (result === 'already') return { key: 'friendModerationAlready', field: action, active };
+
+      const applied = isBan ? 'blocked' : 'muted';
+      const removed = isBan ? 'unblocked' : 'unmuted';
+      if (active && result === 'eternal') {
+        return { key: isBan ? 'friendModerationBanEternal' : 'friendModerationMuteEternal', field: action, active };
+      }
+      if (result === (active ? applied : removed)) {
+        const key = isBan
+          ? (active ? 'friendModerationBanned' : 'friendModerationUnbanned')
+          : (active ? 'friendModerationMuted' : 'friendModerationUnmuted');
+        return { key, field: action, active };
+      }
+    } catch (error) {
+      if (method === 'unmute' && String(error).includes('Not method')) {
+        return { key: 'friendModerationUnmuteUnsupported', error: true };
+      }
+    }
+    return { key: 'friendModerationError', error: true };
+  }
+
   static renderCastleFriendsFromCache(options = {}) {
     if (!View.castleBottom) return;
     if (options.refreshToolbar !== false) {
@@ -4618,6 +4722,8 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
 
           const runSearch = async (nickname, version) => {
             if (!isOpen()) return;
+            // A search started during an action may return the state from before the action completed.
+            const pendingModeration = new Map(View.castleFriendModerationPending);
             let foundUsers;
             try {
               foundUsers = await App.api.request('user', 'find', { nickname });
@@ -4638,120 +4744,6 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
             const ownId = Number(App.storage?.data?.id);
             const rows = document.createDocumentFragment();
             for (const found of orderedUsers) {
-              // Пункты по правам из ответа сервера (App.moderationRights): хелперу —
-              // мут/снятие мута, админу — ещё бан/разбан и сброс пароля.
-              const rights = App.moderationRights(found);
-              const openAdminFoundUserModal = () => {
-                let adminBody = document.createDocumentFragment();
-                // Место под будущий блок «Astra» (данные — с сайта статистики);
-                // пока скрыт и ничего не запрашивает.
-                const astraSlot = DOM({ id: 'moderation-astra-slot', style: 'moderation-astra-slot' });
-                astraSlot.hidden = true;
-                astraSlot.dataset.userId = String(found.id);
-                const items = [
-                  DOM({}, found.nickname),
-                  // Бан/разбан — явное действие по текущему состоянию (found.blocked
-                  // сервер считает с учётом твинка и срока): {force:true} только банит,
-                  // {unblock:true} только снимает. Раньше слали {id} — тумблер на сервере
-                  // (устарел, оставлен для старых лаунчеров): повторный «бан» снимал бан.
-                  rights.ban &&
-                  DOM(
-                    {
-                      domaudio: domAudioPresets.bigButton,
-                      style: 'splash-content-button',
-                      event: [
-                        'click',
-                        async () => {
-                          const unblock = Boolean(found.blocked);
-                          try {
-                            const result = await App.api.request(
-                              'user',
-                              'blocked',
-                              unblock ? { id: found.id, unblock: true } : { id: found.id, force: true },
-                            );
-                            const text = {
-                              blocked: 'Аккаунт заблокирован',
-                              eternal: 'Бан стал вечным',
-                              unblocked: 'Аккаунт разблокирован',
-                              already: unblock ? 'Аккаунт не заблокирован' : 'Аккаунт уже заблокирован',
-                              notfound: 'Аккаунт не найден',
-                            }[result];
-                            if (text) App.notify(`${found.nickname}: ${text}`);
-                          } catch (error) {
-                            App.notify(String(error));
-                          }
-                          Splash.hide();
-                        },
-                      ],
-                    },
-                    found.blocked ? 'Разбанить' : 'Забанить',
-                  ),
-                  rights.mute &&
-                  DOM(
-                    {
-                      domaudio: domAudioPresets.bigButton,
-                      style: 'splash-content-button',
-                      event: [
-                        'click',
-                        // По текущему состоянию (found.mute — действующий мут, свой или
-                        // основного): «Убрать мут» — user.unmute, «Мут чата» — user.mute.
-                        // Раньше обе вызывали user.mute, и «Убрать мут» ничего не снимал.
-                        async () => {
-                          const unmute = Boolean(found.mute);
-                          try {
-                            const result = await App.api.request('user', unmute ? 'unmute' : 'mute', { id: found.id });
-                            const text = {
-                              muted: 'Чат заблокирован',
-                              eternal: 'Мут стал вечным',
-                              unmuted: 'Мут снят',
-                              already: unmute ? 'Мута нет' : 'Чат уже заблокирован',
-                              notfound: 'Аккаунт не найден',
-                            }[result];
-                            if (text) App.notify(`${found.nickname}: ${text}`);
-                          } catch (error) {
-                            // Старый сервер без user.unmute отвечает «Not method in object.»
-                            App.notify(
-                              unmute && String(error).includes('Not method')
-                                ? 'Сервер не поддерживает снятие мута — нужно обновить сервер'
-                                : String(error),
-                            );
-                          }
-                          Splash.hide();
-                        },
-                      ],
-                    },
-                    found.mute ? 'Убрать мут' : 'Мут чата',
-                  ),
-                  rights.ban &&
-                  DOM(
-                    {
-                      domaudio: domAudioPresets.bigButton,
-                      style: 'splash-content-button',
-                      event: [
-                        'click',
-                        async () => {
-                          let password = await App.api.request('user', 'restore', { id: found.id });
-                          App.notify(`Скопировано в буфер обмена! Пароль: ${password}`);
-                          navigator.clipboard.writeText(password);
-                        },
-                      ],
-                    },
-                    'Сброс пароля',
-                  ),
-                  DOM(
-                    {
-                      domaudio: domAudioPresets.closeButton,
-                      style: 'splash-content-button',
-                      event: ['click', () => Splash.hide()],
-                    },
-                    Lang.text('cancel'),
-                  ),
-                  astraSlot,
-                ];
-                adminBody.append(...items.filter(Boolean));
-                Splash.show(adminBody);
-              };
-
               const id = Number(found.id);
               const relation = relations.get(id);
               const relationStatus = Number(relation?.status) || 0;
@@ -4803,18 +4795,10 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
                 row.append(inviteButton);
               }
 
-              // Меню модерации — админам и хелперам. Права берём из ответа сервера:
-              // user.find отдаёт поле mute тем, кто может мутить (pw-api Staff.canMute),
-              // и blocked — тем, кто может банить (Staff.canBan). Клиентские списки
-              // App.isAdmin/isHelper для этого не используются; сервер проверяет сам.
+              const rights = App.moderationRights(found);
               if (rights.mute || rights.ban) {
-                row.addEventListener('contextmenu', (event) => {
-                  event.preventDefault();
-                  openAdminFoundUserModal();
-                  return false;
-                });
-                if (found.mute) name.classList.add('friend-invite-name-muted');
-                if (found.blocked) name.classList.add('friend-invite-name-blocked');
+                row.classList.add('friend-invite-row-moderated');
+                row.append(View.buildCastleFriendSearchModeration(found, name, rights, pendingModeration.get(id)));
               }
 
               rows.append(row);
