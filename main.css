@@ -4285,9 +4285,6 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   font-size: 1.6cqh;
   line-height: 1.3;
 }
-#search-friend-window-input{
-  margin-top: 2cqh;
-}
 #friendRemoveText{
   margin-top: 2cqh;
   color: rgba(255, 255, 255, 0.92);
@@ -7713,6 +7710,157 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   .search-body div {
     padding: 1.2cqmin;
   }
+}
+
+.friend-invite {
+  --friend-invite-offset: clamp(24px, 18vh, 180px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 12px;
+  position: relative;
+  width: min(528px, calc(100% - 48px));
+  max-height: calc(100vh - var(--friend-invite-offset) - 16px);
+  margin-top: var(--friend-invite-offset);
+  padding: calc(clamp(28px, 3.6cqh, 38px) + 15px) clamp(12px, 2.4cqh, 24px) clamp(12px, 2.4cqh, 24px);
+  background: linear-gradient(168deg, #174d55, #113b45 53%, #0d2b34);
+  border: 2px solid #c7a96b;
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+  font-family: 'DejaVuSans', sans-serif;
+  color: #f3f8f8;
+}
+
+.friend-invite > .title-modal {
+  height: clamp(28px, 3.6cqh, 38px);
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  isolation: isolate;
+}
+
+.friend-invite .title-modal-text {
+  font-size: clamp(15px, 2cqh, 20px);
+}
+
+.friend-invite > .close-button {
+  width: clamp(30px, 5cqh, 44px);
+  height: clamp(30px, 5cqh, 44px);
+  background-image: url('icons/close-cropped.svg');
+}
+
+.friend-invite-search {
+  box-sizing: border-box;
+  flex: none;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #68989b;
+  border-radius: 9px;
+  background: #0b2a31;
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+  font-size: clamp(14px, 1.85cqh, 18px);
+}
+
+.friend-invite-search::placeholder {
+  color: #add0d0;
+}
+
+.friend-invite-search:focus,
+.friend-invite-action:focus-visible,
+.friend-invite > .close-button:focus-visible {
+  outline: 2px solid #e0bd78;
+  outline-offset: 2px;
+}
+
+.friend-invite-status {
+  margin: 0;
+  padding: 13px 8px;
+  text-align: center;
+  color: #c0d9d9;
+  font-size: 14px;
+}
+
+.friend-invite-results {
+  min-height: 0;
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #0b2a31;
+  border: 1px solid #45686a;
+  border-radius: 9px;
+}
+
+.friend-invite-results::-webkit-scrollbar {
+  width: 8px;
+}
+
+.friend-invite-results::-webkit-scrollbar-thumb {
+  border: 2px solid #0b2a31;
+  border-radius: 5px;
+  background: #b99b62;
+}
+
+.friend-invite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px 7px 12px;
+  min-height: 36px;
+  font-size: clamp(13px, 1.7cqh, 16px);
+}
+
+.friend-invite-row + .friend-invite-row {
+  border-top: 1px solid #34565d;
+}
+
+.friend-invite-row:hover,
+.friend-invite-row:focus-within {
+  background: #143e47;
+}
+
+.friend-invite-player {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.friend-invite-name {
+  overflow-wrap: anywhere;
+}
+
+.friend-invite-name-muted { color: #f5d47a; }
+.friend-invite-name-blocked { color: #ff9485; }
+
+.friend-invite-relation {
+  font-size: 12px;
+  color: #add0d0;
+}
+
+.friend-invite-action {
+  flex: none;
+  padding: 6px 11px;
+  border: 1px solid #a68b55;
+  border-radius: 5px;
+  background: linear-gradient(#21555d, #143b44);
+  color: #f8e2b8;
+  font: inherit;
+  font-size: 13px;
+}
+
+.friend-invite-action:hover:enabled {
+  background: linear-gradient(#2c6971, #194b55);
+  border-color: #e0bd78;
+}
+
+.friend-invite-action:disabled {
+  opacity: 0.64;
+  cursor: wait;
 }
 
 #ADMStat {

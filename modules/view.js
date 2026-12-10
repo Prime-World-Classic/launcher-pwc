@@ -165,6 +165,7 @@ export class View {
   static castleHeroListsBar = null;
   static castleHeroPinnedEditor = null;
   static castleFriendAll = [];
+  static castleFriendInvitesPending = new Set();
   static castleOnlinePlayersAll = [];
   static castleFriendSelectedList = 0;
   static castleFriendSearch = '';
@@ -4279,8 +4280,10 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         list: listId,
         friends: friendIds,
       });
+      return true;
     } catch (error) {
       App.error(error);
+      return false;
     }
   }
 
@@ -4568,32 +4571,73 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       pinnedEditorRoot?.append(View.buildCastleFriendListEditorCard());
     }
 
-    const modal = DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, Lang.text('searchForFriends')));
     const buttonAdd = DOM(
       {
         style: ['castle-friend-item', 'castle-friend-add-card'],
         onclick: () => {
-          let input = DOM({
+          const title = DOM(
+            { style: 'title-modal' },
+            DOM({ id: 'search-friend-window-title', style: 'title-modal-text' }, Lang.text('searchForFriends')),
+          );
+          const input = DOM({
             tag: 'input',
+            type: 'search',
             domaudio: domAudioPresets.defaultInput,
-            style: 'search-input',
+            style: 'friend-invite-search',
             id: 'search-friend-window-input',
             placeholder: Lang.text('friendNicknamePlaceholder'),
+            autocomplete: 'off',
+            spellcheck: false,
           });
-          let body = DOM({ style: 'search-body' });
-          let closeButton = DOM({
-            tag: 'div',
+          input.setAttribute('aria-label', Lang.text('friendNicknamePlaceholder'));
+          const status = DOM({ tag: 'p', style: 'friend-invite-status' }, Lang.text('friendSearchHint'));
+          status.setAttribute('role', 'status');
+          const results = DOM({ tag: 'ul', style: 'friend-invite-results', hidden: true });
+          const closeButton = DOM({
+            tag: 'button',
+            type: 'button',
             domaudio: domAudioPresets.closeButton,
             style: 'close-button',
             event: ['click', () => Splash.hide()],
           });
-          closeButton.style.backgroundImage = 'url(content/icons/close-cropped.svg)';
-          let search = DOM({ style: 'search' }, modal, input, body, closeButton);
+          closeButton.setAttribute('aria-label', Lang.text('close'));
+          const search = DOM({ style: 'friend-invite' }, title, input, status, results, closeButton);
+          search.setAttribute('role', 'dialog');
+          search.setAttribute('aria-modal', 'true');
+          search.setAttribute('aria-labelledby', 'search-friend-window-title');
           const inviteFromFavList = (Number(View.castleFriendSelectedList) || 0) === 1;
-          input.addEventListener('input', async () => {
-            const request = await App.api.request('user', 'find', { nickname: input.value });
-            while (body.firstChild) body.firstChild.remove();
-            for (const found of request || []) {
+          const isOpen = () => Splash.body?.firstElementChild === search && Splash.body.style.display === 'flex';
+          let searchTimer;
+          let searchVersion = 0;
+
+          const showStatus = (key) => {
+            status.textContent = key ? Lang.text(key) : '';
+            status.hidden = !key;
+            results.hidden = Boolean(key);
+          };
+
+          const runSearch = async (nickname, version) => {
+            if (!isOpen()) return;
+            let foundUsers;
+            try {
+              foundUsers = await App.api.request('user', 'find', { nickname });
+            } catch {
+              if (isOpen() && version === searchVersion) showStatus('friendSearchError');
+              return;
+            }
+            if (!isOpen() || version !== searchVersion) return;
+            if (!Array.isArray(foundUsers) || !foundUsers.length) {
+              showStatus('friendSearchEmpty');
+              return;
+            }
+
+            const query = nickname.toLowerCase();
+            const isExact = (found) => String(found.nickname).toLowerCase() === query;
+            const orderedUsers = [...foundUsers].sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
+            const relations = new Map(View.castleFriendAll.map((item) => [Number(item.id), item]));
+            const ownId = Number(App.storage?.data?.id);
+            const rows = document.createDocumentFragment();
+            for (const found of orderedUsers) {
               // Пункты по правам из ответа сервера (App.moderationRights): хелперу —
               // мут/снятие мута, админу — ещё бан/разбан и сброс пароля.
               const rights = App.moderationRights(found);
@@ -4708,41 +4752,102 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
                 Splash.show(adminBody);
               };
 
-              const template = DOM(
-                {
-                  domaudio: domAudioPresets.defaultButton,
-                  event: [
-                    'click',
-                    async () => {
+              const id = Number(found.id);
+              const relation = relations.get(id);
+              const relationStatus = Number(relation?.status) || 0;
+              const isSelf = id === ownId;
+              const canAddFavorite = inviteFromFavList && !isSelf && relationStatus !== 0 && !View.isCastleFriendInList(relation, 1);
+              const relationText = isSelf
+                ? 'friendSearchSelf'
+                : { 1: 'friendSearchAlreadyFriend', 2: 'friendSearchIncoming', 3: 'friendSearchSent' }[relationStatus];
+              const name = DOM({ tag: 'span', style: 'friend-invite-name', title: found.nickname }, found.nickname);
+              const player = DOM({ style: 'friend-invite-player' }, name);
+              const row = DOM({ tag: 'li', style: 'friend-invite-row' }, player);
+              if (relationText) {
+                player.append(DOM({ tag: 'span', style: 'friend-invite-relation' }, Lang.text(relationText)));
+              }
+              if (!relationText || canAddFavorite) {
+                const actionLabel = Lang.text(canAddFavorite ? 'friendSearchAddFavorite' : 'inviteToAFriend');
+                const inviteButton = DOM(
+                  { tag: 'button', type: 'button', style: 'friend-invite-action', domaudio: domAudioPresets.defaultButton },
+                  actionLabel,
+                );
+                inviteButton.setAttribute('aria-label', `${actionLabel} — ${found.nickname}`);
+                inviteButton.addEventListener('click', async () => {
+                  if (View.castleFriendInvitesPending.has(id)) return;
+                  View.castleFriendInvitesPending.add(id);
+                  inviteButton.disabled = true;
+                  inviteButton.textContent = Lang.text('friendSearchSending');
+                  try {
+                    if (!canAddFavorite) {
                       await App.api.request('friend', 'request', { id: found.id, fromFav: inviteFromFavList ? 1 : 0 });
-                      if (inviteFromFavList) {
-                        View.patchCastleFriendListLocal('add', 1, [found.id]);
-                        await View.updateCastleFriendListBackend('add', 1, [found.id]);
-                      }
-                      App.notify(Lang.text('friendRequestSent').replace('{name}', found.nickname), 1000);
-                      Splash.hide();
-                      View.bodyCastleFriends();
-                    },
-                  ],
-                },
-                found.nickname,
-              );
+                    }
+                    if (inviteFromFavList) {
+                      const favoriteUpdated = await View.updateCastleFriendListBackend('add', 1, [found.id]);
+                      if (canAddFavorite && !favoriteUpdated) return;
+                      View.patchCastleFriendListLocal('add', 1, [found.id]);
+                    }
+                  } catch {
+                    App.error(Lang.text('friendSearchInviteError').replace('{name}', found.nickname));
+                    return;
+                  } finally {
+                    View.castleFriendInvitesPending.delete(id);
+                    inviteButton.disabled = false;
+                    inviteButton.textContent = actionLabel;
+                  }
+                  const message = canAddFavorite ? 'friendSearchFavoriteAdded' : 'friendRequestSent';
+                  App.notify(Lang.text(message).replace('{name}', found.nickname), 1000);
+                  if (isOpen()) Splash.hide();
+                  if (View.castleActiveTab === 'friends') View.bodyCastleFriends();
+                });
+                row.append(inviteButton);
+              }
 
               // Меню модерации — админам и хелперам. Права берём из ответа сервера:
               // user.find отдаёт поле mute тем, кто может мутить (pw-api Staff.canMute),
               // и blocked — тем, кто может банить (Staff.canBan). Клиентские списки
               // App.isAdmin/isHelper для этого не используются; сервер проверяет сам.
               if (rights.mute || rights.ban) {
-                template.addEventListener('contextmenu', (event) => {
+                row.addEventListener('contextmenu', (event) => {
                   event.preventDefault();
                   openAdminFoundUserModal();
                   return false;
                 });
-                if (found.mute) template.style.color = 'yellow';
-                if (found.blocked) template.style.color = 'red';
+                if (found.mute) name.classList.add('friend-invite-name-muted');
+                if (found.blocked) name.classList.add('friend-invite-name-blocked');
               }
 
-              body.append(template);
+              rows.append(row);
+            }
+            results.replaceChildren(rows);
+            showStatus();
+            results.scrollTop = 0;
+          };
+
+          input.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            const version = ++searchVersion;
+            const nickname = input.value.trim();
+            showStatus(nickname ? 'friendSearchLoading' : 'friendSearchHint');
+            if (nickname) searchTimer = setTimeout(() => runSearch(nickname, version), 220);
+          });
+          input.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            const nickname = input.value.trim();
+            if (!nickname) return;
+            clearTimeout(searchTimer);
+            showStatus('friendSearchLoading');
+            runSearch(nickname, ++searchVersion);
+          });
+          search.addEventListener('keydown', (event) => {
+            if (event.key !== 'Tab') return;
+            if (event.shiftKey && document.activeElement === input) {
+              event.preventDefault();
+              closeButton.focus();
+            } else if (!event.shiftKey && document.activeElement === closeButton) {
+              event.preventDefault();
+              input.focus();
             }
           });
           Splash.show(search, false);
