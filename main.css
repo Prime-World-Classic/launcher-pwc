@@ -7815,6 +7815,42 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   font-size: clamp(13px, 1.7cqh, 16px);
 }
 
+.friend-invite-row-moderated {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.friend-invite-moderation {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.friend-invite-moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.friend-invite-moderation-actions > button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.friend-invite-moderation-status {
+  color: #add0d0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.friend-invite-moderation-status:not(:empty) {
+  margin-top: 5px;
+}
+
+.friend-invite-moderation-status.friend-invite-moderation-error {
+  color: #ffb1a5;
+}
+
 .friend-invite-row + .friend-invite-row {
   border-top: 1px solid #34565d;
 }
@@ -7853,12 +7889,13 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   font-size: 13px;
 }
 
-.friend-invite-action:hover:enabled {
+.friend-invite-action:hover:enabled:not([aria-disabled='true']) {
   background: linear-gradient(#2c6971, #194b55);
   border-color: #e0bd78;
 }
 
-.friend-invite-action:disabled {
+.friend-invite-action:disabled,
+.friend-invite-action[aria-disabled='true'] {
   opacity: 0.64;
   cursor: wait;
 }
