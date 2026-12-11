@@ -16119,6 +16119,161 @@ body:has(> * > #wcastle-call)::before {
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.25) 1%, rgba(255, 255, 255, 0) 100%);
 }
 
+.bs-replays {
+  gap: 1cqh;
+}
+
+.bs-replay-note {
+  color: rgba(205, 220, 214, 0.9);
+  font: 1.5cqh / 1.4 'DejaVuSans', sans-serif;
+}
+
+.bs-replay-note:empty,
+.bs-replay-details:empty {
+  display: none;
+}
+
+.bs-replay-list {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0.1cqh solid rgb(117, 140, 119);
+  border-radius: 0.5cqh;
+  background: #073438;
+  color: #ffe5bd;
+  padding: 0.5cqh;
+  font: 1.45cqh / 1.3 'DejaVuSans', sans-serif;
+}
+
+.bs-replay-list option {
+  padding: 0.45cqh 0.7cqh;
+}
+
+.bs-replay-actions,
+.bs-replay-scrubber {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8cqh;
+}
+
+#wbattle-settings .bs-replays .castle-menu-item-button.bs-button {
+  min-width: 0;
+  padding: 0.6cqh 1.2cqh;
+  font-size: 1.5cqh;
+}
+
+.bs-replays button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bs-replays [hidden] {
+  display: none;
+}
+
+.bs-replay-world {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1cqh;
+}
+
+.bs-replay-map {
+  display: block;
+  width: 100%;
+  max-height: 39cqh;
+  object-fit: contain;
+  background: #08272b;
+  border: 0.1cqh solid rgb(117, 140, 119);
+  border-radius: 0.6cqh;
+}
+
+.bs-replay-roster {
+  display: grid;
+  align-content: start;
+  gap: 0.3cqh;
+  max-height: 39cqh;
+  overflow: auto;
+  padding-right: 0.5cqh;
+}
+
+.bs-replay-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.15cqh 0.6cqh;
+  border: 0.1cqh solid transparent;
+  border-radius: 0.4cqh;
+  background: #092e33;
+  color: #ffe5bd;
+  padding: 0.35cqh 0.65cqh;
+  text-align: left;
+  font: 1.45cqh / 1.2 'DejaVuSans', sans-serif;
+  cursor: var(--cursor-pointer);
+}
+
+.bs-replay-hero[aria-pressed='true'] {
+  border-color: var(--replay-team);
+}
+
+.bs-replay-hero-num {
+  grid-row: span 2;
+  color: var(--replay-team);
+  font-weight: bold;
+}
+
+.bs-replay-hero-icon {
+  grid-row: span 2;
+  width: 2.8cqh;
+  height: 2.8cqh;
+  object-fit: contain;
+}
+
+.bs-replay-hero.is-dead .bs-replay-hero-icon {
+  filter: grayscale(100%);
+  opacity: 0.65;
+}
+
+.bs-replay-hero-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-replay-hero-status {
+  color: #bad4cc;
+  font-size: 1.2cqh;
+}
+
+.bs-replay-hero.is-dead .bs-replay-hero-status {
+  color: #ffc4ab;
+}
+
+.bs-replay-cooldowns {
+  padding: 0.6cqh;
+  font: 1.4cqh / 1.3 'DejaVuSans', sans-serif;
+}
+
+.bs-replay-cooldowns ul {
+  margin: 0.35cqh 0 0;
+  padding-left: 1.8cqh;
+}
+
+.bs-replay-scrubber {
+  margin-top: 0.8cqh;
+}
+
+.bs-replay-scrubber input {
+  flex: 1 1 12cqh;
+  accent-color: #e7bd70;
+}
+
+.bs-replay-time {
+  font: 1.4cqh / 1.2 'DejaVuSans', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .bs-page > .bs-header:first-child {
   margin-top: 0;
 }

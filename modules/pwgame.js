@@ -7,6 +7,7 @@ import { BattleLeave } from './battleLeave.js';
 import { GameSettingsSync } from './gameSettingsSync.js';
 import { renderBackendToken } from './gameRender.js';
 import { readExeVersion } from './gameExeVersion.js';
+import { inspectReplay } from './replayFile.js';
 import { findMissingDlls } from './gameDlls.js';
 import { AstraGuard } from './astraGuard.js';
 
@@ -396,6 +397,52 @@ export class PWGame {
   // options — «/bots=…» для тренировки с ботами (spectator.watch отдаёт data.bots)
   static async spectate(key, callback, ips, port, options = '') {
     return PWGame.start(key, callback, ips, port, 'spectate', options);
+  }
+
+  static async withLocalReplay(file, run) {
+    const ensureIdle = () => {
+      if (!NativeAPI.isSafeToRestart() || NativeAPI.updateInProgress || NativeAPI.restartInProgress) {
+        throw new Error(Lang.text('bsReplayBusy'));
+      }
+    };
+    ensureIdle();
+    if (await AstraGuard.attachedGameAlive()) throw new Error(Lang.text('bsReplayBusy'));
+
+    const fs = NativeAPI.fileSystem;
+    const [version, record] = await Promise.all([readExeVersion(fs, PWGame.PATH, true), inspectReplay(fs, file).catch(() => null)]);
+    if (!version) throw new Error(Lang.text('bsReplayClientMissing'));
+    if (!record || record.damaged) throw new Error(Lang.text('bsReplayDamaged'));
+    if (record.version !== version) throw new Error(Lang.text('bsReplayIncompatible'));
+    ensureIdle();
+
+    PWGame.isGameRunning = true;
+    try {
+      return await run(version);
+    } finally {
+      PWGame.isGameRunning = false;
+      NativeAPI.checkContentUpdate().catch(() => {});
+    }
+  }
+
+  static async playLocalReplay(file, onStart, onExit) {
+    const dllProblem = await PWGame.missingDllProblem();
+    if (dllProblem) throw new Error(dllProblem);
+    await PWGame.withLocalReplay(file, async () => {
+      AstraGuard.gameStarted({ kind: 'spectate' });
+      try {
+        onStart();
+        await NativeAPI.exec(PWGame.PATH, PWGame.WORKING_DIR_PATH, ['-replay', file]);
+      } catch (error) {
+        console.warn('local replay:', error);
+        throw new Error(Lang.text('bsReplayOpenFailed'));
+      } finally {
+        try {
+          AstraGuard.gameStopped();
+        } finally {
+          onExit();
+        }
+      }
+    });
   }
 
   static async check() {

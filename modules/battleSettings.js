@@ -16,6 +16,9 @@ import { GameSettingsSync } from './gameSettingsSync.js';
 import { ChatFilter } from './chatFilter.js';
 import { CastleWinter } from './castleWinter.js';
 import { AstraReport } from './astraReport.js';
+import { buildReplayLibrary } from './replayLibrary.js';
+import { PWGame } from './pwgame.js';
+import { Window } from './window.js';
 
 // ---------------------------------------------------------------- user.cfg
 
@@ -1171,6 +1174,7 @@ const CATEGORIES = [
   { id: 'chatWheel', label: 'bsCatChatWheel' },
   { id: 'pingWheel', label: 'bsCatPingWheel' },
   { id: 'advanced', label: 'bsCatAdvanced' },
+  { id: 'replays', label: 'bsCatReplays' },
 ];
 
 let shownCategory = 'game';
@@ -1192,6 +1196,7 @@ export async function battleSettings() {
   const catButtons = new Map();
 
   const show = async (id) => {
+    content.firstElementChild?.cancelPreview?.();
     ctx.onKeysHistory = null;
     shownCategory = id;
     for (const [cid, el] of catButtons) el.classList.toggle('is-active', cid === id);
@@ -1232,6 +1237,8 @@ export async function battleSettings() {
           }),
         );
       }
+    } else if (id === 'replays') {
+      page = buildReplayLibrary((file) => PWGame.playLocalReplay(file, Window.spectateRunEvent, Window.spectateStopEvent));
     } else if (id === 'voice') page = buildCastlePage(battleVoiceRows(), ctx);
     else page = buildRowsPage(PAGES[id], ctx);
     content.append(page);
@@ -1261,6 +1268,7 @@ export async function battleSettings() {
   if (!NativeAPI.status) root.append(DOM({ style: 'bs-warning' }, Lang.text('bsBrowserOnly')));
 
   root.cleanup = () => {
+    content.firstElementChild?.cancelPreview?.();
     NativeAPI.refreshVoiceHotkeys?.();
   };
 

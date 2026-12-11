@@ -2204,6 +2204,16 @@ export class Window {
       return;
     }
     Window.close('main');
+    Window.spectateRunEvent();
+    try {
+      await PWGame.spectate(data.key, Window.spectateStopEvent, data.ips, data.port, TrainingBots.option(data.bots));
+    } catch (error) {
+      Window.spectateStopEvent();
+      App.error(error);
+    }
+  }
+
+  static spectateRunEvent() {
     // Like a battle start, but without the battle voice: a spectator is in no team
     Castle.toggleRender(Castle.RENDER_LAYER_GAME, false);
     Castle.toggleMusic(Castle.MUSIC_LAYER_GAME, false);
@@ -2211,12 +2221,6 @@ export class Window {
     if (NativeAPI.status) {
       NativeAPI.window.hide();
       NativeAPI.app.unregisterGlobalHotKey(NativeAPI.altEnterShortcut);
-    }
-    try {
-      await PWGame.spectate(data.key, Window.spectateStopEvent, data.ips, data.port, TrainingBots.option(data.bots));
-    } catch (error) {
-      Window.spectateStopEvent();
-      App.error(error);
     }
   }
 
