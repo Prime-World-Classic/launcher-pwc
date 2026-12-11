@@ -88,6 +88,16 @@ export function parseReplayPreview(data) {
   return {
     width, height, map, corners, heroes, slots, frameCount,
     duration: (lastStep - firstStep) * stepMs,
+    forEachHeroPosition(visit) {
+      for (let frame = offset; frame < end; frame += frameBytes) {
+        for (let pos = frame + 4; pos < frame + frameBytes; pos += heroBytes) {
+          if (!(data.readUInt32LE(pos) & 1)) continue;
+          const x = data.readFloatLE(pos + 4);
+          const y = data.readFloatLE(pos + 8);
+          if (Number.isFinite(x) && Number.isFinite(y)) visit(x, y);
+        }
+      }
+    },
     frame(index) {
       require(Number.isInteger(index) && index >= 0 && index < frameCount);
       const frame = offset + index * frameBytes;
