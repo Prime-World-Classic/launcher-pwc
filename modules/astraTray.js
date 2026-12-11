@@ -3,14 +3,15 @@ import { NativeAPI } from './nativeApi.js';
 /*
  * Лаунчер в трее, пока идёт игра: Astra живёт в лаунчере,
  * поэтому закрытие окна во время игры прячет его в трей, а не завершает лаунчер.
- * После выхода из игры значок убирается и закрытие окна снова завершает лаунчер.
+ * Если окно закрыли во время игры, лаунчер завершится после выхода из игры.
  */
 export class AstraTray {
-  static ICON = 'content/favicon.png';
+  static ICON = 'content/img/astra-tray.png';
   static TOOLTIP = 'Prime World Classic — Astra следит за игрой';
 
   static tray = null;
   static active = false;
+  static closeRequested = false;
   static unloadHooked = false;
 
   /** Игра запущена: значок в трее, закрытие окна → спрятать. */
@@ -37,10 +38,13 @@ export class AstraTray {
     }
   }
 
-  /** Игра закрыта: обычное поведение окна. */
+  /** Игра закрыта: выполнить отложенный запрос на выход, если он был. */
   static disable() {
+    const closeRequested = AstraTray.closeRequested;
     AstraTray.active = false;
+    AstraTray.closeRequested = false;
     AstraTray.remove();
+    if (closeRequested) NativeAPI.exit();
   }
 
   static remove() {
@@ -59,6 +63,7 @@ export class AstraTray {
   /** Из обработчика 'close' окна: true — окно спрятано, завершать лаунчер не нужно. */
   static hideInsteadOfClose() {
     if (!AstraTray.active || !NativeAPI.status || NativeAPI.exitRequested) return false;
+    AstraTray.closeRequested = true;
     try {
       NativeAPI.window.hide();
     } catch {}
@@ -66,9 +71,11 @@ export class AstraTray {
   }
 
   static open() {
+    if (NativeAPI.exitRequested) return;
     try {
       document.body.style.display = 'block';
       NativeAPI.window.show();
+      AstraTray.closeRequested = false;
       NativeAPI.window.focus();
     } catch {}
   }
@@ -89,6 +96,7 @@ export class AstraTray {
 
   static exit() {
     AstraTray.active = false;
+    AstraTray.closeRequested = false;
     AstraTray.remove();
     NativeAPI.exit();
   }
