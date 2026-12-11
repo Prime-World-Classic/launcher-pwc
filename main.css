@@ -16197,13 +16197,30 @@ body:has(> * > #wcastle-call)::before {
 
 .bs-replay-roster {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16cqh), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
+  align-items: start;
   box-sizing: border-box;
-  gap: 0.3cqh;
-  max-height: 24cqh;
+  gap: 0.3cqh 0.6cqh;
+  max-height: 26cqh;
   overflow: auto;
   padding-right: 0.5cqh;
+}
+
+.bs-replay-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3cqh;
+}
+
+.bs-replay-team-unassigned {
+  grid-column: 1 / -1;
+}
+
+.bs-replay-team-name {
+  padding: 0 0.65cqh;
+  font: bold 1.45cqh / 1.2 'DejaVuSans', sans-serif;
+  overflow-wrap: anywhere;
 }
 
 .bs-replay-hero {

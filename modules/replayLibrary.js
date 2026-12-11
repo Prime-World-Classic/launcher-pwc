@@ -190,6 +190,15 @@ function timeline(preview, art) {
   const seconds = new Intl.NumberFormat(Lang.target, { maximumFractionDigits: 2 });
   let selectedHero = 0;
 
+  // GetTeamID() in replay previews uses Team1 (Dokts), then Team2 (Adornians).
+  const teamColumns = ['dokts', 'adorians'].map((key) => {
+    const label = t(key);
+    return DOM({ style: 'bs-replay-team', role: 'group', ariaLabel: label },
+      DOM({ tag: 'strong', style: 'bs-replay-team-name', ariaHidden: 'true' }, label));
+  });
+  const unassigned = DOM({ style: ['bs-replay-team', 'bs-replay-team-unassigned'] });
+  const roster = DOM({ style: ['bs-replay-roster', 'wtop-list-scroll'] }, ...teamColumns);
+
   const heroButtons = preview.heroes.map((hero, index) => {
     const detail = DOM({ tag: 'span', style: 'bs-replay-hero-status' });
     const button = DOM({
@@ -202,8 +211,10 @@ function timeline(preview, art) {
     DOM({ tag: 'span', style: 'bs-replay-hero-name', title: hero.hero }, hero.player || hero.hero || t('bsReplayHero')),
     detail);
     button.style.setProperty('--replay-team', teamColor(hero.team));
+    (teamColumns[hero.team] ?? unassigned).append(button);
     return { button, detail };
   });
+  if (unassigned.childElementCount) roster.append(unassigned);
 
   function advance(delta) {
     slider.value = Number(slider.value) + delta;
@@ -246,8 +257,7 @@ function timeline(preview, art) {
   return DOM({ style: 'bs-replay-timeline' },
     DOM({ style: 'bs-replay-world' }, canvas,
       DOM({ style: 'bs-replay-info' },
-        DOM({ style: ['bs-replay-roster', 'wtop-list-scroll'] }, ...heroButtons.map(({ button }) => button)),
-        cooldowns,
+        roster, cooldowns,
       ),
     ),
     DOM({ style: 'bs-replay-scrubber' }, previous, slider, next, time),
