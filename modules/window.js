@@ -2221,6 +2221,7 @@ export class Window {
   }
 
   static spectateStopEvent() {
+    if (NativeAPI.exitRequested) return;
     Castle.toggleRender(Castle.RENDER_LAYER_GAME, true);
     Castle.toggleMusic(Castle.MUSIC_LAYER_GAME, true);
     document.body.style.display = 'block';
