@@ -58,28 +58,54 @@ function teamColor(team) {
   return ['#72d8ff', '#ff9777'][team] || '#ffe2a7';
 }
 
-function drawMap(canvas, preview, art, heroes, selected) {
-  const ctx = canvas.getContext('2d');
-  const size = canvas.width;
-  const padding = 16;
-  const scale = (size - padding * 2) / Math.max(preview.width, preview.height);
-  const w = art.map ? size : preview.width * scale;
-  const h = art.map ? size : preview.height * scale;
-  const left = (size - w) / 2;
-  const top = (size - h) / 2;
-  const [ox, oy, rx, ry, bx, by] = art.map ? preview.corners : [0, 0, 1, 0, 0, 1];
+const SELECTED_MARKER_RADIUS = 17;
+
+function fitMap(preview, hasArt, radius) {
+  const [ox, oy, rx, ry, bx, by] = hasArt ? preview.corners : [0, 0, preview.width, 0, 0, preview.height];
   const ax = rx - ox;
   const ay = ry - oy;
   const cx = bx - ox;
   const cy = by - oy;
+  const longestSide = Math.max(Math.hypot(ax, ay), Math.hypot(cx, cy));
+  const edgeDistance = longestSide ? Math.abs(ax * cy - ay * cx) / (2 * longestSide) : 0;
 
+  let farthestSquared = 0;
+  preview.forEachHeroPosition((x, y) => {
+    const u = x / preview.width - 0.5;
+    const v = 0.5 - y / preview.height;
+    const dx = ax * u + cx * v;
+    const dy = ay * u + cy * v;
+    farthestSquared = Math.max(farthestSquared, dx * dx + dy * dy);
+  });
+
+  // Cover the circle where possible. Use one scale for the whole replay and reserve room for the selection ring.
+  const markerRoom = radius - SELECTED_MARKER_RADIUS - 5;
+  const coverScale = edgeDistance > 0 ? radius / edgeDistance : 1;
+  const markerScale = farthestSquared > 0 ? markerRoom / Math.sqrt(farthestSquared) : coverScale;
+  const scale = Math.min(coverScale, markerScale);
+  return {
+    artRadius: Math.min(radius, edgeDistance * scale),
+    transform: [ax * scale, ay * scale, cx * scale, cy * scale,
+      radius - (ax + cx) * scale / 2, radius - (ay + cy) * scale / 2],
+  };
+}
+
+function drawMap(canvas, preview, art, heroes, selected, framing) {
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const { artRadius, transform } = framing;
+  const [ax, ay, cx, cy, left, top] = transform;
   ctx.clearRect(0, 0, size, size);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, artRadius, 0, Math.PI * 2);
+  ctx.clip();
   if (art.map) {
-    ctx.save();
-    ctx.setTransform(ax * w, ay * h, cx * w, cy * h, left + ox * w, top + oy * h);
+    ctx.setTransform(...transform);
     ctx.drawImage(art.map, 0, 0, 1, 1);
-    ctx.restore();
   } else {
+    const w = ax;
+    const h = cy;
     ctx.fillStyle = '#103538';
     ctx.fillRect(left, top, w, h);
     ctx.strokeStyle = '#31595c';
@@ -94,36 +120,46 @@ function drawMap(canvas, preview, art, heroes, selected) {
     }
     ctx.stroke();
   }
+  ctx.restore();
 
   const drawHero = (hero, index) => {
     if (!hero || !Number.isFinite(hero.x) || !Number.isFinite(hero.y)) return;
     const u = hero.x / preview.width;
     const v = 1 - hero.y / preview.height;
-    const x = left + (ox + ax * u + cx * v) * w;
-    const y = top + (oy + ay * u + cy * v) * h;
+    const x = left + ax * u + cx * v;
+    const y = top + ay * u + cy * v;
     const icon = art.icons[index];
-    const radius = selected === index ? 17 : 14;
-    ctx.globalAlpha = hero.alive ? 1 : 0.65;
-    ctx.strokeStyle = selected === index ? '#fff' : teamColor(preview.heroes[index].team);
-    ctx.lineWidth = selected === index ? 3 : 2;
+    const color = teamColor(preview.heroes[index].team);
+    const radius = selected === index ? SELECTED_MARKER_RADIUS : 14;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = !icon && hero.alive ? color : '#16282a';
+    ctx.fill();
     if (icon) {
-      if (!hero.alive) ctx.filter = 'grayscale(100%)';
+      ctx.save();
+      ctx.clip();
+      if (!hero.alive) {
+        ctx.globalAlpha = 0.65;
+        ctx.filter = 'grayscale(100%)';
+      }
       ctx.drawImage(icon, x - radius, y - radius, radius * 2, radius * 2);
-      ctx.filter = 'none';
-      ctx.strokeRect(x - radius, y - radius, radius * 2, radius * 2);
+      ctx.restore();
     } else {
-      ctx.fillStyle = hero.alive ? teamColor(preview.heroes[index].team) : '#16282a';
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
       ctx.fillStyle = hero.alive ? '#07171b' : '#fff';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(index + 1), x, y);
     }
-    ctx.globalAlpha = 1;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (selected === index) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    }
   };
   heroes.forEach((hero, index) => { if (index !== selected) drawHero(hero, index); });
   drawHero(heroes[selected], selected);
@@ -141,12 +177,16 @@ function timeline(preview, art) {
   const canvas = DOM({ tag: 'canvas', style: 'bs-replay-map', width: 512, height: 512 });
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', t('bsReplayMap'));
+  const framing = fitMap(preview, Boolean(art.map), canvas.width / 2);
   const time = DOM({ tag: 'output', style: 'bs-replay-time' });
-  const slider = DOM({ tag: 'input', type: 'range', min: 0, max: preview.frameCount - 1, value: 0, step: 1 });
+  const slider = DOM({
+    tag: 'input', type: 'range', style: ['castle-menu-slider', 'bs-slider'],
+    min: 0, max: preview.frameCount - 1, value: 0, step: 1,
+  });
   slider.setAttribute('aria-label', t('bsReplayTimeline'));
   const previous = action('bsReplayPrevious', () => advance(-1));
   const next = action('bsReplayNext', () => advance(1));
-  const cooldowns = DOM({ style: 'bs-replay-cooldowns' });
+  const cooldowns = DOM({ style: ['bs-replay-cooldowns', 'wtop-list-scroll'] });
   const seconds = new Intl.NumberFormat(Lang.target, { maximumFractionDigits: 2 });
   let selectedHero = 0;
 
@@ -156,8 +196,9 @@ function timeline(preview, art) {
       tag: 'button', type: 'button', style: 'bs-replay-hero',
       event: ['click', () => { selectedHero = index; render(); }],
     },
-    art.icons[index] ? DOM({ tag: 'img', style: 'bs-replay-hero-icon', alt: '', src: art.icons[index].toDataURL() }) :
-      DOM({ tag: 'span', style: 'bs-replay-hero-num' }, String(index + 1)),
+    DOM({ tag: 'span', style: 'bs-replay-hero-badge' }, art.icons[index]
+      ? DOM({ tag: 'img', style: 'bs-replay-hero-icon', alt: '', src: art.icons[index].toDataURL() })
+      : String(index + 1)),
     DOM({ tag: 'span', style: 'bs-replay-hero-name', title: hero.hero }, hero.player || hero.hero || t('bsReplayHero')),
     detail);
     button.style.setProperty('--replay-team', teamColor(hero.team));
@@ -174,9 +215,10 @@ function timeline(preview, art) {
     const frame = preview.frame(index);
     time.value = formatTime(frame.ms) + ' / ' + formatTime(preview.duration);
     slider.setAttribute('aria-valuetext', time.value);
+    slider.style.setProperty('--fill-percentage', `${100 * index / (preview.frameCount - 1)}%`);
     previous.disabled = index === 0;
     next.disabled = index === preview.frameCount - 1;
-    drawMap(canvas, preview, art, frame.heroes, selectedHero);
+    drawMap(canvas, preview, art, frame.heroes, selectedHero, framing);
 
     heroButtons.forEach(({ button, detail }, i) => {
       const hero = frame.heroes[i];
@@ -202,7 +244,12 @@ function timeline(preview, art) {
   slider.addEventListener('input', render);
   render();
   return DOM({ style: 'bs-replay-timeline' },
-    DOM({ style: 'bs-replay-world' }, canvas, DOM({ style: 'bs-replay-roster' }, ...heroButtons.map(({ button }) => button), cooldowns)),
+    DOM({ style: 'bs-replay-world' }, canvas,
+      DOM({ style: 'bs-replay-info' },
+        DOM({ style: ['bs-replay-roster', 'wtop-list-scroll'] }, ...heroButtons.map(({ button }) => button)),
+        cooldowns,
+      ),
+    ),
     DOM({ style: 'bs-replay-scrubber' }, previous, slider, next, time),
   );
 }
