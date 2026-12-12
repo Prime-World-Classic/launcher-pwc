@@ -3,7 +3,7 @@
 // панели статов (Build.totalStat), «родная земля» — переключатель билда, tal()/talconst()
 // — таланты, стоящие в билде. Нет данных игры — Build показывает прежние тексты lang.
 
-import { ClientData, RARITY, RARITY_INDEX } from './clientData/clientData.js';
+import { ClientData, RARITY_INDEX } from './clientData/clientData.js';
 import { TalentTooltip } from './clientData/talentTooltip.js';
 import { ConsumableTooltip } from './clientData/consumableTooltip.js';
 import { runFormula } from './clientData/formula.js';
@@ -90,7 +90,6 @@ const STAT_QUAD = {
   key: 'srsv',
 };
 const STAT_PAIRS = [
-  { condition: /^(?:sBaseStrength>=sBaseIntellect|sBaseIntellect>sBaseStrength)$/, stats: ['Strength', 'Intellect'], key: 'srBase' },
   { condition: /IsRecommended\(15\)>pFirst->IsRecommended\(16\)/, stats: ['Strength', 'Intellect'], key: 'sr' },
   { condition: /IsRecommended\(19\)>pFirst->IsRecommended\(20\)/, stats: ['Stamina', 'Will'], key: 'sv' },
   { condition: /IsRecommended\(4\)>pFirst->IsRecommended\(17\)/, stats: ['AttackSpeed', 'Dexterity'], key: 'ph' },
@@ -98,7 +97,6 @@ const STAT_PAIRS = [
 
 // составные ключи «к наибольшему / наименьшему» (как COMPOSITE_STATS в build/stats.js)
 const PICK_KEYS = /^(sr|ph|sv|srsv|hpmp)(Min)?$/;
-const VAMPIRISM_TALENT_IDS = new Set(['G295', 'G306', 'G314']);
 
 // Статы талантов не зависят от героя: формулы — refineScale, константы, бюджеты
 const NEUTRAL_HERO = {
@@ -389,7 +387,6 @@ export class BuildClientTooltip {
       if (!(id > 0)) continue;
       const talent = ClientData.loaded.get(id);
       if (!talent) continue;
-      if (VAMPIRISM_TALENT_IDS.has(talent.pid) && talent.rarity === 'outstanding') item.rarity = RARITY.outstanding;
       const stats = BuildClientTooltip.clientStats(talent);
       if (!Object.keys(stats).length) continue;
       // копии: TalentData.enrich кладёт в предмет общие объекты talent_data
