@@ -1,90 +1,90 @@
 import { Lang } from './lang.js';
-import { NativeAPI } from './nativeApi.js';
-import { PWGame } from './pwgame.js';
-import { readExeVersion } from './gameExeVersion.js';
 import { ClientData } from './clientData/clientData.js';
 import { decodeDds } from './clientData/dds.js';
-import { parseReplayPreview } from './replayFile.js';
+import { child, dbidToKey, textAt } from './clientData/xdb.js';
 
-const OUTPUT_LIMIT = 128 * 1024 * 1024;
-const TIMEOUT_MS = 10 * 60 * 1000;
-const TOOL_NAME = 'PW_ReplayPreview.exe';
+const HERO_ID = /^[a-z0-9_]+$/i;
 
-export async function loadReplayArt(preview) {
-  if (!ClientData.fs) await ClientData.init();
-  const cache = new Map();
-  const image = (file) => {
-    if (!file || !ClientData.fs) return null;
-    if (!cache.has(file)) {
-      cache.set(file, ClientData.fs.read(file).then((bytes) => {
-        if (!bytes) return null;
-        const { width, height, data } = decodeDds(bytes);
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
-        return canvas;
-      }).catch((error) => {
-        console.warn('replay minimap texture:', file, error);
-        return null;
-      }));
-    }
-    return cache.get(file);
-  };
-  const [map, ...icons] = await Promise.all([image(preview.map), ...preview.heroes.map((hero) => image(hero.icon))]);
-  return { map, icons };
+export function replayRoster(preview) {
+  const players = preview.heroes;
+  const training = /\|bots=([^|]*)$/i.exec(preview.mapId);
+  if (!training || !players.length) return players;
+  const [allies, enemies, side] = training[1].split('-');
+  const team = side === '1' ? 0 : side === '2' ? 1 : players[0].team;
+  if (enemies === undefined || (team !== 0 && team !== 1)) return players;
+  // The training lineup is stored in the map ID (MapCollection/PFAdvMap).
+  // These entries have no issuing client ID, so they never inherit player orders.
+  const bots = [allies, enemies].flatMap((list, i) => list.split('.').filter((id) => HERO_ID.test(id)).map((hero) => {
+    const faction = i === 0 ? team : 1 - team;
+    return { hero, team: faction, originalTeam: faction, bot: true };
+  }));
+  return [...players, ...bots.slice(0, 32 - players.length)];
 }
 
-export async function previewToolMatches(version) {
-  if (!version) return false;
-  const tool = NativeAPI.path.join(PWGame.WORKING_DIR_PATH, TOOL_NAME);
-  return (await readExeVersion(NativeAPI.fileSystem, tool, true)) === version;
+async function texture(field) {
+  const resource = await ClientData.resolve(field);
+  const file = textAt(resource, 'textureFileName');
+  if (!file) return null;
+  const bytes = await ClientData.fs.read(file);
+  if (!bytes) return null;
+  const { width, height, data } = decodeDds(bytes);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+  return canvas;
 }
 
-function runPreview(tool, cwd, args, signal) {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const child = NativeAPI.childProcess.spawn(tool, args, { cwd, windowsHide: true, stdio: 'ignore' });
-    const stop = () => child.kill();
-    const timer = setTimeout(stop, TIMEOUT_MS);
-    let spawnError;
-    NativeAPI.trackChildBeforeReload(child);
-    signal.addEventListener('abort', stop, { once: true });
-    window.addEventListener('beforeunload', stop, { once: true });
-    child.once('error', (error) => { spawnError = error; });
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
-      window.removeEventListener('beforeunload', stop);
-      if (signal.aborted) reject(signal.reason);
-      else if (spawnError) reject(spawnError);
-      else if (code === 0) resolve();
-      else reject(new Error('Replay preview exited with code ' + code));
-    });
-  });
+async function mapArt(mapId) {
+  const dbid = mapId.split('|', 1)[0];
+  if (!/^\/?maps\/[\w./-]+\.xdb$/i.test(dbid) || dbid.split('/').includes('..')) return null;
+  const description = await ClientData.inherit(await ClientData.xdb(dbidToKey(dbid)));
+  const map = await ClientData.resolve(child(description, 'map'));
+  const [terrain, minimap] = await Promise.all([
+    ClientData.resolve(child(map, 'terrain')),
+    ClientData.resolve(child(map, 'minimapImages')),
+  ]);
+  if (!terrain) return null;
+  // Terrain::GridConstants uses 10 world units per patch, DBTerrain defaults to 32 patches.
+  const width = 10 * Number(textAt(terrain, 'elemXCount', '32'));
+  const height = 10 * Number(textAt(terrain, 'elemYCount', '32'));
+  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) return null;
+  return { width, height, map: await optional(() => texture(child(minimap, 'neutralMap'))) };
 }
 
-export async function loadReplayPreview(file, signal) {
-  return PWGame.withLocalReplay(file, async (version) => {
-    const fs = NativeAPI.fileSystem.promises;
-    const path = NativeAPI.path;
-    if (!(await previewToolMatches(version))) throw new Error(Lang.text('bsReplayNoPreview'));
-    signal.throwIfAborted();
-    const cwd = path.resolve(PWGame.WORKING_DIR_PATH);
-    const dir = await fs.mkdtemp(path.join(NativeAPI.os.tmpdir(), 'pwc-replay-'));
-    const frames = path.join(dir, 'frames.bin');
-    try {
-      await runPreview(path.join(cwd, TOOL_NAME), cwd, [file, frames], signal);
-      const stat = await fs.stat(frames);
-      if (stat.size > OUTPUT_LIMIT) throw new Error('Replay preview output exceeds its size limit');
-      return parseReplayPreview(await fs.readFile(frames));
-    } catch (error) {
-      if (signal.aborted) throw error;
-      console.warn('replay preview:', error);
-      throw new Error(Lang.text('bsReplayPreviewFailed'));
-    } finally {
-      await fs.unlink(frames).catch(() => {});
-      await fs.rmdir(dir).catch(() => {});
-    }
-  });
+async function heroArt({ hero, originalTeam, team }) {
+  if (!HERO_ID.test(hero)) return null;
+  const directKey = 'Heroes/' + hero + '/_.HROB.xdb';
+  let root = await ClientData.xdb(ClientData.heroIndex.get(hero) || directKey);
+  const matches = (node) => textAt(node, 'id') === hero || textAt(node, 'persistentId') === hero;
+  if (!matches(root)) {
+    await ClientData.init();
+    const key = ClientData.heroIndex.get(hero);
+    root = key ? await ClientData.xdb(key) : null;
+  }
+  if (!matches(root)) return null;
+  root = await ClientData.inherit(root);
+  const side = (originalTeam === 0 || originalTeam === 1 ? originalTeam : team) === 1 ? 'B' : 'A';
+  const [name, icon] = await Promise.all([
+    ClientData.textref(child(root, 'heroName' + side)?.attrs?.textref, Lang.target),
+    optional(() => texture(child(root, 'minimapIcon' + side) ?? child(root, 'image'))),
+  ]);
+  return { name: name.trim(), icon };
+}
+
+async function optional(load) {
+  try {
+    return await load();
+  } catch (error) {
+    console.warn('Replay preview assets:', error);
+    return null;
+  }
+}
+
+export async function loadReplayArt(preview, heroes, setMap, setHero) {
+  if (!(await ClientData.ensureFileSystem())) return;
+  await Promise.all([
+    optional(() => mapArt(preview.mapId)).then(setMap),
+    ...heroes.map((hero, index) => optional(() => heroArt(hero)).then((art) => setHero({ index, art }))),
+  ]);
 }

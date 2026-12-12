@@ -17,6 +17,7 @@ export const PILE_VERSION = 0x00010002;
 export const PILE_COMPRESSED = 0x0001;
 const RECORD = 24; // 6 × UInt32
 const CRYPT_BASE = 83;
+const OPEN_BATCH = 12;
 
 export function pileCrypt(bytes) {
   const out = new Uint8Array(bytes.length);
@@ -96,18 +97,25 @@ export class PileFs {
   async open() {
     const fsp = this.fs.promises;
     const names = sortPileNames((await fsp.readdir(this.dir)).filter((name) => /\.pile$/i.test(name)));
-    for (const name of names) {
-      const file = this.path.join(this.dir, name);
-      try {
-        const entries = await this.readIndex(file);
-        const stat = await fsp.stat(file);
-        this.piles.push({ name, size: stat.size, mtimeMs: Math.round(stat.mtimeMs) });
+    for (let offset = 0; offset < names.length; offset += OPEN_BATCH) {
+      const batch = await Promise.all(names.slice(offset, offset + OPEN_BATCH).map(async (name) => {
+        const file = this.path.join(this.dir, name);
+        try {
+          return { name, file, ...await this.readIndex(file) };
+        } catch (error) {
+          // Как ScanForPiles: битый pile пропускается, остальные читаются.
+          console.warn(`PileFs: не прочитан ${name}`, error);
+          return null;
+        }
+      }));
+      // Promise.all preserves the sorted archive order, including overrides.
+      for (const pile of batch) {
+        if (!pile) continue;
+        const { name, file, size, mtimeMs, entries } = pile;
+        this.piles.push({ name, size, mtimeMs });
         for (const entry of entries) {
           if (!this.files.has(entry.key)) this.files.set(entry.key, { file, entry });
         }
-      } catch (error) {
-        // как ScanForPiles: битый pile пропускается, остальные читаются
-        console.warn(`PileFs: не прочитан ${name}`, error);
       }
     }
     return this;
@@ -116,14 +124,14 @@ export class PileFs {
   async readIndex(file) {
     const handle = await this.fs.promises.open(file, 'r');
     try {
-      const { size } = await handle.stat();
+      const { size, mtimeMs } = await handle.stat();
       const tail = await this.readRange(handle, size - RECORD, RECORD);
       const info = readTail(tail);
       if (info.tag !== PILE_TAG || info.version !== PILE_VERSION) throw new Error('не pile');
       if (info.indexOffset + info.count * RECORD + RECORD !== size) throw new Error('индекс не сходится с размером');
       const strings = await this.readRange(handle, info.stringsOffset, info.stringsLength);
       const index = await this.readRange(handle, info.indexOffset, info.count * RECORD);
-      return parsePileIndex(tail, strings, index);
+      return { size, mtimeMs: Math.round(mtimeMs), entries: parsePileIndex(tail, strings, index) };
     } finally {
       await handle.close();
     }

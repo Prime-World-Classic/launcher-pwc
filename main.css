@@ -16268,11 +16268,6 @@ body:has(> * > #wcastle-call)::before {
   object-fit: cover;
 }
 
-.bs-replay-hero.is-dead .bs-replay-hero-icon {
-  filter: grayscale(100%);
-  opacity: 0.65;
-}
-
 .bs-replay-hero-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -16282,24 +16277,15 @@ body:has(> * > #wcastle-call)::before {
 .bs-replay-hero-status {
   color: #bad4cc;
   font-size: 1.2cqh;
-}
-
-.bs-replay-hero.is-dead .bs-replay-hero-status {
-  color: #ffc4ab;
-}
-
-.bs-replay-cooldowns {
-  box-sizing: border-box;
-  max-height: 12cqh;
-  overflow: auto;
+  min-width: 0;
   overflow-wrap: anywhere;
-  padding: 0.6cqh;
-  font: 1.4cqh / 1.3 'DejaVuSans', sans-serif;
 }
 
-.bs-replay-cooldowns ul {
-  margin: 0.35cqh 0 0;
-  padding-left: 1.8cqh;
+.bs-replay-match {
+  display: block;
+  margin: 0 0 0.55cqh;
+  overflow-wrap: anywhere;
+  font: bold 1.45cqh / 1.2 'DejaVuSans', sans-serif;
 }
 
 .bs-replay-scrubber {
