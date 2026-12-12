@@ -16,8 +16,8 @@ export const STAT_ROW_KEYS = {
   krajamp: ['krajamp'],
   talentCdPct: ['speedtal', 'speedtalrz', 'speedtalvz'],
   speed: ['speed', 'speedrz', 'speedvz', 'speeda', 'speedarz', 'speedavz', 'speedd', 'speeddrz', 'speeddvz'],
-  sila: ['sila', 'sr', 'srsv', 'silarz', 'silavz'],
-  razum: ['razum', 'sr', 'srsv', 'razumrz', 'razumvz'],
+  sila: ['sila', 'sr', 'srBase', 'srsv', 'silarz', 'silavz'],
+  razum: ['razum', 'sr', 'srBase', 'srsv', 'razumrz', 'razumvz'],
   provorstvo: ['provorstvo', 'ph', 'provorstvorz', 'provorstvovz'],
   hitrost: ['hitrost', 'ph', 'hitrostrz', 'hitrostvz'],
   stoikost: ['stoikost', 'sv', 'srsv', 'stoikostrz', 'svvz', 'vs'],
@@ -39,8 +39,8 @@ const ROW_CHOICES = {
 
 // Семьи статов для порядка талантов сета: чистые ключи весят больше смешанных
 const FAMILIES = {
-  sila: { pure: ['sila', 'silarz', 'silavz'], mixed: ['sr', 'srsv'] },
-  razum: { pure: ['razum', 'razumrz', 'razumvz'], mixed: ['sr', 'srsv'] },
+  sila: { pure: ['sila', 'silarz', 'silavz'], mixed: ['sr', 'srBase', 'srsv'] },
+  razum: { pure: ['razum', 'razumrz', 'razumvz'], mixed: ['sr', 'srBase', 'srsv'] },
   provorstvo: { pure: ['provorstvo', 'provorstvorz', 'provorstvovz'], mixed: ['ph'] },
   hitrost: { pure: ['hitrost', 'hitrostrz', 'hitrostvz'], mixed: ['ph'] },
   stoikost: { pure: ['stoikost', 'stoikostrz'], mixed: ['sv', 'svvz', 'vs', 'srsv'] },
@@ -240,7 +240,7 @@ export class Highlight {
       if (!checkbox && other) return true;
       const pureSila = FAMILIES.sila.pure.some((key) => hasKey(stats, key));
       const pureRazum = FAMILIES.razum.pure.some((key) => hasKey(stats, key));
-      const srMax = ['sr', 'srsv'].some((key) => hasKey(stats, key));
+      const srMax = ['sr', 'srBase', 'srsv'].some((key) => hasKey(stats, key));
       if (bases.has('razum') && !bases.has('sila') && pureSila) return false;
       if (bases.has('sila') && !bases.has('razum') && pureRazum) return false;
       if (!bases.has('sila') && !bases.has('razum') && (pureSila || pureRazum || srMax) && this.score(talent(id), nonSr) <= 0) return false;
@@ -266,6 +266,10 @@ export class Highlight {
         if (!talent) return;
         const stats = talent.stats || {};
         if (choice.own.some((key) => key in stats)) return slots.push(slot);
+        if ((row === 'sila' || row === 'razum') && 'srBase' in stats && ed.engine.clone().computeBefore(body, slot).composite('srBase') === row) {
+          slots.push(slot);
+          return;
+        }
         const pair = Object.keys(choice.pairs).find((key) => key in stats);
         if (pair) {
           const [dir, keys] = choice.pairs[pair];

@@ -111,6 +111,7 @@ export class StatEngine {
   }
 
   composite(key) {
+    if (key === 'srBase') return this.base('sila') >= this.base('razum') ? 'sila' : 'razum';
     const rule = COMPOSITE_STATS[key];
     return rule ? this.pick(rule[1], rule[0]) : key;
   }
