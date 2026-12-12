@@ -36,8 +36,8 @@ const PRIORITY = [
 ];
 // семьи статов как в build/highlight.js: чистые ключи весят больше смешанных («к наибольшему»)
 const FAMILIES = {
-  sila: { pure: ['sila', 'silarz', 'silavz'], mixed: ['sr', 'srBase', 'srsv'] },
-  razum: { pure: ['razum', 'razumrz', 'razumvz'], mixed: ['sr', 'srBase', 'srsv'] },
+  sila: { pure: ['sila', 'silarz', 'silavz'], mixed: ['sr', 'srsv'] },
+  razum: { pure: ['razum', 'razumrz', 'razumvz'], mixed: ['sr', 'srsv'] },
   provorstvo: { pure: ['provorstvo', 'provorstvorz', 'provorstvovz'], mixed: ['ph'] },
   hitrost: { pure: ['hitrost', 'hitrostrz', 'hitrostvz'], mixed: ['ph'] },
   stoikost: { pure: ['stoikost', 'stoikostrz'], mixed: ['sv', 'svvz', 'vs', 'srsv'] },
