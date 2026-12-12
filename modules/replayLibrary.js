@@ -5,7 +5,8 @@ import { PWGame } from './pwgame.js';
 import { ReplayUpload } from './replayUpload.js';
 import { readExeVersion } from './gameExeVersion.js';
 import { inspectReplay } from './replayFile.js';
-import { loadReplayArt, loadReplayPreview, previewToolMatches } from './replayPreview.js';
+import { loadReplayArt, replayRoster } from './replayPreview.js';
+import { lastOrderAt, readReplayPreview, ReplayFormatError } from './replayParser.js';
 import { domAudioPresets } from './domAudioPresets.js';
 
 const t = (key) => Lang.text(key);
@@ -58,139 +59,140 @@ function teamColor(team) {
   return ['#72d8ff', '#ff9777'][team] || '#ffe2a7';
 }
 
-const SELECTED_MARKER_RADIUS = 17;
+const MARKER_SIZE = 15;
+const ORDER_LABELS = {
+  move: 'bsReplayMove',
+  combatMove: 'bsReplayCombatMove',
+  stop: 'bsReplayStop',
+  hold: 'bsReplayHold',
+};
 
-function fitMap(preview, hasArt, radius) {
-  const [ox, oy, rx, ry, bx, by] = hasArt ? preview.corners : [0, 0, preview.width, 0, 0, preview.height];
-  const ax = rx - ox;
-  const ay = ry - oy;
-  const cx = bx - ox;
-  const cy = by - oy;
-  const longestSide = Math.max(Math.hypot(ax, ay), Math.hypot(cx, cy));
-  const edgeDistance = longestSide ? Math.abs(ax * cy - ay * cx) / (2 * longestSide) : 0;
-
-  let farthestSquared = 0;
-  preview.forEachHeroPosition((x, y) => {
-    const u = x / preview.width - 0.5;
-    const v = 0.5 - y / preview.height;
-    const dx = ax * u + cx * v;
-    const dy = ay * u + cy * v;
-    farthestSquared = Math.max(farthestSquared, dx * dx + dy * dy);
-  });
-
-  // Cover the circle where possible. Use one scale for the whole replay and reserve room for the selection ring.
-  const markerRoom = radius - SELECTED_MARKER_RADIUS - 5;
-  const coverScale = edgeDistance > 0 ? radius / edgeDistance : 1;
-  const markerScale = farthestSquared > 0 ? markerRoom / Math.sqrt(farthestSquared) : coverScale;
-  const scale = Math.min(coverScale, markerScale);
-  return {
-    artRadius: Math.min(radius, edgeDistance * scale),
-    transform: [ax * scale, ay * scale, cx * scale, cy * scale,
-      radius - (ax + cx) * scale / 2, radius - (ay + cy) * scale / 2],
-  };
+function hasTarget(order) {
+  return order?.x !== undefined;
 }
 
-function drawMap(canvas, preview, art, heroes, selected, framing) {
+function fitMap(preview, map, radius) {
+  let minX = 0;
+  let minY = 0;
+  let maxX = map?.width ?? 1;
+  let maxY = map?.height ?? 1;
+  if (!map) {
+    // Without terrain, keep the same scale for all times on the coordinate diagram.
+    for (const orders of preview.orders) {
+      for (const order of orders) {
+        if (!hasTarget(order)) continue;
+        minX = Math.min(minX, order.x);
+        minY = Math.min(minY, order.y);
+        maxX = Math.max(maxX, order.x);
+        maxY = Math.max(maxY, order.y);
+      }
+    }
+  }
+  const u = (x) => (x - minX) / (maxX - minX) - 0.5;
+  const v = (y) => 0.5 - (y - minY) / (maxY - minY);
+  let farthest = 0;
+  for (const orders of preview.orders) {
+    for (const order of orders) {
+      if (!hasTarget(order) || order.x < minX || order.x > maxX || order.y < minY || order.y > maxY) continue;
+      farthest = Math.max(farthest, u(order.x) ** 2 + v(order.y) ** 2);
+    }
+  }
+  const size = farthest > 0 ? Math.min(2 * radius, (radius - MARKER_SIZE - 5) / Math.sqrt(farthest)) : 2 * radius;
+  const project = (order) => {
+    if (order.x < minX || order.x > maxX || order.y < minY || order.y > maxY) return null;
+    return [radius + size * u(order.x), radius + size * v(order.y)];
+  };
+  return { size, project };
+}
+
+function drawMap(canvas, map, heroes, orders, selected, framing) {
   const ctx = canvas.getContext('2d');
-  const size = canvas.width;
-  const { artRadius, transform } = framing;
-  const [ax, ay, cx, cy, left, top] = transform;
-  ctx.clearRect(0, 0, size, size);
+  const radius = canvas.width / 2;
+  const { size, project } = framing;
+  const left = radius - size / 2;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(size / 2, size / 2, artRadius, 0, Math.PI * 2);
+  ctx.arc(radius, radius, size / 2, 0, Math.PI * 2);
   ctx.clip();
-  if (art.map) {
-    ctx.setTransform(...transform);
-    ctx.drawImage(art.map, 0, 0, 1, 1);
+  if (map?.map) {
+    ctx.drawImage(map.map, left, left, size, size);
   } else {
-    const w = ax;
-    const h = cy;
     ctx.fillStyle = '#103538';
-    ctx.fillRect(left, top, w, h);
+    ctx.fillRect(left, left, size, size);
     ctx.strokeStyle = '#31595c';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(left, top, w, h);
     ctx.beginPath();
     for (let i = 1; i < 8; i++) {
-      ctx.moveTo(left + w * i / 8, top);
-      ctx.lineTo(left + w * i / 8, top + h);
-      ctx.moveTo(left, top + h * i / 8);
-      ctx.lineTo(left + w, top + h * i / 8);
+      const line = left + size * i / 8;
+      ctx.moveTo(line, left);
+      ctx.lineTo(line, left + size);
+      ctx.moveTo(left, line);
+      ctx.lineTo(left + size, line);
     }
     ctx.stroke();
   }
   ctx.restore();
 
-  const drawHero = (hero, index) => {
-    if (!hero || !Number.isFinite(hero.x) || !Number.isFinite(hero.y)) return;
-    const u = hero.x / preview.width;
-    const v = 1 - hero.y / preview.height;
-    const x = left + ax * u + cx * v;
-    const y = top + ay * u + cy * v;
-    const icon = art.icons[index];
-    const color = teamColor(preview.heroes[index].team);
-    const radius = selected === index ? SELECTED_MARKER_RADIUS : 14;
+  function drawTarget(index) {
+    const order = orders[index];
+    if (!hasTarget(order)) return;
+    const point = project(order);
+    if (!point) return;
+    const [x, y] = point;
+    const color = teamColor(heroes[index].team);
+    const size = selected === index ? MARKER_SIZE : MARKER_SIZE - 3;
     ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = !icon && hero.alive ? color : '#16282a';
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x + size, y);
+    ctx.lineTo(x, y + size);
+    ctx.lineTo(x - size, y);
+    ctx.closePath();
+    ctx.fillStyle = '#07171b';
     ctx.fill();
-    if (icon) {
-      ctx.save();
-      ctx.clip();
-      if (!hero.alive) {
-        ctx.globalAlpha = 0.65;
-        ctx.filter = 'grayscale(100%)';
-      }
-      ctx.drawImage(icon, x - radius, y - radius, radius * 2, radius * 2);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = hero.alive ? '#07171b' : '#fff';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(index + 1), x, y);
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = selected === index ? '#fff' : color;
+    ctx.lineWidth = selected === index ? 3 : 2;
     ctx.stroke();
-    if (selected === index) {
-      ctx.beginPath();
-      ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
-      ctx.strokeStyle = '#fff';
-      ctx.stroke();
-    }
-  };
-  heroes.forEach((hero, index) => { if (index !== selected) drawHero(hero, index); });
-  drawHero(heroes[selected], selected);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(index + 1), x, y);
+  }
+
+  orders.forEach((_, index) => { if (index !== selected) drawTarget(index); });
+  drawTarget(selected);
 }
 
 function formatTime(ms) {
   const tenths = Math.floor(ms / 100);
   return [
-    String(Math.floor(tenths / 6000)).padStart(2, '0'),
+    String(Math.floor(tenths / 600)).padStart(2, '0'),
     String(Math.floor(tenths / 10) % 60).padStart(2, '0'),
   ].join(':') + '.' + (tenths % 10);
 }
 
-function timeline(preview, art) {
+function timeline(preview) {
+  const heroes = replayRoster(preview);
   const canvas = DOM({ tag: 'canvas', style: 'bs-replay-map', width: 512, height: 512 });
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', t('bsReplayMap'));
-  const framing = fitMap(preview, Boolean(art.map), canvas.width / 2);
+  canvas.setAttribute('aria-label', t('bsReplayDiagram'));
+  let map;
+  let framing = fitMap(preview, map, canvas.width / 2);
   const time = DOM({ tag: 'output', style: 'bs-replay-time' });
+  const lastStep = preview.stepCount - 1;
   const slider = DOM({
     tag: 'input', type: 'range', style: ['castle-menu-slider', 'bs-slider'],
-    min: 0, max: preview.frameCount - 1, value: 0, step: 1,
+    min: 0, max: lastStep, value: 0, step: 1,
   });
   slider.setAttribute('aria-label', t('bsReplayTimeline'));
   const previous = action('bsReplayPrevious', () => advance(-1));
   const next = action('bsReplayNext', () => advance(1));
-  const cooldowns = DOM({ style: ['bs-replay-cooldowns', 'wtop-list-scroll'] });
-  const seconds = new Intl.NumberFormat(Lang.target, { maximumFractionDigits: 2 });
-  let selectedHero = 0;
+  const selectedOrder = DOM({ style: 'bs-replay-note' });
+  const legend = DOM({ style: 'bs-replay-note' }, t('bsReplayOrderLegend'));
+  const number = new Intl.NumberFormat(Lang.target, { maximumFractionDigits: 1 });
+  let selectedHero = Math.max(0, heroes.findIndex((hero) => hero.clientId != null));
 
-  // GetTeamID() in replay previews uses Team1 (Dokts), then Team2 (Adornians).
+  // LobbyPvx::ETeam assigns Team1 to Dokts and Team2 to Adornians.
   const teamColumns = ['dokts', 'adorians'].map((key) => {
     const label = t(key);
     return DOM({ style: 'bs-replay-team', role: 'group', ariaLabel: label },
@@ -199,20 +201,18 @@ function timeline(preview, art) {
   const unassigned = DOM({ style: ['bs-replay-team', 'bs-replay-team-unassigned'] });
   const roster = DOM({ style: ['bs-replay-roster', 'wtop-list-scroll'] }, ...teamColumns);
 
-  const heroButtons = preview.heroes.map((hero, index) => {
+  const heroButtons = heroes.map((hero, index) => {
     const detail = DOM({ tag: 'span', style: 'bs-replay-hero-status' });
+    const badge = DOM({ tag: 'span', style: 'bs-replay-hero-badge', ariaHidden: 'true' }, String(index + 1));
+    const name = DOM({ tag: 'span', style: 'bs-replay-hero-name' }, hero.player || hero.hero || t('bsReplayHero'));
+    name.title = name.textContent;
     const button = DOM({
       tag: 'button', type: 'button', style: 'bs-replay-hero',
       event: ['click', () => { selectedHero = index; render(); }],
-    },
-    DOM({ tag: 'span', style: 'bs-replay-hero-badge' }, art.icons[index]
-      ? DOM({ tag: 'img', style: 'bs-replay-hero-icon', alt: '', src: art.icons[index].toDataURL() })
-      : String(index + 1)),
-    DOM({ tag: 'span', style: 'bs-replay-hero-name', title: hero.hero }, hero.player || hero.hero || t('bsReplayHero')),
-    detail);
+    }, badge, name, detail);
     button.style.setProperty('--replay-team', teamColor(hero.team));
     (teamColumns[hero.team] ?? unassigned).append(button);
-    return { button, detail };
+    return { button, detail, badge, name };
   });
   if (unassigned.childElementCount) roster.append(unassigned);
 
@@ -222,47 +222,59 @@ function timeline(preview, art) {
   }
 
   function render() {
-    const index = Number(slider.value);
-    const frame = preview.frame(index);
-    time.value = formatTime(frame.ms) + ' / ' + formatTime(preview.duration);
+    const step = Number(slider.value);
+    const orders = preview.orders.map((events) => lastOrderAt(events, step));
+    time.value = formatTime(step * preview.stepMs) + ' / ' + formatTime(lastStep * preview.stepMs);
     slider.setAttribute('aria-valuetext', time.value);
-    slider.style.setProperty('--fill-percentage', `${100 * index / (preview.frameCount - 1)}%`);
-    previous.disabled = index === 0;
-    next.disabled = index === preview.frameCount - 1;
-    drawMap(canvas, preview, art, frame.heroes, selectedHero, framing);
+    slider.style.setProperty('--fill-percentage', 100 * step / lastStep + '%');
+    previous.disabled = step === 0;
+    next.disabled = step === lastStep;
+    drawMap(canvas, map, heroes, orders, selectedHero, framing);
 
     heroButtons.forEach(({ button, detail }, i) => {
-      const hero = frame.heroes[i];
+      const order = orders[i];
       button.setAttribute('aria-pressed', String(i === selectedHero));
-      detail.textContent = !hero ? t('bsReplayNoData') : hero.alive ? t('bsReplayAlive') :
-        hero.respawn == null ? t('bsReplayDead') :
-          t('bsReplayRespawn').replace('{seconds}', seconds.format(hero.respawn));
-      button.classList.toggle('is-dead', hero != null && !hero.alive);
+      detail.textContent = order
+        ? String(i + 1) + ' · ' + t(ORDER_LABELS[order.kind]) + ' · ' + formatTime(order.step * preview.stepMs)
+        : t(heroes[i].bot ? 'bsReplayBot' : 'bsReplayNoOrders');
     });
 
-    const values = frame.heroes[selectedHero]?.cooldowns ?? [];
-    const labels = values.flatMap((value, slot) => value > 0
-      ? [DOM({ tag: 'li' }, t('bsReplayCooldown').replace('{level}', Math.floor(slot / preview.slots) + 1)
-        .replace('{slot}', slot % preview.slots + 1).replace('{seconds}', seconds.format(value)))]
-      : []);
-    cooldowns.replaceChildren(
-      DOM({ tag: 'strong' }, t('bsReplayCooldowns')),
-      labels.length ? DOM({ tag: 'ul' }, ...labels) :
-        note(values.some((value) => value != null) ? 'bsReplayReady' : 'bsReplayNoData'),
-    );
+    const order = orders[selectedHero];
+    selectedOrder.textContent = hasTarget(order)
+      ? t('bsReplayOrderTarget').replace('{id}', order.objectId).replace('{x}', number.format(order.x)).replace('{y}', number.format(order.y))
+      : '';
   }
 
   slider.addEventListener('input', render);
   render();
-  return DOM({ style: 'bs-replay-timeline' },
+  const element = DOM({ style: 'bs-replay-timeline' },
+    preview.name ? DOM({ tag: 'strong', style: 'bs-replay-match' }, preview.name) : '',
     DOM({ style: 'bs-replay-world' }, canvas,
-      DOM({ style: 'bs-replay-info' },
-        roster, cooldowns,
-      ),
+      DOM({ style: 'bs-replay-info' }, roster, selectedOrder),
     ),
+    legend,
     DOM({ style: 'bs-replay-scrubber' }, previous, slider, next, time),
+    preview.finished ? '' : note('bsReplayNoFinish'),
   );
+  function setMap(value) {
+    map = value;
+    framing = fitMap(preview, map, canvas.width / 2);
+    canvas.setAttribute('aria-label', t(map?.map ? 'bsReplayMap' : 'bsReplayDiagram'));
+    render();
+  }
+  function setHero({ index, art }) {
+    if (!art) return;
+    const { name, badge } = heroButtons[index];
+    const { name: heroName, icon } = art;
+    if (heroName) {
+      name.title = heroes[index].player ? heroes[index].player + ' · ' + heroName : heroName;
+      name.textContent = heroes[index].player || heroName;
+    }
+    if (icon) badge.replaceChildren(DOM({ tag: 'img', style: 'bs-replay-hero-icon', alt: '', src: icon.toDataURL() }));
+  }
+  return { element, heroes, setMap, setHero };
 }
+
 
 export function buildReplayLibrary(play) {
   const page = DOM({ style: ['bs-page', 'bs-replays'] });
@@ -272,7 +284,6 @@ export function buildReplayLibrary(play) {
   }
 
   let replays = [];
-  let canPreview = false;
   let busy = false;
   let controller;
   const summary = note();
@@ -283,7 +294,7 @@ export function buildReplayLibrary(play) {
   list.setAttribute('aria-label', t('bsCatReplays'));
   list.addEventListener('change', () => {
     details.replaceChildren();
-    status.textContent = !canPreview ? t('bsReplayNoPreview') : '';
+    status.textContent = '';
     updateActions();
   });
 
@@ -293,13 +304,32 @@ export function buildReplayLibrary(play) {
   }));
   const preview = action('bsReplayPreview', () => perform(async (record) => {
     controller = new AbortController();
+    const { signal } = controller;
     details.replaceChildren();
-    status.textContent = t('bsReplayGenerating');
-    const result = await loadReplayPreview(record.file, controller.signal);
-    const art = await loadReplayArt(result);
-    if (!page.isConnected || controller.signal.aborted) return;
-    details.replaceChildren(timeline(result, art));
-    status.textContent = art.map ? '' : t('bsReplayMapFallback');
+    status.textContent = t('bsReplayReading');
+    const fs = NativeAPI.fileSystem;
+    const version = await readExeVersion(fs, PWGame.PATH, true);
+    if (!version) throw new Error(t('bsReplayClientMissing'));
+
+    let result;
+    try {
+      result = await readReplayPreview(fs, record.file, version, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof ReplayFormatError && error.code === 'version') throw new Error(t('bsReplayIncompatible'));
+      console.warn('replay preview:', error);
+      throw new Error(t('bsReplayDamaged'));
+    }
+    if (!page.isConnected || signal.aborted) return;
+    const { element, heroes, setMap, setHero } = timeline(result);
+    details.replaceChildren(element);
+    status.textContent = '';
+
+    // Show the parsed recording immediately, then add optional assets when they are ready.
+    const connected = (apply) => (value) => { if (element.isConnected) apply(value); };
+    loadReplayArt(result, heroes, connected(setMap), connected(setHero)).catch((error) => {
+      console.warn('replay preview assets:', error);
+    });
   }));
   const cancel = action('bsReplayCancel', () => {
     controller?.abort();
@@ -310,7 +340,7 @@ export function buildReplayLibrary(play) {
   function updateActions() {
     refresh.disabled = busy;
     watch.disabled = busy || !picked();
-    preview.disabled = busy || !picked() || !canPreview;
+    preview.disabled = busy || !picked();
     list.disabled = busy || !replays.length;
     cancel.hidden = !controller;
     cancel.disabled = controller?.signal.aborted ?? true;
@@ -344,11 +374,11 @@ export function buildReplayLibrary(play) {
     try {
       const version = await readExeVersion(NativeAPI.fileSystem, PWGame.PATH, true);
       const found = version ? await listReplays(version) : { files: [], damaged: 0, incompatible: 0 };
-      canPreview = await previewToolMatches(version);
       replays = found.files;
       list.replaceChildren(...replays.map(({ name, time, file }) =>
         DOM({ tag: 'option', title: file }, new Date(time).toLocaleString(Lang.target) + ' · ' + name),
       ));
+      list.size = Math.max(2, Math.min(4, replays.length));
       list.selectedIndex = replays.length ? Math.max(0, replays.findIndex(({ file }) => file === selected)) : -1;
       list.hidden = !replays.length;
       summary.textContent = version
@@ -360,7 +390,6 @@ export function buildReplayLibrary(play) {
         found.unreadable && t('bsReplayReadFailed'),
       ].filter(Boolean).join(' · ');
       details.replaceChildren();
-      status.textContent = replays.length && !canPreview ? t('bsReplayNoPreview') : '';
     } catch (error) {
       console.warn('replay library:', error);
       replays = [];

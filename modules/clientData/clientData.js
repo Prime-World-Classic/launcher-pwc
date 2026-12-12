@@ -40,6 +40,7 @@ export class ClientData {
   static ui = null; // { macros: {lang: {id: text}}, fonts, images }
   static talentIndex = new Map(); // pid -> key
   static heroIndex = new Map(); // pid -> key
+  static _fsPromise = null;
   static _initPromise = null;
   static _talents = new Map(); // web id -> Promise<талант>
   static loaded = new Map(); // web id -> талант (прочитанные)
@@ -58,8 +59,7 @@ export class ClientData {
 
   static async _init() {
     try {
-      ClientData.fs = await ClientData.openFs();
-      if (!ClientData.fs) return false;
+      if (!(await ClientData.ensureFileSystem())) return false;
       const ids = await fetch('content/talent_data/persistent_ids.json').then((response) => response.json());
       ClientData.ids = { talent: ids.talent || [], class_talent: ids.class_talent || [], hero: ids.hero || [] };
       await Promise.all([ClientData.loadGlobals(), ClientData.loadUi(), ClientData.loadIndex()]);
@@ -72,6 +72,13 @@ export class ClientData {
     }
     ClientData.settled = true;
     return ClientData.ready;
+  }
+
+  static async ensureFileSystem() {
+    if (ClientData.fs) return ClientData.fs;
+    if (!ClientData._fsPromise) ClientData._fsPromise = ClientData.openFs();
+    ClientData.fs = await ClientData._fsPromise;
+    return ClientData.fs;
   }
 
   static async openFs() {
