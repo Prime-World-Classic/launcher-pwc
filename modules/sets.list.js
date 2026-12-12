@@ -23,7 +23,7 @@
 export const TALENT_SETS = {
   // extracted from `content/lang/en.js` (Set marker in descriptions)
   setId_1: {
-    talents: [288, 299, 307],
+    talents: [307, 288, 299],
   },
   setId_2: {
     talents: [290, 294, 300, 310],
