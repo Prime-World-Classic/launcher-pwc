@@ -189,6 +189,8 @@ export class Window {
     // замка снимаем сразу: окна лежат внутри #castle-body и гасли бы вместе с интерфейсом.
     CastleCinematic.exit();
 
+    // Astra видит, какое окно открыто, и говорит в тему (modules/astraScene.js)
+    template.dataset.astraScene = method;
     host.append(template);
     if (template.id === 'wbuild') {
       View.placeBuildHeroesFrame();

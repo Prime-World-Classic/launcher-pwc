@@ -42,6 +42,7 @@ import { CastleHeroDrag } from './castleHeroDrag.js';
 import { Stats } from './stats.js';
 import { CastleFarm } from './castleFarm.js';
 import { TrainingBots } from './trainingBots.js';
+import { AstraCompanion } from './astraCompanion.js';
 import { renderSeasonsTab } from './seasons.js';
 
 const KEYBOARD_LAYOUT_EN_TO_RU = {
@@ -1019,7 +1020,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261209-fair-layout-1';
+    const cssVersion = '20261213-astra-merge-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -1606,6 +1607,8 @@ export class View {
     Castle.renderPendingTray();
     // кошелёк и фермы: при каждом возврате в замок (после боя — ресурсы за бой)
     CastleFarm.load();
+    // Astra — компаньон в замке (Настройки → Интерфейс → «Astra на главном экране»)
+    AstraCompanion.mount(body);
 
     try {
       await View.castleQuestUpdate();

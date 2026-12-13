@@ -17247,6 +17247,19 @@ body:has(> * > #wcastle-call)::before {
   background-image: linear-gradient(160deg, #1f5d60, #0b2b2e) !important;
 }
 
+/* «Отдел Астры» — наряд на круглой подложке в её цветах */
+.fair-astra {
+  width: 12cqh;
+  height: 12cqh;
+  margin-bottom: 0.6cqh;
+  border-radius: 50%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain, cover; /* слои: наряд (из fair.js) + подложка */
+  box-shadow: 0 0 1.4cqh rgba(155, 123, 255, .45);
+}
+.fair-detail-pic .fair-astra, .fair-splash-item .fair-astra { width: 16cqh; height: 16cqh; }
+
 .fair-praise {
   display: flex;
   align-items: center;

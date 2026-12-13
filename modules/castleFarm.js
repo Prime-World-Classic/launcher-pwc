@@ -147,7 +147,7 @@ export class CastleFarm {
   // Здания за ресурсы, кроме ферм (Farm.PURCHASES в pw-api — разовая покупка) и
   // склад ресурсов (ставится бесплатно, но тоже через бэкенд: от него лимит).
   // Пока состояние не пришло, список нужен, чтобы их нельзя было поставить даром.
-  static PURCHASES = ['crystal_farm', 'silver_farm', 'clan_house', 'house', 'library', 'agility', 'cunning', 'health', 'intelligence', 'strength', 'tavern'];
+  static PURCHASES = ['crystal_farm', 'silver_farm', 'clan_house', 'house', 'library', 'agility', 'cunning', 'health', 'intelligence', 'strength', 'tavern', 'astra_house'];
 
   static STORAGE = 'storage';
 

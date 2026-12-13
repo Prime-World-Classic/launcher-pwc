@@ -23,6 +23,7 @@ import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { EaselCastleFx } from './easel/easelCastleFx.js';
 import { redrawShadowRect, rotatingShadowRect } from './castleSkin.js';
 import { CastlePets } from './castlePets.js';
+import { CastleAstraHouse } from './castleAstraHouse.js';
 import { CastleLighting } from './castleLighting.js';
 import { CastleFireflies } from './castleFireflies.js';
 import { CastleWeather } from './castleWeather.js';
@@ -292,6 +293,9 @@ export class Castle {
 
     // «Ёлочка» (PineTree из Unity-замка PW: меш christmas_12_*, атлас textures/build/pine_tree)
     'pine_tree',
+    // Домик Астры (владелец 10.11; castleAstraHouse.js, astraHouse.js). Только в конец: по номеру в этом
+    // массиве хранится расстановка замка — вставка в середину сдвинула бы все здания после неё
+    'astra_house',
   ];
 
   static defaultPlacedBuildings = [
@@ -520,6 +524,7 @@ export class Castle {
     ['coconut_palm_ad', 'coconut_palm_doct'],
     ['easel_ad', 'easel_doct'],
     ['pine_tree_ad', 'pine_tree_doct'],
+    ['astra_house_ad', 'astra_house_doct'],
   ];
 
   // Категории в панели построек (View.renderCastleBuildingTypesToolbar) — вкладки оригинального замка
@@ -555,6 +560,7 @@ export class Castle {
     easel: 'services',
 
     pine_tree: 'production',
+    astra_house: 'services',
   };
 
   // Здания первых четырёх вкладок (для героев, производство, развитие, услуги) — в одном экземпляре;
@@ -3163,6 +3169,7 @@ export class Castle {
 
     // питомцы в домиках (и в домике-фантоме при постройке) — после того, как фантом попал в список
     CastlePets.update(Castle, buildingsToDraw);
+    CastleAstraHouse.update(Castle, buildingsToDraw);
 
     if (Castle.isSMEnabled && !Castle.isStaticSMCached && Castle.sceneObjects && Castle.isBuildingsLoaded) {
       Castle.gl.bindFramebuffer(Castle.gl.FRAMEBUFFER, Castle.depthFramebuffer);
@@ -3196,6 +3203,7 @@ export class Castle {
     }
     if (Castle.isSMEnabled && Castle.isStaticSMCached) {
       CastlePets.updateShadow(Castle, buildingsToDraw);
+      CastleAstraHouse.updateShadow(Castle, buildingsToDraw);
     }
 
     // Отложенное освещение: непрозрачное — в G-buffer, затем огни зданий и вывод на экран
@@ -3955,6 +3963,49 @@ export class Castle {
     }
     if (!Number.isFinite(bounds.max[1])) return null;
     return (Castle.buildingBoundsCache[name] = bounds);
+  }
+
+  // Точка здания на экране (CSS px) по координатам модели в опорном пространстве сцены (как transform
+  // объектов в scenes.json: около [1092.5, 27.8, 1381.3]) — метки «Домика Астры»: дверь, окно, труба
+  // (content/astra_house/house.json, castleAstraHouse.js). Поворот и место здания — как у buildingTopScreenPoint.
+  static buildingPointScreen(building, point) {
+    const name = Castle.buildings[building.id];
+    const bounds = Castle.buildingBounds(name);
+    const mesh = Castle.sceneBuildings[name];
+    if (!bounds || !mesh || !point) return [-1000, -1000];
+    const angle = (building.rot || 0) * 1.57;
+    const ox = Castle.zeroTranslation[0] + (building.posX * 7.0 + (mesh.size[0] / 2.0) * 7.0);
+    const oz = Castle.zeroTranslation[1] + ((building.posY - 17) * 7.0 + (mesh.size[1] / 2.0) * 7.0);
+    const view = new Float32Array(4);
+    vec4.transformMat4(view, [ox + Math.cos(angle) * point[0] + Math.sin(angle) * point[2], point[1], oz - Math.sin(angle) * point[0] + Math.cos(angle) * point[2], 1], Castle.viewProjMatr);
+    return [((view[0] / view[3] + 1) * Castle.canvasWidth) / 2, ((1 - view[1] / view[3]) * Castle.canvasHeight) / 2];
+  }
+
+  // Точка у подножия здания на экране (CSS px) — сюда Astra подходит пешком (astraWalk.js).
+  // Низ модели и ближний к камере край основания: берём нижнюю на экране из четырёх угловых
+  // точек основания, чтобы она стояла перед зданием, а не за ним.
+  static buildingBaseScreenPoint(building) {
+    const name = Castle.buildings[building.id];
+    const bounds = Castle.buildingBounds(name);
+    const mesh = Castle.sceneBuildings[name];
+    if (!bounds || !mesh) return [-1000, -1000];
+    const angle = (building.rot || 0) * 1.57;
+    const ox = Castle.zeroTranslation[0] + (building.posX * 7.0 + (mesh.size[0] / 2.0) * 7.0);
+    const oz = Castle.zeroTranslation[1] + ((building.posY - 17) * 7.0 + (mesh.size[1] / 2.0) * 7.0);
+    const cx = (bounds.min[0] + bounds.max[0]) / 2, cz = (bounds.min[2] + bounds.max[2]) / 2;
+    const view = new Float32Array(4);
+    const project = (lx, lz) => {
+      vec4.transformMat4(view, [ox + Math.cos(angle) * lx + Math.sin(angle) * lz, 1 + bounds.min[1], oz - Math.sin(angle) * lx + Math.cos(angle) * lz, 1], Castle.viewProjMatr);
+      return [((view[0] / view[3] + 1) * Castle.canvasWidth) / 2, ((1 - view[1] / view[3]) * Castle.canvasHeight) / 2];
+    };
+    const center = project(cx, cz);
+    let front = center;
+    for (const [lx, lz] of [[bounds.min[0], bounds.min[2]], [bounds.max[0], bounds.min[2]], [bounds.min[0], bounds.max[2]], [bounds.max[0], bounds.max[2]]]) {
+      const p = project(lx, lz);
+      if (p[1] > front[1]) front = p;
+    }
+    // по горизонтали — у середины здания, по вертикали — у ближнего края основания
+    return [center[0], front[1]];
   }
 
   // Точка над крышей здания на экране (CSS px).

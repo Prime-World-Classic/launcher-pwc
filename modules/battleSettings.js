@@ -7,6 +7,8 @@ import { Lang } from './lang.js';
 import { App } from './app.js';
 import { NativeAPI } from './nativeApi.js';
 import { Settings } from './settings.js';
+import { AstraCompanion } from './astraCompanion.js';
+import { AstraEars } from './astraEars.js';
 import { Voice } from './voice.js';
 import { domAudioPresets } from './domAudioPresets.js';
 import { KeybindStore } from './keybindings/keybindings.store.js';
@@ -1273,10 +1275,16 @@ export async function battleSettings() {
 // Тот же вид, что у «Настроек боя» (вкладки слева, разделы с заголовками, пояснения под пунктами),
 // но значения — настройки лаунчера (Settings.settings), а не user.cfg игры. Применяются сразу.
 // type: header | note | setting (галочка: get/set) | volumes (ползунки громкости сеткой) |
-// language | launcherKey | launcherMic;
+// language | launcherKey | launcherMic | action (кнопка: run(ctx));
 // dep — список id галочек, без которых пункт недоступен ('!id' — доступен, пока галочка снята).
 const S = () => Settings.settings;
 const applyAudio = () => Settings.ApplySettings({ render: false, window: false });
+// настройка Astra: записать сразу и применить к ней на экране без перезапуска
+const astraSet = (key, value) => {
+  S()[key] = value;
+  Settings.WriteSettings();
+  AstraCompanion.applySetting();
+};
 const CASTLE_PAGES = {
   castle: [
     { type: 'header', label: 'advHdrScreen' },
@@ -1351,6 +1359,8 @@ const CASTLE_PAGES = {
         // звуки — с пробным звуком, чтобы слышать громкость (как было в старом окне)
         { key: 'soundsVolume', label: 'volumeSound', def: 0.2, apply: (v, ctx) => (applyAudio(), ctx.onSoundTest?.()) },
         { key: 'voiceVolume', label: 'voiceVolume', def: 1, apply: (v) => Voice.setVolumeLevel(v) },
+        // голос Astra: сохраняется по отпусканию ползунка, при отпускании — пробная фраза
+        { key: 'astraVoiceVolume', label: 'astraVoiceVolume', def: 0.55, apply: () => {}, change: () => (Settings.WriteSettings(), AstraCompanion.voiceTest()) },
       ],
     },
   ],
@@ -1375,6 +1385,93 @@ const CASTLE_PAGES = {
     },
     { type: 'note', label: 'advNoteBadWordsFilter' },
     { type: 'language' },
+  ],
+  // Astra: всё сохраняется сразу (WriteSettings) и применяется без перезапуска
+  astra: [
+    { type: 'header', label: 'astraHdrMain' },
+    { type: 'setting', id: 'astra', label: 'astraShow', get: () => S().astra !== false, set: (on) => astraSet('astra', on) },
+    { type: 'note', label: 'advNoteAstra' },
+    { type: 'pct', id: 'astraScale', label: 'astraScale', dep: ['astra'], min: 50, max: 160, steps: 23, def: 100, live: true },
+    { type: 'pct', id: 'astraOpacity', label: 'astraOpacity', dep: ['astra'], min: 30, max: 100, steps: 15, def: 100, live: true },
+    { type: 'pct', id: 'astraTextSize', label: 'astraTextSize', dep: ['astra'], min: 80, max: 160, steps: 17, def: 100, live: true },
+    { type: 'setting', id: 'astraOnTop', label: 'astraOnTop', dep: ['astra'], get: () => S().astraOnTop !== false, set: (on) => astraSet('astraOnTop', on) },
+    { type: 'note', label: 'advNoteAstraOnTop' },
+    { type: 'action', label: 'astraPlace', button: 'astraPlaceBtn', dep: ['astra'], run: () => AstraCompanion.resetPlace() },
+    { type: 'action', label: 'astraHideHour', button: 'astraHideHourBtn', dep: ['astra'], run: () => AstraCompanion.hideFor(3600 * 1000) },
+    { type: 'header', label: 'astraHdrCharacter' },
+    {
+      type: 'choice',
+      id: 'astraChatter',
+      label: 'astraChatter',
+      dep: ['astra'],
+      options: [
+        { value: 0, label: 'astraChatter0' },
+        { value: 0.5, label: 'astraChatterLow' },
+        { value: 1, label: 'astraChatterMid' },
+        { value: 2, label: 'astraChatterHigh' },
+      ],
+      get: () => Number(S().astraChatter ?? 1),
+      set: (value) => astraSet('astraChatter', value),
+    },
+    { type: 'note', label: 'advNoteAstraChatter' },
+    { type: 'setting', id: 'astraHints', label: 'astraHints', dep: ['astra'], get: () => S().astraHints !== false, set: (on) => astraSet('astraHints', on) },
+    { type: 'setting', id: 'astraScenes', label: 'astraScenes', dep: ['astra'], get: () => S().astraScenes !== false, set: (on) => astraSet('astraScenes', on) },
+    { type: 'setting', id: 'astraJokes', label: 'astraJokes', dep: ['astra'], get: () => S().astraJokes !== false, set: (on) => astraSet('astraJokes', on) },
+    { type: 'setting', id: 'astraWalk', label: 'astraWalk', dep: ['astra'], get: () => S().astraWalk !== false, set: (on) => astraSet('astraWalk', on) },
+    { type: 'setting', id: 'astraBattles', label: 'astraBattles', dep: ['astra'], get: () => S().astraBattles !== false, set: (on) => astraSet('astraBattles', on) },
+    { type: 'setting', id: 'astraSleep', label: 'astraSleep', dep: ['astra'], get: () => S().astraSleep !== false, set: (on) => astraSet('astraSleep', on) },
+    { type: 'setting', id: 'astraShake', label: 'astraShake', dep: ['astra'], get: () => S().astraShake !== false, set: (on) => astraSet('astraShake', on) },
+    { type: 'header', label: 'astraHdrAuto' },
+    {
+      type: 'choice',
+      id: 'astraCollectMode',
+      label: 'astraCollectMode',
+      dep: ['astra'],
+      options: [
+        { value: 'auto', label: 'astraCollectAuto' },
+        { value: 'full', label: 'astraCollectFull' },
+        { value: false, label: 'astraCollectOff' },
+      ],
+      get: () => (S().astraCollectMode === false || S().astraCollectMode === 'full' ? S().astraCollectMode : 'auto'),
+      set: (value) => ((S().astraAutoCollect = value !== false), astraSet('astraCollectMode', value)),
+    },
+    {
+      type: 'choice',
+      id: 'astraCollectEvery',
+      label: 'astraCollectEvery',
+      dep: ['astra', 'astraCollectMode'],
+      options: [
+        { value: 5, label: 'astraEvery5' },
+        { value: 15, label: 'astraEvery15' },
+        { value: 30, label: 'astraEvery30' },
+        { value: 60, label: 'astraEvery60' },
+      ],
+      get: () => Number(S().astraCollectEvery) || 15,
+      set: (value) => astraSet('astraCollectEvery', value),
+    },
+    { type: 'note', label: 'advNoteAstraAutoCollect' },
+    { type: 'setting', id: 'astraAutoSpend', label: 'astraAutoSpend', dep: ['astra'], get: () => S().astraAutoSpend !== false, set: (on) => astraSet('astraAutoSpend', on) },
+    { type: 'setting', id: 'astraShowWindows', label: 'astraShowWindows', dep: ['astra'], get: () => S().astraShowWindows !== false, set: (on) => astraSet('astraShowWindows', on) },
+    { type: 'header', label: 'astraHdrBuild' },
+    { type: 'setting', id: 'astraBuildTips', label: 'astraBuildTips', dep: ['astra'], get: () => S().astraBuildTips !== false, set: (on) => astraSet('astraBuildTips', on) },
+    { type: 'setting', id: 'astraBuildEdit', label: 'astraBuildEdit', dep: ['astra', 'astraBuildTips'], get: () => S().astraBuildEdit !== false, set: (on) => astraSet('astraBuildEdit', on) },
+    { type: 'header', label: 'astraHdrVoice' },
+    { type: 'setting', id: 'astraVoice', label: 'astraVoice', dep: ['astra'], get: () => S().astraVoice !== false, set: (on) => astraSet('astraVoice', on) },
+    { type: 'pct', id: 'astraVoiceVolume', label: 'astraVoiceVolume', dep: ['astra', 'astraVoice'], min: 0, max: 100, steps: 21, def: 55, ratio: true, test: true },
+    { type: 'note', label: 'advNoteAstraVoice' },
+    { type: 'setting', id: 'astraListen', label: 'astraListen', dep: ['astra'], get: () => S().astraListen === true, set: (on) => (astraSet('astraListen', on), AstraEars.apply()) },
+    { type: 'note', label: 'advNoteAstraListen' },
+    // точное распознавание (astraVoiceCloud, включено) и Astra Guard работают, но в настройках не показываются:
+    // владелец 01.12 — «чтобы не видно было ничего»; описание проверок Guard подсказывало бы, как её обойти
+    // разбор матча после игры (astraReport.js)
+    { type: 'header', label: 'astraHdrReview' },
+    { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
+    { type: 'note', label: 'astraNoteReview' },
+    // итоги любого матча за 7/30/90 дней — доступны и при выключенном показе после игры; настройки закрываются,
+    // чтобы список матчей не открывался под ними
+    { type: 'action', label: 'astraReviewHistory', button: 'astraReviewHistoryOpen', run: (ctx) => (ctx.close?.(), AstraReport.history()) },
+    { type: 'header', label: 'astraHdrReset' },
+    { type: 'action', label: 'astraReset', button: 'astraResetBtn', run: (ctx) => (AstraCompanion.resetSettings(), ctx.reshow?.()) },
   ],
   voice: [
     { type: 'header', label: 'voiceHotkeys' },
@@ -1422,17 +1519,6 @@ const CASTLE_PAGES = {
     { type: 'header', label: 'voiceMic' },
     { type: 'launcherMic' },
   ],
-  // Astra: что проверяет защита (прозрачность для игрока) и разбор матча после игры (astraGuard.js, astraReport.js)
-  astra: [
-    { type: 'header', label: 'astraHdrGuard' },
-    { type: 'note', label: 'astraNoteGuardWhat' },
-    { type: 'note', label: 'astraNoteGuardSends' },
-    { type: 'note', label: 'astraNoteGuardBlock' },
-    { type: 'note', label: 'astraNoteGuardTray' },
-    { type: 'header', label: 'astraHdrReview' },
-    { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
-    { type: 'note', label: 'astraNoteReview' },
-  ],
 };
 
 // «Голосовая связь» в «Настройках боя» — та же вкладка, что в «Настройках замка», плюс игровая
@@ -1447,13 +1533,17 @@ function battleVoiceRows() {
 // «Интерфейс» — первая вкладка: на ней окно открывается в первый раз, потом — на последней открытой
 const CASTLE_CATEGORIES = [
   { id: 'interface', label: 'advCatInterface' },
+  { id: 'astra', label: 'advCatAstra' },
   { id: 'castle', label: 'advCatCastle' },
   { id: 'sound', label: 'advCatSound' },
   { id: 'voice', label: 'advCatVoice' },
-  { id: 'astra', label: 'advCatAstra' },
 ];
 
 let shownCastleCategory = CASTLE_CATEGORIES[0].id;
+// открыть «Настройки замка» сразу на нужной вкладке (меню Astra → «Настройки Astra»)
+export function setCastleSettingsCategory(id) {
+  if (CASTLE_PAGES[id]) shownCastleCategory = id;
+}
 
 // громкость лаунчера 0..1 (Settings.settings[key]) — сеткой, как «Звук» в «Настройках боя»
 function castleVolume(item, ctx) {
@@ -1470,6 +1560,7 @@ function castleVolume(item, ctx) {
       text.textContent = `${Math.round(v * 100)}%`;
       item.apply(v, ctx);
     },
+    onChange: (v) => item.change?.(v, ctx),
   });
   return DOM({ style: 'bs-field' }, DOM({ style: 'bs-field-label' }, Lang.text(item.label)), DOM({ style: 'bs-slider-box' }, el, text));
 }
@@ -1509,6 +1600,39 @@ function buildCastlePage(rowsDesc, ctx) {
       const element = row(Lang.text(desc.label), select);
       page.append(element);
       addDependent(desc, element, select);
+    } else if (desc.type === 'pct') {
+      // ползунок в процентах над настройкой лаунчера; ratio — хранится долей 0..1 (громкость);
+      // live — применять к Astra прямо во время перетаскивания, записывать в файл — по отпусканию
+      const k = desc.ratio ? 100 : 1;
+      const raw = Number(S()[desc.id]) * k;
+      const value = Math.min(desc.max, Math.max(desc.min, Number.isFinite(raw) ? raw : desc.def));
+      const text = DOM({ style: 'bs-value' }, `${Math.round(value)}%`);
+      const put = (v) => (S()[desc.id] = desc.ratio ? Math.round(v) / 100 : Math.round(v));
+      const el = slider({
+        value,
+        min: desc.min,
+        max: desc.max,
+        steps: desc.steps,
+        onInput: (v) => {
+          text.textContent = `${Math.round(v)}%`;
+          if (desc.live) (put(v), AstraCompanion.applyLook());
+        },
+        onChange: (v) => {
+          put(v);
+          Settings.WriteSettings();
+          AstraCompanion.applySetting();
+          if (desc.test) AstraCompanion.voiceTest(); // громкость голоса — сразу слышно, как звучит
+        },
+      });
+      const element = row(Lang.text(desc.label), DOM({ style: 'bs-slider-box' }, el, text));
+      page.append(element);
+      addDependent(desc, element, el);
+    } else if (desc.type === 'action') {
+      // кнопка действия (вернуть Astra на место, спрятать на час, сбросить настройки)
+      const control = DOM({ style: ['bs-key', 'bs-lang-button'], domaudio: domAudioPresets.defaultButton, event: ['click', () => { if (!control.disabled) desc.run(ctx); }] }, Lang.text(desc.button));
+      const element = row(Lang.text(desc.label), control);
+      page.append(element);
+      addDependent(desc, element, control);
     } else if (desc.type === 'launcherKey') {
       const input = voiceHotkeyInput(desc.settingKey, 'bs-key', { allowMouse: Boolean(desc.allowMouse) });
       const element = row(Lang.text(desc.label), input);
@@ -1548,6 +1672,12 @@ function buildCastlePage(rowsDesc, ctx) {
       const element = DOM({ style: ['bs-row', 'bs-row--check'] }, box, label);
       page.append(element);
       addDependent(desc, element, box);
+    } else if (desc.type === 'action') {
+      // кнопка-действие в строке (как выбор языка): открыть окно, а не переключить настройку
+      const control = DOM({ style: ['bs-key', 'bs-lang-button'], domaudio: domAudioPresets.defaultButton, event: ['click', () => desc.run(ctx)] }, Lang.text(desc.button));
+      const element = row(Lang.text(desc.label), control);
+      page.append(element);
+      addDependent(desc, element, control);
     } else if (desc.type === 'volumes') {
       page.append(DOM({ style: 'bs-grid' }, ...desc.items.map((item) => castleVolume(item, ctx))));
     } else if (desc.type === 'language') {
@@ -1569,7 +1699,8 @@ function buildCastlePage(rowsDesc, ctx) {
 // звуков; onLanguage — сменить язык и открыть окно заново.
 export function castleSettings({ onBack, onModesWings, onSoundTest, onLanguage } = {}) {
   NativeAPI.unregisterVoiceHotkeys?.();
-  const ctx = { onModesWings, onSoundTest, onLanguage };
+  // close — закрыть окно настроек целиком (как крестик): строки type 'action' открывают своё окно поверх замка
+  const ctx = { onModesWings, onSoundTest, onLanguage, reshow: () => show(shownCastleCategory), close: () => root.requestClose?.() };
   const content = DOM({ style: ['bs-content', 'wtop-list-scroll'] });
   const footer = DOM({ style: 'bs-footer' });
   const sidebar = DOM({ style: 'bs-sidebar' });

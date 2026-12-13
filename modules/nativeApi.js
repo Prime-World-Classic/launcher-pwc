@@ -877,6 +877,10 @@ export class NativeAPI {
     } catch {}
 
     try {
+      AstraTray.remove();
+    } catch {}
+
+    try {
       NativeAPI.stopKeyWatch();
     } catch {}
 
