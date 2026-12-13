@@ -7,8 +7,8 @@ import { Lang } from './lang.js';
 import { MM } from './mm.js';
 import { CacheIndex } from './cacheIndex.js';
 import { NetAdapters } from './netAdapters.js';
-import { AstraGuard } from './astraGuard.js';
-import { AstraTray } from './astraTray.js';
+import { AstraGuard } from './astra/astraGuard.js';
+import { AstraTray } from './astra/astraTray.js';
 import { isTestManifest, isDebugManifest, manifestName, readNwManifest } from './clientChannel.js';
 
 export class NativeAPI {

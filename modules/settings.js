@@ -22,6 +22,46 @@ export class Settings {
     /** Панорамный режим замка (CastleCinematic): через 15 с бездействия интерфейс гаснет,
      *  камера облетает замок. Выкл — режим не включается никогда. */
     castlePanorama: true,
+    // Astra на главном экране, её подсказки и сбор ресурсов самой (modules/astra/astraCompanion.js)
+    astra: true,
+    astraHints: true,
+    astraAutoCollect: true,
+    // режим сбора ресурсов: false — сама не собирает, 'full' — когда здание почти полное (80%+),
+    // 'auto' — автоматически всё, что можно собрать, раз в astraCollectEvery минут, и в фоне
+    // (в бою, при открытых окнах, свёрнутом лаунчере). Владелец 10.11: «автоматический режим».
+    astraCollectMode: 'auto',
+    astraCollectEvery: 15,
+    // сама улучшает фермы за ресурсы и сама открывает окна зданий (modules/astra/astraLife.js)
+    astraResourceSpendAllowed: false,
+    astraShowWindows: true,
+    // подсказки по билду в окне героя (modules/astra/astraBuildTips.js)
+    astraBuildTips: true,
+    // сама правит билд в окне героя: ставит ядро, меняет редкие таланты (с «Отменить»/«Вернуть»)
+    astraBuildChangesAllowed: false,
+    // голос Astra (заранее озвученные реплики, modules/astra/astraVoice.js) и его громкость
+    astraVoice: true,
+    // 0.55 × общая громкость (владелец 10.11: 70% было слишком громко, «оглохнуть можно»)
+    astraVoiceVolume: 0.55,
+    // размер текста в облачке реплик, %
+    astraTextSize: 100,
+    // Новые разрешения: прежние значения по умолчанию не означают согласие.
+    astraMicrophoneAllowed: false,
+    astraVoiceConsent: false,
+    // вид и характер (вкладка «Astra» в настройках замка, modules/astra/astraCompanion.js):
+    // размер и непрозрачность фигуры в %, разговорчивость (0 — молчит, пока не позовёшь;
+    // 0.5 редко, 1 обычно, 2 часто), поверх окон, сон от бездействия, тряска, реакции на бои
+    astraScale: 100,
+    astraOpacity: 100,
+    astraChatter: 1,
+    astraOnTop: true,
+    astraSleep: true,
+    astraShake: true,
+    astraBattles: true,
+    // говорит о том, что игрок делает в замке (ярмарка, задания…, modules/astra/astraScene.js) и шутит
+    astraScenes: true,
+    astraJokes: true,
+    // гуляет по замку в полный рост к зданиям (modules/astra/astraWalk.js)
+    astraWalk: true,
     /** Вид списка режимов у «В бой»: false — меню по наведению на круг режима,
      *  true — все режимы видны всегда, по бокам от слотов пати (CastleNAVBAR). */
     castleModesWings: false,
@@ -113,6 +153,17 @@ export class Settings {
         // из pool-протокола, настройка не должна ничего влиять — значение из
         // старого launcher.cfg принудительно выключаем.
         this.settings.radminPriority = false;
+        for (const key of ['astraListen', 'astraVoiceCloud', 'astraAutoSpend', 'astraBuildEdit']) delete this.settings[key];
+        if (this.settings.astraMicrophoneAllowed !== true) this.settings.astraVoiceConsent = false;
+        // голос Astra: прежние 70% по умолчанию оказались слишком громкими — один раз снижаем до 55%
+        // (своё значение, отличное от старого умолчания, не трогаем)
+        // прежняя галочка «Astra сама собирает ресурсы» выключена — режим «не собирает»
+        if (this.settings.astraAutoCollect === false && !this.settings.astraCollectModeV2) this.settings.astraCollectMode = false;
+        this.settings.astraCollectModeV2 = true;
+        if (!this.settings.astraVoiceVolumeV2) {
+          if (Number(this.settings.astraVoiceVolume) === 0.7) this.settings.astraVoiceVolume = this.defaultSettings.astraVoiceVolume;
+          this.settings.astraVoiceVolumeV2 = true;
+        }
       }
     } catch (e) {
       App.error(Lang.text('settingsReadError') + e);

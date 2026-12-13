@@ -4327,6 +4327,95 @@
               ]
             }
           ]
+        },
+        {
+          "name": "astra_house",
+          "translation": [1092.5, 1381.3],
+          "size": [6, 6],
+          "source": "pw_house",
+          "objects": [
+            {
+              "mesh": "doct/development/h_8_01.bin",
+              "indexCount": 5430,
+              "shader": "shader_pos_norm_uv_ak",
+              "texture": "build/astra_house_doct",
+              "transform": [
+                0, 0.93183, 0, 1092.50576, 0, 0, 0.93183, 26.79739, 0.93183, 0, 0, 1381.29988,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "doct/development/h_12_01.bin",
+              "indexCount": 1296,
+              "shader": "shader_pos_tangent_norm_uv",
+              "texture": "build/d724929",
+              "transform": [
+                0, 0.93183, 0, 1092.50576, 0, 0, 0.93183, 26.79739, 0.93183, 0, 0, 1381.29988,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "doct/development/h_12_02.bin",
+              "indexCount": 27,
+              "shader": "shader_pos_tangent_norm_uv_ak",
+              "texture": "build/d334960",
+              "transform": [
+                0, 0.93183, 0, 1092.50576, 0, 0, 0.93183, 26.79739, 0.93183, 0, 0, 1381.29988,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/decor_doct.bin",
+              "indexCount": 2022,
+              "shader": "shader_pos_norm_uv",
+              "texture": "build/astra_house_decor",
+              "transform": [
+                1.0, 0, 0, 1092.5, 0, 1.0, 0, 0, 0, 0, 1.0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/spin_doct.bin",
+              "indexCount": 5868,
+              "shader": "shader_pos_norm_uv",
+              "texture": "build/astra_house_decor",
+              "transform": [
+                1.0, 0, 0, 1085.721555, 0, 1.0, 0, 61.854952, 0, 0, 1.0, 1383.879926,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/glow_decor_doct.bin",
+              "indexCount": 1122,
+              "shader": "shader_pos_color_uv",
+              "texture": "build/astra_house_decor_glow",
+              "blend": ["SRC_ALPHA", "ONE"],
+              "tintColor": [1.0, 1.0, 1.0, 0.75],
+              "transform": [
+                1.0, 0, 0, 1092.5, 0, 1.0, 0, 0, 0, 0, 1.0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/glow_spin_doct.bin",
+              "indexCount": 78,
+              "shader": "shader_pos_color_uv",
+              "texture": "build/astra_house_decor_glow",
+              "blend": ["SRC_ALPHA", "ONE"],
+              "tintColor": [1.0, 1.0, 1.0, 0.8],
+              "transform": [
+                1.0, 0, 0, 1085.721555, 0, 1.0, 0, 61.854952, 0, 0, 1.0, 1383.879926,
+
+                0, 0, 0, 1
+              ]
+            }
+          ]
         }
       ],
       "objects": [
@@ -9198,6 +9287,95 @@
               "garland": [4],
               "transform": [
                 3.35, 0, 0, 1100.0, 0, 0, 3.35, 26.8, 0, -3.35, 0, 1400.0,
+
+                0, 0, 0, 1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "astra_house",
+          "translation": [1092.5, 1381.3],
+          "size": [6, 6],
+          "source": "pw_house",
+          "objects": [
+            {
+              "mesh": "ad/development/h_12_01.bin",
+              "indexCount": 7416,
+              "shader": "shader_pos_tangent_norm_uv_ak",
+              "texture": "build/astra_house_ad",
+              "transform": [
+                0, -1.0, 0, 1092.9, 0, 0, 1.0, 27.58751, -1.0, 0, 0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "ad/development/h_8_01.bin",
+              "indexCount": 2328,
+              "shader": "shader_pos_norm_uv_ak",
+              "texture": "build/a193666",
+              "transform": [
+                -1.08, 0, 0, 1154.8248, 0, 0, 1.08, 27.58751, 0, 1.08, 0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "ad/development/h_8_02.bin",
+              "indexCount": 48,
+              "shader": "shader_pos_norm_uv_ak",
+              "texture": "build/a193661",
+              "transform": [
+                -1.08, 0, 0, 1092.9, 0, 0, 1.08, 27.58751, 0, 1.08, 0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/decor_ad.bin",
+              "indexCount": 2022,
+              "shader": "shader_pos_norm_uv",
+              "texture": "build/astra_house_decor",
+              "transform": [
+                1.0, 0, 0, 1092.5, 0, 1.0, 0, 0, 0, 0, 1.0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/spin_ad.bin",
+              "indexCount": 5868,
+              "shader": "shader_pos_norm_uv",
+              "texture": "build/astra_house_decor",
+              "transform": [
+                1.0, 0, 0, 1088.204363, 0, 1.0, 0, 62.978587, 0, 0, 1.0, 1378.179588,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/glow_decor_ad.bin",
+              "indexCount": 1122,
+              "shader": "shader_pos_color_uv",
+              "texture": "build/astra_house_decor_glow",
+              "blend": ["SRC_ALPHA", "ONE"],
+              "tintColor": [1.0, 1.0, 1.0, 0.75],
+              "transform": [
+                1.0, 0, 0, 1092.5, 0, 1.0, 0, 0, 0, 0, 1.0, 1381.3,
+
+                0, 0, 0, 1
+              ]
+            },
+            {
+              "mesh": "astra_house/glow_spin_ad.bin",
+              "indexCount": 78,
+              "shader": "shader_pos_color_uv",
+              "texture": "build/astra_house_decor_glow",
+              "blend": ["SRC_ALPHA", "ONE"],
+              "tintColor": [1.0, 1.0, 1.0, 0.8],
+              "transform": [
+                1.0, 0, 0, 1088.204363, 0, 1.0, 0, 62.978587, 0, 0, 1.0, 1378.179588,
 
                 0, 0, 0, 1
               ]

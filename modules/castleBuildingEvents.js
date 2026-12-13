@@ -32,6 +32,11 @@ export class CastleBuildingsEvents {
     Window.show('main', 'shop');
   }
   // «Мастерская свитков»: мини-игра Easel (модуль грузится по требованию)
+  // Домик Астры: клик — выйти / найти в прятках / разбудить (astraHouse.js; динамически — без цикла импортов)
+  static astra_house() {
+    import('./astra/astraHouse.js').then(({ AstraHouse }) => AstraHouse.onClick()).catch(() => {});
+  }
+
   static easel() {
     return App.openEasel();
   }

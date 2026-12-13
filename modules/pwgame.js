@@ -9,7 +9,7 @@ import { renderBackendToken } from './gameRender.js';
 import { readExeVersion } from './gameExeVersion.js';
 import { inspectReplay } from './replayFile.js';
 import { findMissingDlls } from './gameDlls.js';
-import { AstraGuard } from './astraGuard.js';
+import { AstraGuard } from './astra/astraGuard.js';
 
 export class PWGame {
   static PATH = '../Game/Bin/PW_Game.exe';
@@ -362,10 +362,9 @@ export class PWGame {
       callback();
     };
 
+    PWGame.isGameRunning = true;
     // пока идёт игра — лаунчер в трее, Astra перепроверяет процессы
     AstraGuard.gameStarted({ kind: method === 'spectate' ? 'spectate' : 'launched' });
-
-    PWGame.isGameRunning = true;
     try {
       if (NativeAPI.platform == 'linux') {
         let spawn = await NativeAPI.childProcess.exec(PWGame.LUTRIS_EXEC);
@@ -387,7 +386,12 @@ export class PWGame {
   static async reconnect(id, callback, ips, port) {
     // лаунчер перезапустили во время боя, игра ещё идёт (Astra нашла PW_Game.exe) — вторую не запускаем
     if (await AstraGuard.attachedGameAlive()) {
-      AstraGuard.onAttachedExit(callback);
+      // игра жива — обновления ждут её выхода (как при обычном запуске)
+      PWGame.isGameRunning = true;
+      AstraGuard.onAttachedExit(() => {
+        PWGame.isGameRunning = false;
+        callback();
+      });
       return;
     }
     this.start(id, callback, ips, port);

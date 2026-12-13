@@ -15,6 +15,7 @@ import { domAudioPresets } from './domAudioPresets.js';
 import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { NativeAPI } from './nativeApi.js';
 import { UserCfg } from './battleSettings.js';
+import { AstraOutfit } from './astra/astraOutfit.js';
 
 // «Ярмарка» в замке: окно в стиле «Настроек боя» (вкладки категорий слева, товары справа).
 // Товары берутся из базы: shop.available (ярмарка), shop.purchase (коллекция),
@@ -35,12 +36,14 @@ import { UserCfg } from './battleSettings.js';
 // другой ПК) игра получала стандартные экран и похвалу. localStorage (fair_local_v2) — зеркало на случай
 // старого бэкенда или сбоя сети; выбор, сделанный до переноса, уходит на сервер при первом чтении.
 
-const CAT = { flag: 1, frame: 2, skin: 3, loadscreen: 4, praise: 5 };
+// 7 — «Отдел Астры» (наряды компаньона; купить = подарить, astraGift.js), externalId = номер образа (n в astraOutfit.js)
+const CAT = { flag: 1, frame: 2, skin: 3, loadscreen: 4, praise: 5, astra: 7 };
 // с какого числа побед на герое показывается каждый из 4 вариантов рамки (бэкенд: mm.model.js getFrameTypeFromVictoryCount, «>= 25» и т. д.)
 const FRAME_WINS = [25, 50, 75, 100];
 
 const CATEGORIES = [
   // single — подпись на карточке товара (множественное число — только в названиях категорий), notes — подсказки раздела
+  { id: 'astra', categoryId: CAT.astra, label: 'fairCatAstra', single: 'fairItemAstra', hint: 'fairHintAstra' },
   { id: 'skin', categoryId: CAT.skin, label: 'fairCatSkins', single: 'fairItemSkin', hint: 'fairHintSkins' },
   { id: 'frame', categoryId: CAT.frame, label: 'fairCatFrames', single: 'fairItemFrame', hint: 'fairHintFrames' },
   { id: 'flag', categoryId: CAT.flag, label: 'fairCatFlags', single: 'fairItemFlag', hint: 'fairHintFlags' },
@@ -244,6 +247,7 @@ function heroOf(item) {
 }
 
 function itemName(item) {
+  if (item.categoryId === CAT.astra) return AstraOutfit.name(AstraOutfit.fromExternal(item.externalId));
   if (item.categoryId === CAT.loadscreen || item.categoryId === CAT.praise) {
     return Lang.text(`${item.categoryId === CAT.loadscreen ? 'loadscreen' : 'praise'}_${item.externalId}_name`);
   }
@@ -314,6 +318,11 @@ function itemPicture(item, ctx) {
       if (item.id == 0) thumb.classList.add('is-default');
       return thumb;
     }
+    case CAT.astra: {
+      const pic = DOM({ style: 'fair-astra' });
+      pic.style.backgroundImage = `url("${AstraOutfit.icon(AstraOutfit.fromExternal(item.externalId))}"), radial-gradient(circle at 50% 40%, rgba(183, 155, 255, .45), rgba(42, 22, 96, .6) 72%)`;
+      return DOM({ style: 'fair-iconrow' }, pic);
+    }
     case CAT.praise:
       return DOM({ style: 'fair-praise' }, DOM({ style: 'fair-praise-text' }, item.id == 0 ? Lang.text('fairPraiseDefaultText') : praiseText(item)));
   }
@@ -341,8 +350,17 @@ export async function fair(tab = null, { previewData = null } = {}) {
   ]);
   if (topHero) ctx.topHero = topHero;
   if (local) ctx.local = local;
-  ctx.available = (available || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId));
-  ctx.purchased = (purchased || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId));
+  // наряд Астры с номером, которого лаунчер не знает (новее лаунчера), — не показывать пустой карточкой
+  const known = (item) => item.categoryId !== CAT.astra || !!AstraOutfit.fromExternal(item.externalId);
+  ctx.available = (available || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId) && known(item));
+  ctx.purchased = (purchased || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId) && known(item));
+
+  // тестовая сборка, а сервер ещё не продаёт наряды Астры — витрина-превью из лаунчера (astraOutfit.js)
+  if (AstraOutfit.testBuild && !ctx.available.some((i) => i.categoryId === CAT.astra) && !ctx.purchased.some((i) => i.categoryId === CAT.astra)) {
+    const preview = AstraOutfit.previewItems();
+    ctx.available.push(...preview);
+    ctx.purchased.push(...preview.filter((i) => !i.enabled));
+  }
 
   for (const categoryId of LOCAL_CATEGORIES) {
     // стандартный экран / похвала — всегда в коллекции
@@ -453,6 +471,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
     if (LOCAL_CATEGORIES.includes(item.categoryId)) {
       return String(ctx.local.selected[item.categoryId] ?? 'default') === String(item.externalId);
     }
+    if (item.categoryId === CAT.astra) return AstraOutfit.id === AstraOutfit.fromExternal(item.externalId);
     const own = purchasedOf(item);
     if (item.categoryId === CAT.skin) {
       const { heroId, skinId } = heroOf(item);
@@ -505,7 +524,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
       );
     }
     return DOM(
-      { style: ['fair-price', 'fair-price--crystals'], domaudio: domAudioPresets.bigButton, title: Lang.text('fairBuyFor').replace('{price}', item.price), event: ['click', (e) => (e.stopPropagation(), select(item), buy(item))] },
+      { style: ['fair-price', 'fair-price--crystals'], domaudio: domAudioPresets.bigButton, title: Lang.text(item.categoryId === CAT.astra ? 'fairGiftFor' : 'fairBuyFor').replace('{price}', item.price), event: ['click', (e) => (e.stopPropagation(), select(item), buy(item))] },
       DOM({ tag: 'img', src: 'content/img/queue/DiamondBlue.png', style: 'fair-gem' }),
       String(item.price),
     );
@@ -560,8 +579,15 @@ export async function fair(tab = null, { previewData = null } = {}) {
     quickbar.classList.add('is-hidden');
 
     if (!items.length) {
-      const allOwned = !search.value.trim() && !isCollectionTab(shownTab);
-      cards.append(DOM({ style: 'bs-note' }, Lang.text(allOwned ? 'fairAllOwned' : 'fairEmpty')));
+      // «всё уже куплено» — только если в этом разделе правда есть покупки; пустой раздел (сервер ничего
+      // не прислал, как отдел Астры до его выкладки) так и называется, а не выдаёт себя за раскупленный
+      let key = 'fairEmpty';
+      if (!search.value.trim() && !isCollectionTab(shownTab)) {
+        const cat = CATEGORIES.find((c) => c.id === shownTab);
+        const ownsHere = ctx.purchased.some((p) => !cat || Number(p.categoryId) === cat.categoryId);
+        key = ownsHere ? 'fairAllOwned' : cat?.id === 'astra' ? 'fairAstraSoon' : 'fairNothingNow';
+      }
+      cards.append(DOM({ style: 'bs-note' }, Lang.text(key)));
       return;
     }
 
@@ -651,7 +677,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
       if (inRotation(item)) button = fairButton(Lang.text('fairRemoveFromRotation'), () => equip(item));
       else if (!isEquipped(item)) button = fairButton(Lang.text('shop_use'), () => equip(item));
     } else {
-      button = fairButton(Lang.text('fairBuyFor').replace('{price}', item.price), () => buy(item));
+      button = fairButton(Lang.text(item.categoryId === CAT.astra ? 'fairGiftFor' : 'fairBuyFor').replace('{price}', item.price), () => buy(item));
     }
     detail.append(
       DOM({ style: 'fair-detail-pic' }, itemPicture(item, ctx)),
@@ -690,7 +716,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
 
   const buy = (item) => {
     if (previewData) return;
-    if (crystalCount() < item.price) {
+    if (!item.preview && crystalCount() < item.price) { // превью — понарошку, кристаллы не нужны
       Splash.show(DOM({}, Lang.text('fairNotEnough').replace('{price}', item.price).replace('{balance}', crystalCount())));
       return;
     }
@@ -703,7 +729,21 @@ export async function fair(tab = null, { previewData = null } = {}) {
       DOM({ tag: 'img', src: 'content/img/queue/DiamondBlue.png', style: ['fair-gem', 'fair-splash-gem'] }),
       '?',
     );
-    confirm('buyModalText', text, item, Lang.text('windowShopBuy'), async () => {
+    const gift = item.categoryId === CAT.astra;
+    confirm(gift ? 'fairGiftConfirm' : 'buyModalText', text, item, Lang.text(gift ? 'fairGift' : 'windowShopBuy'), async () => {
+      // витрина-превью (тестовая сборка): подарок понарошку — без сервера и без кристаллов
+      if (item.preview) {
+        const id = AstraOutfit.fromExternal(item.externalId);
+        AstraOutfit.addPreviewGift(id);
+        ctx.purchased.push({ ...item, enabled: false });
+        Sound.play(SOUNDS_LIBRARY.BUY, { id: 'ui-buy', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
+        window.dispatchEvent(new CustomEvent('astra-gift', { detail: { id } }));
+        item.enabled = false;
+        refreshSidebar();
+        renderCards();
+        renderDetail();
+        return;
+      }
       try {
         const crystalLeft = await App.api.request('shop', 'buy', { id: item.id });
         if (item.categoryId === CAT.skin) {
@@ -722,6 +762,8 @@ export async function fair(tab = null, { previewData = null } = {}) {
           ctx.purchased = [...purchased.map((p) => ({ ...p, categoryId: Number(p.categoryId) })), ...localPurchased];
         }
         Sound.play(SOUNDS_LIBRARY.BUY, { id: 'ui-buy', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
+        // подарок Астре: она благодарит и сразу примеряет (astraGift.js)
+        if (gift) window.dispatchEvent(new CustomEvent('astra-gift', { detail: { id: AstraOutfit.fromExternal(item.externalId) } }));
       } catch (e) {
         App.error(e);
         return;
@@ -792,7 +834,10 @@ export async function fair(tab = null, { previewData = null } = {}) {
   };
   const equipOnce = async (item) => {
     try {
-      if (item.categoryId === CAT.skin) {
+      if (item.categoryId === CAT.astra) {
+        // «Отдел Астры»: надеть = переодеть Астру (выбор хранится в лаунчере, astraOutfit.js)
+        await AstraOutfit.set(AstraOutfit.fromExternal(item.externalId));
+      } else if (item.categoryId === CAT.skin) {
         const { heroId, skinId } = heroOf(item);
         await Build.changeSkinForHero(heroId, skinId);
       } else if (item.id == 0) {
@@ -835,6 +880,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
     content.scrollTop = 0;
     renderCards();
     renderDetail();
+    if (id === 'astra') window.dispatchEvent(new CustomEvent('astra-fair-tab'));
   };
 
   const counter = (id) => {
@@ -866,6 +912,9 @@ export async function fair(tab = null, { previewData = null } = {}) {
   }
 
   search.addEventListener('input', renderCards);
+  // Астра переоделась (подарок, гардероб) — обновить «Сейчас на ней» в её отделе; окно закрыто — отписаться
+  const onOutfit = () => { if (!content.isConnected) { AstraOutfit.listeners.delete(onOutfit); return; } renderCards(); renderDetail(); };
+  AstraOutfit.listeners.add(onOutfit);
   sort.addEventListener('change', () => {
     sortMode = sort.value;
     renderCards();
