@@ -1273,7 +1273,7 @@ export async function battleSettings() {
 // Тот же вид, что у «Настроек боя» (вкладки слева, разделы с заголовками, пояснения под пунктами),
 // но значения — настройки лаунчера (Settings.settings), а не user.cfg игры. Применяются сразу.
 // type: header | note | setting (галочка: get/set) | volumes (ползунки громкости сеткой) |
-// language | launcherKey | launcherMic;
+// language | launcherKey | launcherMic | action (кнопка: run(ctx));
 // dep — список id галочек, без которых пункт недоступен ('!id' — доступен, пока галочка снята).
 const S = () => Settings.settings;
 const applyAudio = () => Settings.ApplySettings({ render: false, window: false });
@@ -1422,16 +1422,15 @@ const CASTLE_PAGES = {
     { type: 'header', label: 'voiceMic' },
     { type: 'launcherMic' },
   ],
-  // Astra: что проверяет защита (прозрачность для игрока) и разбор матча после игры (astraGuard.js, astraReport.js)
+  // Astra: итоги матча после игры и матчи за период (astraReport.js)
   astra: [
-    { type: 'header', label: 'astraHdrGuard' },
-    { type: 'note', label: 'astraNoteGuardWhat' },
-    { type: 'note', label: 'astraNoteGuardSends' },
-    { type: 'note', label: 'astraNoteGuardBlock' },
-    { type: 'note', label: 'astraNoteGuardTray' },
+    // описание защиты Astra (astraHdrGuard, astraNoteGuard*) скрыто по решению владельца 13.12; строки в lang/* оставлены
     { type: 'header', label: 'astraHdrReview' },
     { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
     { type: 'note', label: 'astraNoteReview' },
+    // итоги любого матча за 7/30/90 дней — доступны и при выключенном показе после игры
+    // настройки закрываются, чтобы список матчей не открывался под ними
+    { type: 'action', label: 'astraReviewHistory', button: 'astraReviewHistoryOpen', run: (ctx) => (ctx.close?.(), AstraReport.history()) },
   ],
 };
 
@@ -1548,6 +1547,12 @@ function buildCastlePage(rowsDesc, ctx) {
       const element = DOM({ style: ['bs-row', 'bs-row--check'] }, box, label);
       page.append(element);
       addDependent(desc, element, box);
+    } else if (desc.type === 'action') {
+      // кнопка-действие в строке (как выбор языка): открыть окно, а не переключить настройку
+      const control = DOM({ style: ['bs-key', 'bs-lang-button'], domaudio: domAudioPresets.defaultButton, event: ['click', () => desc.run(ctx)] }, Lang.text(desc.button));
+      const element = row(Lang.text(desc.label), control);
+      page.append(element);
+      addDependent(desc, element, control);
     } else if (desc.type === 'volumes') {
       page.append(DOM({ style: 'bs-grid' }, ...desc.items.map((item) => castleVolume(item, ctx))));
     } else if (desc.type === 'language') {
@@ -1569,7 +1574,8 @@ function buildCastlePage(rowsDesc, ctx) {
 // звуков; onLanguage — сменить язык и открыть окно заново.
 export function castleSettings({ onBack, onModesWings, onSoundTest, onLanguage } = {}) {
   NativeAPI.unregisterVoiceHotkeys?.();
-  const ctx = { onModesWings, onSoundTest, onLanguage };
+  // close — закрыть окно настроек целиком (как крестик): строки type 'action' открывают своё окно поверх замка
+  const ctx = { onModesWings, onSoundTest, onLanguage, close: () => root.requestClose?.() };
   const content = DOM({ style: ['bs-content', 'wtop-list-scroll'] });
   const footer = DOM({ style: 'bs-footer' });
   const sidebar = DOM({ style: 'bs-sidebar' });
