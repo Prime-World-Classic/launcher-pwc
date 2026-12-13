@@ -356,6 +356,7 @@ export class AstraCompanion {
 
   // Настройки → «Astra»: показать/скрыть и вид — сразу, без перезапуска.
   static applySetting() {
+    if (!AstraLife.spendOn()) AstraLife.cancelUpgrade();
     if (AstraCompanion.enabled()) {
       const host = document.getElementById('castle-body');
       if (host && !AstraCompanion.root?.isConnected) AstraCompanion.mount(host);
@@ -395,14 +396,23 @@ export class AstraCompanion {
     AstraCompanion.hideBubble();
     if (AstraCompanion.root) AstraCompanion.root.hidden = true;
     AstraEars.stop();
+    AstraDiary.revoke();
   }
   // все настройки Astra — как по умолчанию, место — по умолчанию, «спрятана на час» снимается
+  static revokeOnline() {
+    AstraEars.revokePhrase();
+    AstraTalk.revoke();
+    AstraTalk.offlineUntil = 0;
+    AstraDiary.revoke();
+  }
   static resetSettings() {
+    AstraLife.cancelUpgrade();
     for (const [k, v] of Object.entries(Settings.defaultSettings)) if (k.startsWith('astra')) Settings.settings[k] = v;
     Settings.WriteSettings();
     if (AstraCompanion.data) AstraCompanion.data.hiddenUntil = 0;
     AstraCompanion.resetPlace();
     AstraEars.stop();
+    AstraDiary.revoke();
     AstraCompanion.applySetting();
   }
 
@@ -576,6 +586,7 @@ export class AstraCompanion {
   }
 
   static unmount() {
+    AstraLife.cancelUpgrade();
     clearInterval(AstraCompanion.loop);
     clearInterval(AstraCompanion.collectTimer);
     clearTimeout(AstraCompanion.calmTimer);
@@ -591,6 +602,7 @@ export class AstraCompanion {
     AstraCompanion.menuOff();
     AstraWalk.stop();
     AstraEars.stop();
+    AstraDiary.revoke();
     AstraMatch3.auto = null;
     AstraVoice.stop();
     AstraCompanion.root?.remove();
@@ -909,6 +921,7 @@ export class AstraCompanion {
           b.type = 'button';
           b.addEventListener('click', () => { answered = true; AstraCompanion.hideBubble(true); a.run?.(); });
           acts.append(b);
+          a.onShown?.(b);
         }
         AstraCompanion.busy = false;
         // предложение с кнопками — можно ответить голосом («давай», «не сейчас»)
@@ -917,7 +930,7 @@ export class AstraCompanion {
         voiced(() => {
           const ms = stay || (actions.length ? 20000 : Math.max(rnd(4500, 7000), voice ? 0 : text.length * 60)); // без голоса — успеть прочитать
           AstraCompanion.later(() => {
-            if (box.textContent !== text || AstraCompanion.parts.bubble.hidden) return;
+            if (!mine() || box.textContent !== text || AstraCompanion.parts.bubble.hidden) return;
             AstraCompanion.hideBubble();
             // предложение с кнопками так и провисело без ответа — пропущено
             if (actions.length && !answered && !force) AstraCompanion.ignored();
@@ -1417,18 +1430,25 @@ export class AstraCompanion {
     const ready = AstraCompanion.ready();
     if (!ready.length || AstraCompanion.collecting) return;
     AstraCompanion.collecting = true;
-    const all = async () => { for (const r of ready) { try { await CastleFarm.collect(r.name); } catch {} } };
+    let collected = 0;
+    const all = async () => {
+      for (const r of ready) {
+        try { if (await CastleFarm.collect(r.name) > 0) collected++; } catch {}
+      }
+    };
     try {
       // в замке — идёт к самой полной ферме, колдует, собирает и радуется (astraWalk.js)
       const target = [...ready].sort((a, b) => (CastleFarm.stored(b.name)?.percent || 0) - (CastleFarm.stored(a.name)?.percent || 0))[0];
       const b = present && (Castle.placedBuildings || []).find((x) => Castle.buildings?.[x.id] === target.name);
       if (b && await AstraWalk.work(b, all)) {
+        if (!collected) return;
         AstraCompanion.affinity(2);
         AstraCompanion.say(AstraCompanion.phrase(auto ? 'collect_auto_here' : 'collect_done'), 'proud', [], 0, true);
         return;
       }
       if (present) AstraCompanion.setEmotion('thinking');
       await all();
+      if (!collected) return;
       AstraCompanion.affinity(2);
       if (!present) {
         // собрала без игрока — расскажет, когда он вернётся в замок

@@ -214,7 +214,7 @@ export class AstraMatch3 {
         const m = AstraMatch3.best();
         if (!m) { A.gesture?.('m3-shrug', 2500); A.say(AstraMatch3.phrase('m3_nomove'), 'thinking', [], 0, true); break; }
         const before = Game.totalScore || 0;
-        await AstraMatch3.carry(m);
+        await AstraMatch3.carry(m, run);
         made++;
         if (AstraMatch3.auto !== run) break; // остановили, пока ходила — не хвалить себя после «передаю поле»
         if ((Game.totalScore || 0) - before >= 6 && Math.random() < 0.6) { A.gesture?.('m3-cheer', 1800); A.say(AstraMatch3.phrase('m3_mine'), 'proud', [], 2200, true); }
@@ -243,7 +243,7 @@ export class AstraMatch3 {
   }
 
   // подлететь к фишке, взять её в ладони, перенести к соседней клетке и сделать ход
-  static async carry(m) {
+  static async carry(m, run) {
     const A = AstraMatch3.A;
     const e1 = AstraMatch3.cell(...m.a), e2 = AstraMatch3.cell(...m.b);
     if (!e1 || !e2) return;
@@ -274,7 +274,8 @@ export class AstraMatch3 {
       e1.style.opacity = '';
       A.gesture?.('m3-release', 700);
     }
-    if (Game.blocked || !e1.isConnected || !e2.isConnected) return;
+    if (!AstraMatch3.active() || AstraMatch3.auto !== run || Game.blocked ||
+        !Game.field.contains(e1) || !Game.field.contains(e2) || AstraMatch3.movesLeft() <= 0) return;
     try { await Game.move(e1, e2); } catch (e) { console.error('astra m3 move', e); }
   }
 

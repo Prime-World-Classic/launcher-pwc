@@ -54,13 +54,16 @@ export class AstraEars {
   static on() {
     return Settings.settings?.astra !== false && Settings.settings?.astraMicrophoneAllowed === true;
   }
+  static online() {
+    return Settings.settings?.astra !== false && Settings.settings?.astraOnlineDialogue === true;
+  }
   static allowUpload() {
-    return AstraEars.on() && Settings.settings?.astraVoiceConsent === true;
+    return AstraEars.online() && AstraEars.on() && Settings.settings?.astraVoiceConsent === true;
   }
   static revokePhrase() {
     clearTimeout(AstraEars.holdTimer);
     AstraEars.pre = [];
-    AstraEars.preLen = AstraEars.wakeFed = AstraEars.until = AstraEars.conversationUntil = 0;
+    AstraEars.preLen = AstraEars.until = AstraEars.conversationUntil = 0;
     AstraEars.got = [];
     AstraEars.rec = [];
     AstraEars.partial = '';
@@ -140,6 +143,7 @@ export class AstraEars {
       AstraEars.ctx = new AudioContext();
       const rate = AstraEars.ctx.sampleRate;
       AstraEars.recRate = rate;
+      AstraEars.wakeFed = 0;
       AstraEars.wake = new AstraEars.model.KaldiRecognizer(rate, JSON.stringify([...WAKE_GRAMMAR, '[unk]']));
       // будит только окончательный результат с уверенностью: распознаватель с одним словом в словаре
       // склонен «слышать» его в любом шуме (проверено на настоящем микрофоне — ложные пробуждения)
@@ -251,11 +255,14 @@ export class AstraEars {
     AstraEars.lastWake = Date.now();
     AstraEars.listen(PHRASE_MS);
     // после имени в той же фразе были слова — прогнать записанный звук через полный распознаватель
-    if (at < words.length - 1 && pre.length) {
+    // Узкая грамматика выделяет только имя, даже если за ним без паузы идёт команда.
+    // Локальному распознавателю нужен и уже произнесённый хвост, не только новые сэмплы.
+    if (pre.length && Number.isFinite(Number(hit.end)) && Number(hit.end) > 0) {
       const rate = AstraEars.recRate;
       // с имени (оно потом срежется); время не сходится с буфером — весь буфер
       let from = Math.floor((Number(hit.start) || 0) * rate) - preStart;
       if (!(from >= 0 && from < rate * 6)) from = 0;
+      from = Math.max(0, from - Math.round(0.15 * rate));
       let skip = 0;
       for (const c of pre) {
         if (skip + c.length <= from) { skip += c.length; continue; }

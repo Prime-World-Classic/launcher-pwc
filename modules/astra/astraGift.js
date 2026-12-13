@@ -186,9 +186,9 @@ export class AstraGift {
   // ---------- подарок ----------
   static onGift(id) {
     const A = AstraGift.A;
-    if (!A?.root || !id) return;
+    if (!A?.root || !id || !AstraOutfit.isOwned(id)) return;
+    const owner = AstraOutfit.key();
     import('./astraScene.js').then(({ AstraScene }) => { AstraScene.giftAt = Date.now(); }).catch(() => {});
-    AstraOutfit.owned.add(id);
     const s = AstraGift.load();
     AstraGift.store({ item: s.item === id ? '' : s.item, step: 0, refused: 0, lastAsk: Date.now() });
     A.affinity?.(s.item === id ? 15 : 10); // то самое, о чём мечтала — радости больше
@@ -199,6 +199,7 @@ export class AstraGift {
     A.say(AstraGift.phrase('g_thanks'), 'love', [], 0, true, true);
     // примерить — когда договорит «спасибо»
     const wear = () => {
+      if (!A.root || owner !== AstraOutfit.key() || !AstraOutfit.isOwned(id)) return;
       if (A.speaking() || A.busy) { A.later(wear, 500); return; }
       AstraOutfit.set(id).then(() => { A.burst?.('spark'); A.say(AstraGift.phrase('g_wear'), 'happy', [], 0, true); });
     };

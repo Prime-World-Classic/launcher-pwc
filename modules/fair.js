@@ -119,6 +119,12 @@ const SERVER_TIMEOUT_MS = 2500;
 let serverSelectionUnsupported = false;
 
 const currentUserId = () => Number(App.storage?.data?.id) || 0;
+const pendingAstraOrders = new Set();
+const natural = (value) => (Number.isSafeInteger(value) || (typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))) && Number(value) >= 0;
+const asOutfit = (item) => Number(item?.categoryId) === CAT.astra ? AstraOutfit.fromExternal(item.externalId) : '';
+const realOutfit = (item) => !!asOutfit(item) && asOutfit(item) !== 'default';
+const ownsOutfit = (list, id) => Array.isArray(list) && list.some((entry) => asOutfit(entry) === id);
+const saleOutfit = (item) => !item.preview && realOutfit(item) && natural(item.id) && Number(item.id) > 0 && natural(item.price) && [true, 1, '1'].includes(item.enabled);
 
 const isUnsupported = (e) => String(e?.message ?? e).includes('Not method in object');
 
@@ -339,36 +345,38 @@ export async function fair(tab = null, { previewData = null } = {}) {
 
   const ctx = { topHero: { heroId: 1, skinId: 1, frameId: 0 }, available: [], purchased: [], local: { selected: {} } };
 
+  const user = currentUserId();
   const [available, purchased, topHero, local] = previewData ? [previewData.available, previewData.purchased, previewData.topHero, null] : await Promise.all([
     // SHOP_SCOPE: categories — что отдаёт новый бэкенд, allCategories — чтобы ярмарка
     // не осталась без экранов и похвал на старом. Без этого бэкенд режет категории
     // 4 и 5, и товары, уже лежащие в наборе игрока, в ярмарке не видны.
-    App.api.request('shop', 'available', SHOP_SCOPE).catch((e) => (App.error(e), [])),
-    App.api.request('shop', 'purchase', SHOP_SCOPE).catch((e) => (App.error(e), [])),
+    App.api.request('shop', 'available', SHOP_SCOPE).catch((e) => (App.error(e), null)),
+    App.api.request('shop', 'purchase', SHOP_SCOPE).catch((e) => (App.error(e), null)),
     App.api.request(App.CURRENT_MM, 'getHeroWithFrameId').catch((e) => (App.error(e), null)),
     loadSelection(),
   ]);
   if (topHero) ctx.topHero = topHero;
   if (local) ctx.local = local;
   // наряд Астры с номером, которого лаунчер не знает (новее лаунчера), — не показывать пустой карточкой
-  const known = (item) => item.categoryId !== CAT.astra || !!AstraOutfit.fromExternal(item.externalId);
-  ctx.available = (available || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId) && known(item));
-  ctx.purchased = (purchased || []).map((item) => ({ ...item, categoryId: Number(item.categoryId) })).filter((item) => isOpenCategory(item.categoryId) && known(item));
-
-  // тестовая сборка, а сервер ещё не продаёт наряды Астры — витрина-превью из лаунчера (astraOutfit.js)
-  if (AstraOutfit.testBuild && !ctx.available.some((i) => i.categoryId === CAT.astra) && !ctx.purchased.some((i) => i.categoryId === CAT.astra)) {
-    const preview = AstraOutfit.previewItems();
-    ctx.available.push(...preview);
-    ctx.purchased.push(...preview.filter((i) => !i.enabled));
-  }
+  const ready = Array.isArray(available) && Array.isArray(purchased) && user === currentUserId();
+  const normalize = (list) => (Array.isArray(list) ? list : []).filter(Boolean)
+    .map((item) => ({ ...item, categoryId: Number(item.categoryId) }))
+    .filter((item) => isOpenCategory(item.categoryId) && (item.categoryId !== CAT.astra || realOutfit(item)));
+  ctx.purchased = normalize(purchased);
+  ctx.available = normalize(available).filter((item) => item.categoryId !== CAT.astra ||
+    (ready && saleOutfit(item) && !ownsOutfit(ctx.purchased, asOutfit(item))));
+  if (ready && !previewData) AstraOutfit.replaceOwned(ctx.purchased);
 
   for (const categoryId of LOCAL_CATEGORIES) {
     // стандартный экран / похвала — всегда в коллекции
     ctx.purchased.push({ id: 0, categoryId, externalId: 'default', local: true });
   }
 
-  if (!previewData) await Shop.retrieveLastUpdate();
-  const initialTimeLeft = previewData ? 3600000 : Shop.timeBeforeUpdate;
+  let initialTimeLeft = 3600000;
+  if (!previewData) {
+    try { await Shop.retrieveLastUpdate(); initialTimeLeft = Shop.timeBeforeUpdate; }
+    catch (e) { App.error(e); initialTimeLeft = null; }
+  }
 
   const sidebar = DOM({ style: 'bs-sidebar' });
   const content = DOM({ style: ['bs-content', 'fair-content', 'wtop-list-scroll'] });
@@ -402,7 +410,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
   const cards = DOM({ style: 'fair-cards-wrap' });
 
   // ---- нижняя строка: таймер обновления ассортимента
-  const timerValue = DOM({ tag: 'b' }, Timer.getFormattedTimer(initialTimeLeft));
+  const timerValue = DOM({ tag: 'b' }, initialTimeLeft == null ? '—' : Timer.getFormattedTimer(initialTimeLeft));
   const footer = DOM({ style: ['bs-footer', 'fair-footer'] }, DOM({ style: 'fair-timer' }, Lang.text('shop_bottom'), ' ', timerValue));
 
   let selected = null;
@@ -585,7 +593,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
       if (!search.value.trim() && !isCollectionTab(shownTab)) {
         const cat = CATEGORIES.find((c) => c.id === shownTab);
         const ownsHere = ctx.purchased.some((p) => !cat || Number(p.categoryId) === cat.categoryId);
-        key = ownsHere ? 'fairAllOwned' : cat?.id === 'astra' ? 'fairAstraSoon' : 'fairNothingNow';
+        key = cat?.id === 'astra' ? (ready ? 'fairAstraSoon' : 'fairAstraOffline') : ownsHere ? 'fairAllOwned' : 'fairNothingNow';
       }
       cards.append(DOM({ style: 'bs-note' }, Lang.text(key)));
       return;
@@ -716,7 +724,12 @@ export async function fair(tab = null, { previewData = null } = {}) {
 
   const buy = (item) => {
     if (previewData) return;
-    if (!item.preview && crystalCount() < item.price) { // превью — понарошку, кристаллы не нужны
+    const gift = item.categoryId === CAT.astra;
+    const id = asOutfit(item);
+    const canOrder = () => user === currentUserId() && saleOutfit(item) && !pendingAstraOrders.has(user)
+      && !ownsOutfit(ctx.purchased, id) && !AstraOutfit.isOwned(id);
+    if (gift && !canOrder()) return;
+    if (crystalCount() < item.price) {
       Splash.show(DOM({}, Lang.text('fairNotEnough').replace('{price}', item.price).replace('{balance}', crystalCount())));
       return;
     }
@@ -729,15 +742,34 @@ export async function fair(tab = null, { previewData = null } = {}) {
       DOM({ tag: 'img', src: 'content/img/queue/DiamondBlue.png', style: ['fair-gem', 'fair-splash-gem'] }),
       '?',
     );
-    const gift = item.categoryId === CAT.astra;
+    let confirmed = false;
     confirm(gift ? 'fairGiftConfirm' : 'buyModalText', text, item, Lang.text(gift ? 'fairGift' : 'windowShopBuy'), async () => {
-      // витрина-превью (тестовая сборка): подарок понарошку — без сервера и без кристаллов
-      if (item.preview) {
-        const id = AstraOutfit.fromExternal(item.externalId);
-        AstraOutfit.addPreviewGift(id);
-        ctx.purchased.push({ ...item, enabled: false });
-        Sound.play(SOUNDS_LIBRARY.BUY, { id: 'ui-buy', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
-        window.dispatchEvent(new CustomEvent('astra-gift', { detail: { id } }));
+      if (gift) {
+        if (confirmed || !canOrder() || crystalCount() < item.price) return;
+        confirmed = true;
+        pendingAstraOrders.add(user);
+        // Не повторять платёж при неопределённом исходе. Перечитать коллекцию при открытии.
+        try {
+          const left = await App.api.request('shop', 'buy', { id: item.id });
+          if (user !== currentUserId()) return;
+          if (!natural(left)) throw new Error('Invalid shop balance');
+          const balance = Number(left);
+          View.castleTotalCrystal.firstChild.innerText = String(balance);
+          balanceValue.innerText = String(balance);
+          const items = await App.api.request('shop', 'purchase', SHOP_SCOPE);
+          if (user !== currentUserId()) return;
+          if (!ownsOutfit(items, id)) throw new Error('Missing purchased outfit');
+          ctx.purchased = [...normalize(items), ...ctx.purchased.filter((p) => p.local)];
+          AstraOutfit.replaceOwned(items);
+          Sound.play(SOUNDS_LIBRARY.BUY, { id: 'ui-buy', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
+          window.dispatchEvent(new CustomEvent('astra-gift', { detail: { id } }));
+        } catch (e) {
+          if (user !== currentUserId()) return;
+          App.error(e);
+          Splash.show(DOM({}, Lang.text('fairAstraVerify')));
+        } finally {
+          pendingAstraOrders.delete(user);
+        }
         item.enabled = false;
         refreshSidebar();
         renderCards();
@@ -762,8 +794,6 @@ export async function fair(tab = null, { previewData = null } = {}) {
           ctx.purchased = [...purchased.map((p) => ({ ...p, categoryId: Number(p.categoryId) })), ...localPurchased];
         }
         Sound.play(SOUNDS_LIBRARY.BUY, { id: 'ui-buy', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) });
-        // подарок Астре: она благодарит и сразу примеряет (astraGift.js)
-        if (gift) window.dispatchEvent(new CustomEvent('astra-gift', { detail: { id: AstraOutfit.fromExternal(item.externalId) } }));
       } catch (e) {
         App.error(e);
         return;
@@ -939,6 +969,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
   let timeLeft = initialTimeLeft;
   const timer = setInterval(() => {
     if (!root.isConnected) return;
+    if (timeLeft == null) return;
     timeLeft -= 1000;
     if (timeLeft <= 0) {
       clearInterval(timer);

@@ -1481,10 +1481,21 @@ const CASTLE_PAGES = {
     },
     { type: 'note', label: 'advNoteAstraListen' },
     {
-      type: 'setting', id: 'astraVoiceConsent', label: 'astraVoiceCloud', dep: ['astra', 'astraListen'],
+      type: 'setting', id: 'astraOnlineDialogue', label: 'astraOnlineDialogue', dep: ['astra'],
+      get: () => S().astraOnlineDialogue === true,
+      set: (on, ctx) => {
+        S().astraVoiceConsent = false;
+        astraSet('astraOnlineDialogue', on);
+        AstraCompanion.revokeOnline();
+        ctx.reshow?.();
+      },
+    },
+    { type: 'note', label: 'advNoteAstraOnlineDialogue' },
+    {
+      type: 'setting', id: 'astraVoiceConsent', label: 'astraVoiceCloud', dep: ['astra', 'astraListen', 'astraOnlineDialogue'],
       get: () => S().astraVoiceConsent === true,
       set: (on) => {
-        if (on && !AstraEars.on()) return;
+        if (on && (!AstraEars.on() || !AstraEars.online())) return;
         AstraEars.revokePhrase();
         astraSet('astraVoiceConsent', on);
       },

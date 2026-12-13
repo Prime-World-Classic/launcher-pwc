@@ -174,7 +174,7 @@ export class AstraHouseRoom {
     const hour = new Date().getHours();
     if (hour >= 20 || hour < 7) el.classList.add('is-night');
     el.innerHTML = `
-      <div class="astra-room__win">
+      <div class="astra-room__win" role="dialog" aria-modal="true" aria-label="${t('title')}">
         <div class="astra-room__title">${t('title')}</div>
         <button type="button" class="astra-room__x" aria-label="${t('close')}">×</button>
         <div class="astra-room__scene">
@@ -257,6 +257,7 @@ export class AstraHouseRoom {
     document.addEventListener('keydown', AstraHouseRoom.onKey);
     document.body.append(el);
     AstraHouseRoom.el = el;
+    el.querySelector('.astra-room__x').focus();
     AstraHouseRoom.render();
     const fig = el.querySelector('.astra-room__fig');
     AstraHouseRoom.puppet = new AstraPuppet(fig.querySelector('img'), fig.querySelector('canvas'));

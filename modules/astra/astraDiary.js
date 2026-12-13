@@ -7,6 +7,7 @@
 // и копятся по дням в localStorage (astra_diary_<аккаунт>, 8 дней). Прошедший день отправляется
 // сам при первом тике нового дня — и она скажет, что написала про вчера.
 
+import { AstraEars } from './astraEars.js';
 import { Lang } from '../lang.js';
 import { Stats } from '../stats.js';
 import { AstraOutfit } from './astraOutfit.js';
@@ -144,23 +145,47 @@ export class AstraDiary {
     return d?.[key] ?? d?.data?.[key] ?? null;
   }
   // отправить факты дня → запись (или null: мало фактов / не вышло)
+  static requests = new Set();
+  static revoke() {
+    for (const request of AstraDiary.requests) request.abort();
+    AstraDiary.requests.clear();
+    AstraDiary.stopAudio();
+    if (AstraDiary.isOpen()) AstraDiary.render(null);
+  }
+  static async request(suffix, field, body) {
+    if (!AstraEars.online()) throw new Error('Astra offline');
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 15000);
+    AstraDiary.requests.add(request);
+    try {
+      const res = await fetch(AstraDiary.base() + suffix, {
+        method: body ? 'POST' : 'GET', headers: AstraDiary.headers(!!body),
+        credentials: 'omit', redirect: 'error', signal: request.signal,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      if (!res.ok) throw new Error('diary ' + res.status);
+      const result = await res.json();
+      if (request.signal.aborted || !AstraEars.online()) throw new Error('Astra offline');
+      return AstraDiary.unwrap(result, field);
+    } finally {
+      clearTimeout(timeout);
+      AstraDiary.requests.delete(request);
+    }
+  }
   static async send(day, facts) {
-    const res = await fetch(AstraDiary.base(), { method: 'POST', headers: AstraDiary.headers(true), credentials: 'omit', body: JSON.stringify({ day, facts, lang: Lang.target === 'en' ? 'en' : 'ru' }) });
-    if (!res.ok) throw new Error('diary ' + res.status);
-    return AstraDiary.unwrap(await res.json(), 'entry');
+    return AstraDiary.request('', 'entry', { day, facts, lang: Lang.target === 'en' ? 'en' : 'ru' });
   }
   static async list() {
-    const res = await fetch(AstraDiary.base(), { headers: AstraDiary.headers(), credentials: 'omit' });
-    if (!res.ok) throw new Error('diary ' + res.status);
-    return AstraDiary.unwrap(await res.json(), 'entries') || [];
+    const entries = await AstraDiary.request('', 'entries');
+    return Array.isArray(entries) ? entries : [];
   }
   static async readAloud(day) {
-    const res = await fetch(AstraDiary.base() + '/read', { method: 'POST', headers: AstraDiary.headers(true), credentials: 'omit', body: JSON.stringify({ day }) });
-    if (!res.ok) return null;
-    return AstraDiary.unwrap(await res.json(), 'audio');
+    const audio = await AstraDiary.request('/read', 'audio', { day });
+    return /^data:audio\/(?:mpeg|ogg|wav);base64,/i.test(audio || '') ? audio : null;
   }
-  // прошедшие дни с неотправленными фактами; today — и сегодняшний
+
   static async sync(today = false) {
+    if (!AstraEars.online()) return null;
     const s = AstraDiary.load();
     s.sent ||= {};
     const now = dayKey();
@@ -181,6 +206,7 @@ export class AstraDiary {
   }
   // из тика Астры: раз в 10 минут — не наступил ли новый день (тогда написать про вчера)
   static tick(now) {
+    if (!AstraEars.online()) return;
     if (now < AstraDiary.checkAt) return;
     AstraDiary.checkAt = now + 10 * 60 * 1000;
     AstraDiary.sync(false).then((entry) => {
@@ -212,6 +238,8 @@ export class AstraDiary {
     document.addEventListener('keydown', AstraDiary.onKey, true);
     document.body.append(el);
     AstraDiary.el = el;
+    el.querySelector('.astra-diary__x').focus();
+    if (!AstraEars.online()) { AstraDiary.render(null); return; }
     let entries = null;
     try {
       await AstraDiary.sync(true);
@@ -224,6 +252,13 @@ export class AstraDiary {
     const t = AstraDiary.t.bind(AstraDiary);
     const pages = AstraDiary.el.querySelector('.astra-diary__pages');
     pages.replaceChildren();
+    if (!AstraEars.online()) {
+      const note = document.createElement('p');
+      note.className = 'astra-diary__note';
+      note.textContent = Lang.text('astraDiaryLocal');
+      pages.append(note);
+      return;
+    }
     if (entries === null) { pages.innerHTML = `<p class="astra-diary__note">${t('offline')}</p>`; return; }
     if (!entries.length) { pages.innerHTML = `<p class="astra-diary__note">${t('empty')}</p>`; return; }
     const today = dayKey();
@@ -264,6 +299,8 @@ export class AstraDiary {
       AstraDiary.audio = a;
       AstraDiary.A?.setEmotion?.('love');
       await a.play().catch(() => {});
+    } catch (e) {
+      AstraDiary.stopAudio();
     } finally {
       btn.disabled = false;
     }

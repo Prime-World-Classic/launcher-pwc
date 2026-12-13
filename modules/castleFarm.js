@@ -299,6 +299,7 @@ export class CastleFarm {
         Sound.play(SOUNDS_LIBRARY.GOLD_COINS, { id: 'ui-farm-collect', volume: Castle.GetVolume(Castle.AUDIO_SOUNDS) * 0.55 });
         CastleFarm.flyout(name, CastleFarm.BUILDINGS[name], amount);
       }
+      return amount;
     } catch (error) {
       App.error(CastleFarm.errorText(error));
     } finally {

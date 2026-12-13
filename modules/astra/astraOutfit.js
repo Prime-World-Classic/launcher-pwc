@@ -5,7 +5,6 @@
 // кадр образа (ALIAS), иначе обычное платье. Выбор хранится по аккаунту (localStorage astra_outfit_<id>).
 
 import { Lang } from '../lang.js';
-import { isTestManifest } from '../clientChannel.js';
 
 const ROOT = 'content/img/astra/';
 export const OUTFITS = [
@@ -56,51 +55,37 @@ export class AstraOutfit {
   static owned = new Set(['default']);
   static ownedLoaded = false;
   static fetchOwned = null; // async () => [{ categoryId, externalId }] — подставляет astraCompanion (App.api)
+  // Права принадлежат конкретному игроку. Даже тестовый лаунчер не выдаёт наряды сам.
+  static ownerKey = null;
+  static revision = 0;
+  static selection = 0;
+  static replaceOwned(list) {
+    if (!Array.isArray(list)) return false;
+    const next = new Set(['default']);
+    for (const item of list) {
+      if (Number(item?.categoryId) !== 7) continue;
+      const id = AstraOutfit.fromExternal(item.externalId);
+      if (id) next.add(id);
+    }
+    AstraOutfit.revision++;
+    AstraOutfit.owned = next;
+    AstraOutfit.ownedLoaded = true;
+    if (!next.has(AstraOutfit.id)) AstraOutfit.set('default', false);
+    return true;
+  }
   static async loadOwned() {
     if (!AstraOutfit.fetchOwned) return AstraOutfit.owned;
+    const rev = ++AstraOutfit.revision;
+    const key = AstraOutfit.key();
     try {
-      const list = await AstraOutfit.fetchOwned();
-      const next = new Set(['default']);
-      for (const it of list || []) if (Number(it.categoryId) === 7) { const id = AstraOutfit.fromExternal(it.externalId); if (id) next.add(id); }
-      AstraOutfit.owned = next;
-      AstraOutfit.ownedLoaded = true;
+      const items = await AstraOutfit.fetchOwned();
+      if (rev === AstraOutfit.revision && key === AstraOutfit.key()) AstraOutfit.replaceOwned(items);
     } catch (e) { console.warn('astra outfits', e); }
     return AstraOutfit.owned;
   }
-  // Тестовая сборка (манифест с Dev / Tests / Debug, clientChannel.js) — открыта только часть образов, остальные
-  // под замком и ведут в магазин, как у игрока (владелец 01.12: «не должно быть всё куплено, а только часть»).
-  // Открыть всё для проверки: localStorage.astra_all_outfits = '1'. Публичная — только подаренные (с сервера).
-  static testBuild = isTestManifest();
-  static TEST_OWNED = new Set(['autumn', 'winter', 'summer', 'casual', 'pajama']);
-  static testAll() {
-    try { return localStorage.getItem('astra_all_outfits') === '1'; } catch { return false; }
-  }
   static isOwned(id) {
-    if (id === 'default' || AstraOutfit.owned.has(id)) return true;
-    return AstraOutfit.testBuild && (AstraOutfit.TEST_OWNED.has(id) || AstraOutfit.testAll() || AstraOutfit.previewGifts().includes(id));
+    return id === 'default' || (AstraOutfit.ownedLoaded && AstraOutfit.owned.has(id));
   }
-
-  // ---------- витрина-превью (только тестовая сборка) ----------
-  // Игровой сервер ещё не продаёт наряды (нет товаров категории 7) — «Отдел Астры» показывает их из лаунчера,
-  // чтобы посмотреть, как всё выглядит. Покупка — понарошку: на сервер ничего не уходит, кристаллы не тратятся,
-  // подаренное помнится в localStorage astra_preview_gifts. Цены — как в pw-api/tools/astra_shop.sql.
-  static PRICE_RARE = new Set(['adornia', 'starlight', 'witch', 'sakura', 'evening', 'doct', 'wanderer']);
-  static previewGifts() {
-    try { return JSON.parse(localStorage.getItem('astra_preview_gifts') || '[]'); } catch { return []; }
-  }
-  static addPreviewGift(id) {
-    const list = AstraOutfit.previewGifts();
-    if (!list.includes(id)) list.push(id);
-    try { localStorage.setItem('astra_preview_gifts', JSON.stringify(list)); } catch {}
-  }
-  static previewItems() {
-    return OUTFITS.filter((o) => o.n).map((o) => ({
-      id: -o.n, externalId: o.n, categoryId: 7, price: AstraOutfit.PRICE_RARE.has(o.id) ? 250 : 100,
-      enabled: !AstraOutfit.isOwned(o.id), preview: true,
-    }));
-  }
-  // Товар её отдела на ярмарке (shop_item, категория 7): externalId — целое число в базе, номер образа (n в OUTFITS).
-  // Строка с id образа тоже понимается. Неизвестный — '' (такой товар не показывается).
   static fromExternal(x) {
     const s = String(x ?? '').trim();
     const o = /^\d+$/.test(s) ? OUTFITS.find((it) => it.n === Number(s)) : OUTFITS.find((it) => it.id === s);
@@ -112,11 +97,20 @@ export class AstraOutfit {
   }
   static attach(keyFn) {
     if (keyFn) AstraOutfit.key = keyFn;
+    const key = AstraOutfit.key();
+    if (key !== AstraOutfit.ownerKey) {
+      AstraOutfit.ownerKey = key;
+      AstraOutfit.revision++;
+      AstraOutfit.selection++;
+      AstraOutfit.owned = new Set(['default']);
+      AstraOutfit.ownedLoaded = false;
+      AstraOutfit.id = 'default';
+      AstraOutfit.frames = new Set();
+    }
     AstraOutfit.loadList(ROOT + 'umbrella.json').then((f) => { AstraOutfit.umbFrames = f; });
     let id = 'default';
     try { id = localStorage.getItem(AstraOutfit.storageKey()) || 'default'; } catch {}
-    // пока список подарков грузится — в выбранном (если он не подарен, set() вернёт платье после загрузки)
-    return AstraOutfit.loadOwned().then(() => AstraOutfit.set(id, false));
+    return AstraOutfit.loadOwned().then(() => key === AstraOutfit.key() ? AstraOutfit.set(id, false) : AstraOutfit.id);
   }
   static async load(id) {
     if (id === 'default') return new Set();
@@ -135,9 +129,10 @@ export class AstraOutfit {
   }
   static async set(id, save = true) {
     if (!OUTFITS.some((o) => o.id === id)) id = 'default';
-    // не подарен — не носит (список ещё не загрузился — не трогаем, чтобы не мигнуть платьем)
-    if (AstraOutfit.ownedLoaded && !AstraOutfit.isOwned(id)) id = 'default';
+    if (!AstraOutfit.isOwned(id)) id = 'default';
+    const selection = ++AstraOutfit.selection;
     const frames = await AstraOutfit.load(id);
+    if (selection !== AstraOutfit.selection || !AstraOutfit.isOwned(id)) return AstraOutfit.id;
     AstraOutfit.id = frames.size ? id : 'default';
     AstraOutfit.frames = frames;
     // сменила образ под дождём: свои кадры с зонтом есть — под зонтом, нет — зонт картинкой за спиной

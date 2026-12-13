@@ -46,6 +46,7 @@ export class Settings {
     astraTextSize: 100,
     // Новые разрешения: прежние значения по умолчанию не означают согласие.
     astraMicrophoneAllowed: false,
+    astraOnlineDialogue: false,
     astraVoiceConsent: false,
     // вид и характер (вкладка «Astra» в настройках замка, modules/astra/astraCompanion.js):
     // размер и непрозрачность фигуры в %, разговорчивость (0 — молчит, пока не позовёшь;
@@ -154,7 +155,7 @@ export class Settings {
         // старого launcher.cfg принудительно выключаем.
         this.settings.radminPriority = false;
         for (const key of ['astraListen', 'astraVoiceCloud', 'astraAutoSpend', 'astraBuildEdit']) delete this.settings[key];
-        if (this.settings.astraMicrophoneAllowed !== true) this.settings.astraVoiceConsent = false;
+        if (this.settings.astraMicrophoneAllowed !== true || this.settings.astraOnlineDialogue !== true) this.settings.astraVoiceConsent = false;
         // голос Astra: прежние 70% по умолчанию оказались слишком громкими — один раз снижаем до 55%
         // (своё значение, отличное от старого умолчания, не трогаем)
         // прежняя галочка «Astra сама собирает ресурсы» выключена — режим «не собирает»

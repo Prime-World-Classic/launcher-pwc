@@ -179,12 +179,26 @@ export class AstraLife {
   static lastBuilding = '';
   static plan = null; // объявленная трата, ждёт «Отменить»
 
+  static proposal = null;
+  static cancelUpgrade() {
+    AstraLife.plan = null;
+    AstraLife.proposal = null;
+  }
+  static cancelReachable(button) {
+    if (!button.isConnected || button.disabled || !button.getClientRects().length ||
+        button.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) return false;
+    const doc = button.ownerDocument;
+    if (!doc) return true;
+    const r = button.getBoundingClientRect();
+    return !doc.hidden && button.contains(doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }
   static spendOn() {
     return Settings.settings?.astra !== false && Settings.settings?.astraResourceSpendAllowed === true;
   }
   static ordinaryPrice(price) {
     return !!price && Object.keys(price).length > 0 && Object.entries(price).every(([key, amount]) =>
-      CastleFarm.RESOURCES.includes(key) && Number.isFinite(Number(amount)) && Number(amount) >= 0);
+      CastleFarm.RESOURCES.includes(key) && (typeof amount === 'number' || (typeof amount === 'string' && /^\d+$/.test(amount))) &&
+      Number.isSafeInteger(Number(amount)) && Number(amount) >= 0);
   }
   static canUpgrade(plan) {
     if (!plan || !AstraLife.spendOn() || !AstraLife.ordinaryPrice(plan.price)) return false;
@@ -212,7 +226,7 @@ export class AstraLife {
   static attach(A) {
     AstraLife.A = A;
     AstraLife.nextThink = Date.now() + rnd(40, 70) * 1000;
-    AstraLife.plan = null;
+    AstraLife.cancelUpgrade();
     if (!A.data.life) A.data.life = { spendDay: '', spendCount: 0, spendAt: 0, journal: [], away: null };
   }
 
@@ -375,16 +389,12 @@ export class AstraLife {
     AstraLife.lastBuilding = name;
     AstraLife.mind.curiosity = 0.2;
     const n = AstraLife.buildingName(name);
-    let text, emotion = 'happy', actions = [];
+    let text, emotion = 'happy';
     const farm = CastleFarm.isFarm(name) && CastleFarm.isBuilt(name) ? CastleFarm.building(name) : null;
     if (farm) {
       const level = Number(farm.level), max = Number(farm.maxLevel);
       if (level >= max) { text = AstraLife.phrase('look_farm_max', { n }); emotion = 'proud'; }
-      else if (farm.price && CastleFarm.affordable?.(farm.price) && !AstraLife.spendOn()) {
-        text = AstraLife.phrase('look_farm_can', { n });
-        emotion = 'surprised';
-        actions = [{ label: AstraLife.t('yes'), primary: true, run: () => CastleFarm.upgrade(name) }, { label: AstraLife.t('no'), run: () => {} }];
-      } else {
+      else {
         const v = CastleFarm.stored(name) || {};
         const p = Number(v.percent) || 0;
         text = AstraLife.phrase(p >= 80 ? 'look_fill_high' : p >= 30 ? 'look_fill_mid' : 'look_fill_low', { n });
@@ -395,9 +405,9 @@ export class AstraLife {
     }
     // ходит пешком: подходит к зданию и говорит у него (astraWalk.js); нельзя — показывает стрелкой
     const chosen = seen.find((x) => x.name === name);
-    const pointed = () => { A.say(text, emotion, actions); A.later(() => A.pointAt(name), 1500); };
-    if (!chosen || actions.length) pointed();
-    else AstraWalk.visit(chosen.b, () => A.say(text, emotion, actions)).then((went) => { if (!went) pointed(); }).catch(pointed);
+    const pointed = () => { A.say(text, emotion); A.later(() => A.pointAt(name), 1500); };
+    if (!chosen) pointed();
+    else AstraWalk.visit(chosen.b, () => A.say(text, emotion)).then((went) => { if (!went) pointed(); }).catch(pointed);
     // иногда сама открывает это здание, чтобы показать
     if (AstraLife.windowsOn() && typeof CastleBuildingsEvents[name] === 'function' && Date.now() - (AstraLife.last.show || 0) > 20 * 60000 && Math.random() < 0.35 && !actions.length) {
       AstraLife.last.show = Date.now();
@@ -451,7 +461,7 @@ export class AstraLife {
     const capped = res.filter((r) => (Number(wallet[r]) || 0) >= Number(st.limit));
     const max = Number(st.level) >= Number(st.maxLevel);
     // склад важнее ферм: можно потратить до 90% каждого ресурса (лишнее всё равно не влезает)
-    const can = !max && st.price && Object.entries(st.price).every(([r, a]) => Number(a) <= 0.9 * (Number(wallet[r]) || 0));
+    const can = !max && AstraLife.ordinaryPrice(st.price) && Object.entries(st.price).every(([r, a]) => Number(a) <= 0.9 * (Number(wallet[r]) || 0));
     return { level: Number(st.level), fill, capped, max, can, price: st.price };
   }
   static resourceCapped(r) {
@@ -477,7 +487,7 @@ export class AstraLife {
     for (const name of Object.keys(CastleFarm.BUILDINGS)) {
       if (!CastleFarm.isBuilt(name) || CastleFarm.busy?.has(name)) continue;
       const b = CastleFarm.building(name);
-      if (!b || !b.price || Number(b.level) >= Number(b.maxLevel)) continue;
+      if (!b || !AstraLife.ordinaryPrice(b.price) || Number(b.level) >= Number(b.maxLevel)) continue;
       const ok = Object.entries(b.price).every(([r, a]) => Number(a) <= 0.5 * (Number(wallet[r]) || 0));
       if (ok) cands.push({ name, level: Number(b.level) + 1, price: b.price });
     }
@@ -487,10 +497,11 @@ export class AstraLife {
 
   static upgrade(plan, away) {
     const A = AstraLife.A;
-    if (!AstraLife.canUpgrade(plan)) return;
+    if (away || AstraLife.plan || A.quiet() || A.asleep || A.root?.hidden || !AstraLife.canUpgrade(plan)) return;
+    plan = { ...plan, price: { ...plan.price } };
     const vars = { n: AstraLife.buildingName(plan.name), l: plan.level };
     const go = async () => {
-      AstraLife.plan = null;
+      AstraLife.cancelUpgrade();
       if (!AstraLife.canUpgrade(plan)) return;
       const before = AstraLife.levelOf(plan.name);
       A.setEmotion('thinking');
@@ -507,17 +518,26 @@ export class AstraLife {
       A.gesture('cheer', 2400);
       A.say(AstraLife.phrase(store ? 'storage_done' : 'upgrade_done', vars), 'proud', [], 0, true);
     };
-    if (away) { go(); return; }
     // объявить и дать 15 с на «Отменить»
-    AstraLife.plan = plan;
+    AstraLife.proposal = plan;
     A.say(AstraLife.phrase(plan.kind === 'storage' ? 'storage_offer' : 'upgrade_offer', vars), 'happy', [{ label: AstraLife.t('cancel'), run: () => {
-      AstraLife.plan = null;
+      AstraLife.cancelUpgrade();
       A.data.life.spendAt = Date.now(); // отказ — не предлагать снова ещё 3 часа
       if (plan.kind === 'storage') A.data.life.storageNo = Date.now(); // склад — не раньше чем через час
       A.save();
       A.say(AstraLife.phrase('upgrade_cancel'), 'shy', [], 0, true);
-    } }], 15000);
-    A.later(() => { if (AstraLife.plan === plan) go(); }, 15500);
+    }, onShown: (button) => {
+      if (AstraLife.proposal !== plan) return;
+      AstraLife.plan = plan;
+      A.later(() => {
+        if (AstraLife.plan !== plan) return;
+        if (!AstraLife.cancelReachable(button) || A.quiet() || A.asleep || A.root?.hidden) {
+          AstraLife.cancelUpgrade();
+          return;
+        }
+        return go();
+      }, 15500);
+    } }], 17000);
     // показывает рукой на здание: подходит к нему (поза point-up); нельзя пешком — стрелкой, как раньше
     const pb = (Castle.placedBuildings || []).find((x) => Castle.buildings?.[x.id] === plan.name);
     if (pb && AstraWalk.on()) {
@@ -612,14 +632,12 @@ export class AstraLife {
   static storageNotice(st) {
     const A = AstraLife.A;
     const name = CastleFarm.STORAGE || 'storage';
-    const group = !st.capped.length ? 'storage_near' : st.max ? 'storage_max' : st.can && !AstraLife.spendOn() ? 'storage_full' : st.can ? 'storage_full' : 'storage_cant';
+    const group = !st.capped.length ? 'storage_near' : st.max ? 'storage_max' : st.can ? 'storage_full' : 'storage_cant';
     // траты выключены, но улучшить можно — спросить кнопкой
-    const actions = st.can && !st.max && !AstraLife.spendOn()
-      ? [{ label: AstraLife.t('yes'), primary: true, run: () => CastleFarm.upgrade(name).then(() => { if (AstraLife.levelOf(name) > st.level) A.say(AstraLife.phrase('storage_done'), 'proud', [], 0, true); }) }, { label: AstraLife.t('no'), run: () => {} }]
-      : [];
+    // Предупреждение о складе не обходит проверку цены и разрешение на расходы.
     const pb = (Castle.placedBuildings || []).find((x) => Castle.buildings?.[x.id] === name);
-    const say = () => A.say(AstraLife.phrase(group), st.capped.length ? 'worried' : 'thinking', actions);
-    if (pb && !actions.length) AstraWalk.visit(pb, say, { look: 'point-talk', lookMs: 1500, talk: 'point-talk' }).then((went) => { if (!went) { say(); A.later(() => A.pointAt(name), 1500); } }).catch(say);
+    const say = () => A.say(AstraLife.phrase(group), st.capped.length ? 'worried' : 'thinking');
+    if (pb) AstraWalk.visit(pb, say, { look: 'point-talk', lookMs: 1500, talk: 'point-talk' }).then((went) => { if (!went) { say(); A.later(() => A.pointAt(name), 1500); } }).catch(say);
     else { say(); A.later(() => A.pointAt(name), 1500); }
   }
 

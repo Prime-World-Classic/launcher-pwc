@@ -15,6 +15,7 @@
 // из дневника, время суток, погода, симпатия, готовые ресурсы. Команды («собери ресурсы») — заготовками
 // сразу, без сайта; болтовня («как дела», «что делаешь») — персонажу, заготовка — если сайт недоступен.
 
+import { Lang } from '../lang.js';
 import { Settings } from '../settings.js';
 import { App } from '../app.js';
 import { Stats } from '../stats.js';
@@ -352,12 +353,13 @@ export class AstraTalk {
   static busy = false;
   static turns = []; // {role: player|astra, text, at} — разговор заготовками, ещё не отправленный на сайт
   static offlineUntil = 0; // сайт не отвечал — до этого времени отвечать заготовками, не ждать
-  static offline() { return Date.now() < AstraTalk.offlineUntil; }
+  static offline() { return !AstraEars.online() || Date.now() < AstraTalk.offlineUntil; }
   static recordUntil = 0;
   static recorded = 0;
 
   // ---------- память разговора ----------
   static note(role, text) {
+    if (!AstraEars.online()) return;
     const t = String(text || '').trim().slice(0, 200);
     if (!t) return;
     const now = Date.now();
@@ -569,7 +571,7 @@ export class AstraTalk {
     // нет связи с сайтом — не ждать его: знакомое — заготовкой, непонятное — честно сказать
     if (AstraTalk.offline()) {
       if (intent) AstraTalk.localTurn(intent, text);
-      else { AstraTalk.note('player', text); A.say(AstraTalk.phrase('v_offline'), 'shy', [], 0, true); AstraTalk.follow(); }
+      else { AstraTalk.note('player', text); A.say(AstraEars.online() ? AstraTalk.phrase('v_offline') : Lang.text('astraLocalMode'), 'shy', [], 0, true); AstraTalk.follow(); }
       return;
     }
     // болтовня — живым ответом (заготовка, если сайт не ответил); команды — заготовкой сразу
@@ -771,6 +773,7 @@ export class AstraTalk {
   }
   // { text, emotion, audio (data:audio/mpeg;base64,…) | null, heard }
   static async ask(text, audio, extra = {}) {
+    if (!AstraEars.online()) return null;
     const generation = AstraTalk.generation;
     const base = `${Stats.origin}/stats/backend/api/astra`;
     try {
@@ -795,6 +798,7 @@ export class AstraTalk {
       if (res.ok) {
         if (ctx.length) AstraTalk.turns = []; // сайт их записал в память разговора
         const d = await res.json();
+        if (!AstraEars.online() || generation !== AstraTalk.generation) return null;
         const x = d?.talk || d;
         if (x?.ms) console.debug('astra talk, мс:', x.ms); // где уходит время: stt / answer / tts / total
         if (x?.text) return { text: String(x.text), emotion: x.emotion, audio: x.audio || null, heard: x.heard || '', intent: String(x.intent || ''), actions: Array.isArray(x.actions) ? x.actions.map(String) : [] };
@@ -813,6 +817,7 @@ export class AstraTalk {
     finally { clearTimeout(timer); AstraTalk.activeRequests.delete(fallback); }
     if (!res.ok) return null;
     const d = await res.json();
+    if (!AstraEars.online() || generation !== AstraTalk.generation) return null;
     const ans = d?.answer || d?.data?.answer;
     const t = Array.isArray(ans?.text) ? ans.text.join(' ') : String(ans?.text || '');
     return t ? { text: t, emotion: 'happy', audio: null, intent: String(ans?.intent || '') } : null;
