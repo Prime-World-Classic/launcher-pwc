@@ -6,6 +6,7 @@ import { DOM } from './dom.js';
  */
 export class AstraUi {
   static STYLE_ID = 'astra-ui-style';
+  static open = new Map(); // id → ctx: повторное окно с тем же id закрывает прежнее целиком (с обработчиком Esc)
 
   static CSS = `
 .astra-modal-back{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,14,.62)}
@@ -39,32 +40,41 @@ export class AstraUi {
   }
 
   /**
-   * Окно: {id, title, badge, danger, body: [узлы], buttons: [{text, plain, onClick(ctx)}]}.
+   * Окно: {id, title, badge, danger, variant, body: [узлы], buttons: [{text, plain, onClick(ctx)}]}.
+   * variant — доп. класс astra-modal--<variant> (итоги матча: свой стиль в astraReport.js).
    * Повторный вызов с тем же id заменяет прежнее окно. → {root, close, setBody, setBusy}.
    */
-  static modal({ id, title, badge = 'Astra', danger = false, body = [], buttons = [] }) {
+  static modal({ id, title, badge = 'Astra', danger = false, variant = '', body = [], buttons = [] }) {
     AstraUi.injectStyle();
+    AstraUi.open.get(id)?.close();
     document.getElementById(id)?.remove();
+    const opener = document.activeElement;
     const content = DOM({ style: 'astra-modal__content' });
     const buttonRow = DOM({ style: 'astra-modal__buttons' });
     const box = DOM(
-      { style: danger ? ['astra-modal', 'astra-modal--danger'] : 'astra-modal' },
+      { style: ['astra-modal', ...(danger ? ['astra-modal--danger'] : []), ...(variant ? [`astra-modal--${variant}`] : [])] },
       DOM({ style: 'astra-modal__title' }, DOM({ style: 'astra-modal__badge' }, badge), DOM({ tag: 'span' }, title)),
       content,
       buttonRow,
     );
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', `${badge}: ${title}`);
     const root = DOM({ id, style: 'astra-modal-back' }, box);
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        ctx.close();
-      }
+      // Esc закрывает только верхнее окно Astra, а не все открытые разом
+      if (e.key !== 'Escape' || [...document.querySelectorAll('.astra-modal-back')].pop() !== root) return;
+      e.stopImmediatePropagation();
+      ctx.close();
     };
     const ctx = {
       root,
       close: () => {
         document.removeEventListener('keydown', onKey, true);
+        if (AstraUi.open.get(id) === ctx) AstraUi.open.delete(id);
+        const had = root.contains(document.activeElement);
         root.remove();
+        if (had && opener?.isConnected) opener.focus?.();
       },
       setBody: (nodes) => content.replaceChildren(...nodes),
       setBusy: (busy) => {
@@ -76,7 +86,10 @@ export class AstraUi {
     }
     ctx.setBody(body);
     document.addEventListener('keydown', onKey, true);
+    AstraUi.open.set(id, ctx);
     document.body.append(root);
+    // При небольшой высоте окна фокус нижней кнопки не должен скрывать заголовок и лидеров.
+    [...buttonRow.querySelectorAll('button')].pop()?.focus({ preventScroll: true });
     return ctx;
   }
 
