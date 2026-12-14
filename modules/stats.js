@@ -1,5 +1,6 @@
 import { App } from './app.js';
 import { NetAdapters } from './netAdapters.js';
+import { parseSpoofPs, installState, spoofNamesForPs, signReport, pickNonce } from './spoofSignals.js';
 
 /*
  * Статистика игрока (аудит) внутри лаунчера.
@@ -432,7 +433,10 @@ export class Stats {
         n: fp.macs, d: fp.disks, s: fp.monitors,
         h: fp.hostname, o: fp.os, p: fp.cpu,
         x: { nw: Stats.nwVersion(), pn: sp.cpuName, pc: sp.cpuCores, pt: sp.cpuThreads, g: sp.gpus, rm: sp.ramMb, rl: sp.ramModules, bd: sp.board, dk: sp.disks, mo: sp.monitors },
+        ...fp.spoof,
       };
+      // Подпись — отдельно и не дольше пары секунд: без неё отчёт всё равно уходит.
+      Object.assign(body, await Stats.reportSignature(token, body));
       await fetch(`${Stats.origin}/stats/backend/api/launcher/env`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -443,13 +447,39 @@ export class Stats {
     }
   }
 
+  /**
+   * {nonce, sig} для тела отчёта (docs/dev/SPOOFERS.md в pw-audit, «Подпись
+   * отчёта»): одноразовый nonce с сервера тем же токеном, HMAC по
+   * spoofSignals.signReport. Любая ошибка — {} (отчёт уйдёт без подписи).
+   */
+  static async reportSignature(token, body) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : 0;
+    try {
+      const res = await fetch(`${Stats.origin}/stats/backend/api/launcher/nonce`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: ctrl?.signal,
+      });
+      if (!res.ok) return {};
+      const nonce = pickNonce(await res.json());
+      if (!nonce) return {};
+      return { nonce, sig: signReport(require('crypto'), token, nonce, body) };
+    } catch {
+      return {};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Сбор идентификаторов устройства средствами Node/NW.js (без сторонних модулей). */
   static async collectFingerprint() {
     const os = require('os');
     // Только встроенные карты, как для игры (netAdapters.js): VPN, USB и
     // виртуальные адаптеры переходят между ПК и склеивали разных игроков.
     await NetAdapters.load(require('child_process'), process.platform);
-    const macs = NetAdapters.pick(os.networkInterfaces() || {}, NetAdapters.adapters).map((mac) => mac.toUpperCase());
+    const picked = NetAdapters.pickStage(os.networkInterfaces() || {}, NetAdapters.adapters);
+    const macs = picked.list.map((mac) => mac.toUpperCase());
     const fp = {
       hostname: os.hostname(),
       os: `${os.type()} ${os.release()}`,
@@ -461,15 +491,45 @@ export class Stats {
       biosUuid: '',
       baseboard: '',
       cpuId: '',
+      // Поля для поиска спуферов (docs/dev/SPOOFERS.md в pw-audit): sm, ds, ts, dr, wi, it, ma.
+      spoof: picked.stage ? { ma: picked.stage } : {},
     };
     if (process.platform === 'win32') {
       try {
-        Object.assign(fp, await Stats.winHardware());
+        const hw = await Stats.winHardware();
+        const { installReg, spoof, ...rest } = hw;
+        Object.assign(fp, rest);
+        Object.assign(fp.spoof, spoof);
+        // Метка установки: реестр прочитал PowerShell, файл и localStorage — здесь.
+        if (installReg !== undefined) fp.spoof.it = installState([installReg, await Stats.installFile(), Stats.installStorage()]);
       } catch {
         /* нет доступа к PowerShell/CIM — обойдёмся MAC и хостом */
       }
     }
     return fp;
+  }
+
+  /**
+   * Копии метки установки — те же места, что у cacheIndex.js (исходник —
+   * pw-api cacheIndex.pre-obf.js): файл %LOCALAPPDATA%\PrimeWorldClassic\cache.idx
+   * и localStorage 'pwc-cache-index'. Только читаем; '' — нет копии.
+   */
+  static async installFile() {
+    try {
+      const path = require('path');
+      const base = process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local');
+      return `${await require('fs').promises.readFile(path.join(base, 'PrimeWorldClassic', 'cache.idx'), 'utf8')}`;
+    } catch {
+      return '';
+    }
+  }
+
+  static installStorage() {
+    try {
+      return `${localStorage.getItem('pwc-cache-index') || ''}`;
+    } catch {
+      return '';
+    }
   }
 
   /** Серийники и UUID железа Windows — одним вызовом PowerShell (CIM), в JSON. */
@@ -490,10 +550,24 @@ export class Stats {
         "$vram=@{}; Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | ForEach-Object { $m=$_.'HardwareInformation.qwMemorySize'; if($_.DriverDesc -and $m){ $vram[$_.DriverDesc]=[int64]$m } }",
         '$gpus=Get-CimInstance Win32_VideoController | ForEach-Object { $m=$vram[$_.Name]; if(-not $m){ $m=[int64]$_.AdapterRAM }; [pscustomobject]@{ name=$_.Name; mb=[int64]($m/1MB) } }',
         '$ram=Get-CimInstance Win32_PhysicalMemory | ForEach-Object { [pscustomobject]@{ maker=$_.Manufacturer; part=$_.PartNumber; mb=[int64]($_.Capacity/1MB); speed=[int]$_.ConfiguredClockSpeed } }',
+        // Поиск спуферов (поля sm, ds, ts, dr, wi, it). Всё читается без прав администратора.
+        // SMBIOS UUID из реестра — сверка с WMI (sm.r против sm.w).
+        "$smr=(Get-ItemProperty 'HKLM:\\SYSTEM\\HardwareConfig' -Name LastConfig).LastConfig",
+        // Серийники дисков из Storage — сверка с Win32_DiskDrive; $null, если Storage не ответил.
+        '$pd=$null; try { $pd=@(Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk -ErrorAction Stop | ForEach-Object { $_.SerialNumber } | Where-Object { $_ }) } catch {}',
+        "$sso=(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control' -Name SystemStartOptions).SystemStartOptions; $ts=$null; if($null -ne $sso){ $ts=[int]([string]$sso -match 'TESTSIGNING') }",
+        // Драйверы и службы из списка spoofNames.js: имя службы и имя файла без расширения.
+        // Ветка Services в реестре — тот же источник, что у Win32_SystemDriver и Win32_Service,
+        // но читается за доли секунды, а два запроса CIM — до пары секунд.
+        `$sn=@(${spoofNamesForPs().map((n) => `'${n}'`).join(',')})`,
+        "$svk=@(Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services'); $dr=$null; if($svk.Count){ $dr=@($svk | ForEach-Object { $_.PSChildName; $m=[regex]::Match([string]$_.GetValue('ImagePath'),'[^\\\\/\\x22]+?\\.(sys|exe)\\b','IgnoreCase'); if($m.Success){ [IO.Path]::GetFileNameWithoutExtension($m.Value) } } | Where-Object { $_ } | ForEach-Object { ([string]$_).ToLower() } | Where-Object { $sn -contains $_ } | Select-Object -Unique -First 20) }",
+        "$wi=$null; $osi=Get-CimInstance Win32_OperatingSystem; if($osi.InstallDate){ $wi=[int64](($osi.InstallDate.ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds) }",
+        // Метка установки из реестра (как cacheIndex.js); наружу уходит только n/same.
+        "$ir=(Get-ItemProperty 'HKCU:\\Software\\PrimeWorldClassic' -Name CacheIndex).CacheIndex",
         '$diskModels=Get-CimInstance Win32_DiskDrive | ForEach-Object { [pscustomobject]@{ model=$_.Model; gb=[int64]($_.Size/1GB) } }',
         "$monNames=Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID | ForEach-Object { (($_.UserFriendlyName | Where-Object {$_ -gt 0} | ForEach-Object {[char]$_}) -join '') } | Where-Object { $_ }",
         "$specs=[pscustomobject]@{ cpuName=$cpu.Name; cpuCores=[int]$cpu.NumberOfCores; cpuThreads=[int]$cpu.NumberOfLogicalProcessors; gpus=@($gpus); ram=@($ram); ramMb=[int64]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1MB); board=(($bb.Manufacturer,$bb.Product | Where-Object { $_ }) -join ' '); disks=@($diskModels); monitors=@($monNames) }",
-        '[pscustomobject]@{ machineId=$mg; biosUuid=$csp.UUID; baseboard=$bb.SerialNumber; cpuId=$cpu.ProcessorId; disks=@($disks); monitors=@($mons); specs=$specs } | ConvertTo-Json -Compress -Depth 5',
+        '[pscustomobject]@{ machineId=$mg; biosUuid=$csp.UUID; baseboard=$bb.SerialNumber; cpuId=$cpu.ProcessorId; disks=@($disks); monitors=@($mons); specs=$specs; smr=$smr; pd=$pd; ts=$ts; dr=$dr; wi=$wi; ir=[string]$ir } | ConvertTo-Json -Compress -Depth 5',
       ].join('; ');
       execFile(
         'powershell.exe',
@@ -528,6 +602,8 @@ export class Stats {
               monitors: toList(s.monitors),
             };
             resolve({
+              spoof: parseSpoofPs(o),
+              installReg: `${o.ir == null ? '' : o.ir}`,
               specs,
               machineId: clean(o.machineId),
               biosUuid: clean(o.biosUuid),
