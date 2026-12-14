@@ -7,6 +7,7 @@ import { Lang } from './lang.js';
 import { App } from './app.js';
 import { NativeAPI } from './nativeApi.js';
 import { Settings } from './settings.js';
+import { Stats } from './stats.js';
 import { AstraCompanion } from './astra/astraCompanion.js';
 import { AstraEars } from './astra/astraEars.js';
 import { Voice } from './voice.js';
@@ -1392,6 +1393,15 @@ const CASTLE_PAGES = {
       },
     },
     { type: 'note', label: 'advNoteBadWordsFilter' },
+    {
+      type: 'setting',
+      id: 'extendedDeviceReport',
+      label: 'extendedDeviceReport',
+      available: () => Stats.extendedReportAvailable(),
+      get: () => Stats.extendedReportAllowed(),
+      set: (on, ctx) => { if (!Stats.setExtendedReportAllowed(on)) ctx.reshow?.(); },
+    },
+    { type: 'note', get label() { return Stats.extendedReportAvailable() ? 'extendedDeviceReportNote' : 'deviceReportUnavailable'; } },
     { type: 'language' },
   ],
   // Astra: всё сохраняется сразу (WriteSettings) и применяется без перезапуска
@@ -1702,6 +1712,7 @@ function buildCastlePage(rowsDesc, ctx) {
         desc.set(checked, ctx);
         updateEnabled();
       });
+      if (desc.available && !desc.available()) box.disabled = true;
       box.dataset.setting = desc.id; // Settings.syncFullscreenUI находит галочку по нему
       const label = DOM({ tag: 'label', style: 'bs-row-label' }, Lang.text(desc.label));
       label.addEventListener('click', () => {

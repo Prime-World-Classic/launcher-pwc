@@ -54,6 +54,19 @@ export class NetAdapters {
    * @returns {string[]} адреса в виде 'aa:bb:cc:dd:ee:ff'
    */
   static pick(interfaces, adapters = null) {
+    return NetAdapters.pickStage(interfaces, adapters).list;
+  }
+
+  /**
+   * То же, что pick, плюс стадия фильтра, которая дала список: strict (карта
+   * PCI по данным Windows), clean, named, all; '' — адресов нет. Без данных
+   * Windows строгий фильтр не применяется, такой список помечается clean.
+   * Стадия уходит в отпечаток для сайта (поле ma): спуфер MAC часто даёт
+   * только «мягкие» стадии.
+   *
+   * @returns {{list: string[], stage: string}}
+   */
+  static pickStage(interfaces, adapters = null) {
     const seen = new Map(); // mac → имя интерфейса
     for (const [name, list] of Object.entries(interfaces || {})) {
       for (const ni of list || []) {
@@ -66,18 +79,20 @@ export class NetAdapters {
     const named = all.filter((mac) => !NetAdapters.SKIP.test(seen.get(mac)));
     const clean = named.filter((mac) => !NetAdapters.badAddress(mac));
 
-    let strict = clean;
+    const stages = [];
     if (adapters && adapters.size) {
-      strict = clean.filter((mac) => {
+      const strict = clean.filter((mac) => {
         const info = adapters.get(mac);
         return Boolean(info && info.physical && /^PCI\\/i.test(info.pnp) && !NetAdapters.SKIP.test(info.name));
       });
+      stages.push(['strict', strict]);
     }
+    stages.push(['clean', clean], ['named', named], ['all', all]);
 
-    for (const list of [strict, clean, named, all]) {
-      if (list.length) return list;
+    for (const [stage, list] of stages) {
+      if (list.length) return { list, stage };
     }
-    return [];
+    return { list: [], stage: '' };
   }
 
   /** Разбор ответа PowerShell: [{m, p, f, n}] → Map mac → {pnp, physical, name}. */

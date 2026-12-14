@@ -1,5 +1,6 @@
 import { App } from './app.js';
 import { NetAdapters } from './netAdapters.js';
+import { parseSpoofPs, installState, spoofNamesForPs, signReport, pickNonce, EXTENDED_DEVICE_REPORT_VERIFIED } from './spoofSignals.js';
 
 /*
  * Статистика игрока (аудит) внутри лаунчера.
@@ -30,6 +31,9 @@ import { NetAdapters } from './netAdapters.js';
  * скачивается и запускается в фоне, а при следующем открытии экрана аудит
  * перемонтируется уже на ней (на глазах у игрока ничего не пропадает).
  */
+// Сборка для отладки не должна пересылать токен и отчёт хосту из localStorage.
+const REPORT_ORIGIN = "https://pw.zone-play.com";
+
 export class Stats {
   // Сервер сайта. Для отладки на стенде: localStorage.pw_stats_origin = 'http://localhost:8080'.
   static origin = (() => {
@@ -400,6 +404,7 @@ export class Stats {
 
   /** Вход или выход в лаунчере: аудит должен узнать нового игрока. */
   static authChanged() {
+    if (Stats.reportPending && !Stats.reportCurrent(Stats.reportPending)) Stats.cancelReport();
     if (!Stats.handle) return;
     const token = Stats.currentToken();
     if (token === Stats.token) return;
@@ -407,24 +412,67 @@ export class Stats {
     Stats.handle.setToken(token);
   }
 
-  /**
-   * Отпечаток устройства → серверу (один раз на аккаунт за запуск лаунчера).
-   * Только из лаунчера (нужен nw и токен лаунчера); ошибки проглатываются,
-   * чтобы ничто не мешало открытию статистики.
-   */
-  static async sendFingerprint(token) {
-    if (typeof nw === 'undefined' || !token || token.indexOf('launcher_') !== 0) return;
-    if (Stats.fpSentToken === token) return;
-    Stats.fpSentToken = token;
-    let fp;
+  static reportPending = null;
+
+  // Разрешение действует на этом устройстве и только для текущей учётной записи.
+  static reportKey() {
+    const id = Number(App?.storage?.data?.id);
+    return Number.isSafeInteger(id) && id > 0 ? 'pwc.device-check.v1.' + id : '';
+  }
+
+  static extendedReportAvailable() {
+    return EXTENDED_DEVICE_REPORT_VERIFIED && Stats.origin === REPORT_ORIGIN;
+  }
+
+  static extendedReportAllowed() {
+    if (!Stats.extendedReportAvailable()) return false;
+    const key = Stats.reportKey();
     try {
-      fp = await Stats.collectFingerprint();
+      return !!key && localStorage.getItem(key) === 'allowed';
     } catch {
-      Stats.fpSentToken = ''; // не вышло собрать — можно попробовать позже
-      return;
+      return false;
     }
-    if (!fp) return;
+  }
+
+  static setExtendedReportAllowed(value) {
+    const key = Stats.reportKey();
+    if (!key || (value && !Stats.extendedReportAvailable())) return false;
+    if (!value && Stats.reportPending?.extended) Stats.cancelReport();
     try {
+      if (value === true) localStorage.setItem(key, 'allowed');
+      else localStorage.removeItem(key);
+    } catch {
+      return false;
+    }
+    return Stats.extendedReportAllowed() === value;
+  }
+
+  static cancelReport() {
+    const report = Stats.reportPending;
+    Stats.reportPending = null;
+    report?.controller.abort();
+  }
+
+  static reportCurrent(report) {
+    return !!report && report === Stats.reportPending && !report.controller.signal.aborted &&
+      Stats.origin === REPORT_ORIGIN && report.account === Stats.reportKey() && report.token === Stats.currentToken() &&
+      (!report.extended || Stats.extendedReportAllowed());
+  }
+
+  /** Отпечаток устройства: прежний набор полей по умолчанию. Вход не ждёт. */
+  static async sendFingerprint(token) {
+    if (typeof nw === 'undefined' || typeof token !== 'string' || !token.startsWith('launcher_') || !Stats.reportKey()) return;
+    if (Stats.origin !== REPORT_ORIGIN || token !== Stats.currentToken() || Stats.fpSentToken === token) return;
+    Stats.cancelReport();
+    // Не расширяем отчёт с тестовым токеном или сессией другого аккаунта.
+    const extended = EXTENDED_DEVICE_REPORT_VERIFIED && Stats.extendedReportAllowed() && !token.startsWith('launcher_dev_') &&
+      (!token.startsWith('launcher_s1_') || token === Stats.sessionToken());
+    const report = { account: Stats.reportKey(), token, extended, controller: new AbortController() };
+    Stats.reportPending = report;
+    Stats.fpSentToken = token;
+    try {
+      const fp = await Stats.collectFingerprint(report);
+      if (!fp || !Stats.reportCurrent(report)) return;
       // Short opaque wire keys so the request body gives nothing away.
       const sp = fp.specs || {};
       const body = {
@@ -433,23 +481,59 @@ export class Stats {
         h: fp.hostname, o: fp.os, p: fp.cpu,
         x: { nw: Stats.nwVersion(), pn: sp.cpuName, pc: sp.cpuCores, pt: sp.cpuThreads, g: sp.gpus, rm: sp.ramMb, rl: sp.ramModules, bd: sp.board, dk: sp.disks, mo: sp.monitors },
       };
-      await fetch(`${Stats.origin}/stats/backend/api/launcher/env`, {
+      // Сбой запроса nonce/подписи: только прежнее тело, без расширенных полей.
+      const candidate = EXTENDED_DEVICE_REPORT_VERIFIED && report.extended ? { ...body, ...fp.spoof } : body;
+      const signature = await Stats.reportSignature(report, candidate);
+      if (!Stats.reportCurrent(report)) return;
+      await fetch(REPORT_ORIGIN + '/stats/backend/api/launcher/env', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        credentials: 'omit', redirect: 'error', signal: report.controller.signal,
+        body: JSON.stringify(signature ? { ...candidate, ...signature } : body),
       });
     } catch {
-      Stats.fpSentToken = '';
+      if (Stats.reportPending === report) Stats.fpSentToken = '';
+    } finally {
+      if (Stats.reportPending === report) Stats.reportPending = null;
+    }
+  }
+
+  static async reportSignature(report, body) {
+    if (!Stats.reportCurrent(report)) return null;
+    const ctrl = new AbortController();
+    const stop = () => ctrl.abort();
+    const timer = setTimeout(stop, 3000);
+    report.controller.signal.addEventListener('abort', stop, { once: true });
+    try {
+      const res = await fetch(REPORT_ORIGIN + '/stats/backend/api/launcher/nonce', {
+        headers: { Authorization: 'Bearer ' + report.token },
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: ctrl.signal,
+      });
+      if (!res.ok || res.redirected) return null;
+      const data = await res.json();
+      const nonce = pickNonce(data);
+      if (!nonce || data.ok !== true || ctrl.signal.aborted || !Stats.reportCurrent(report)) return null;
+      const expiry = data.exp ?? data.data?.exp;
+      if (expiry != null && (!Number.isSafeInteger(expiry) || (expiry < 1e12 ? expiry * 1000 : expiry) <= Date.now())) return null;
+      return { nonce, sig: signReport(require('crypto'), report.token, nonce, body) };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      report.controller.signal.removeEventListener('abort', stop);
     }
   }
 
   /** Сбор идентификаторов устройства средствами Node/NW.js (без сторонних модулей). */
-  static async collectFingerprint() {
+  static async collectFingerprint(report) {
     const os = require('os');
     // Только встроенные карты, как для игры (netAdapters.js): VPN, USB и
     // виртуальные адаптеры переходят между ПК и склеивали разных игроков.
     await NetAdapters.load(require('child_process'), process.platform);
-    const macs = NetAdapters.pick(os.networkInterfaces() || {}, NetAdapters.adapters).map((mac) => mac.toUpperCase());
+    if (!Stats.reportCurrent(report)) return null;
+    const extended = EXTENDED_DEVICE_REPORT_VERIFIED && report.extended;
+    const picked = NetAdapters.pickStage(os.networkInterfaces() || {}, NetAdapters.adapters);
+    const macs = picked.list.map((mac) => mac.toUpperCase());
     const fp = {
       hostname: os.hostname(),
       os: `${os.type()} ${os.release()}`,
@@ -461,10 +545,22 @@ export class Stats {
       biosUuid: '',
       baseboard: '',
       cpuId: '',
+      // Поля для поиска спуферов (docs/dev/SPOOFERS.md в pw-audit): sm, ds, ts, dr, wi, it, ma.
+      spoof: extended && picked.stage ? { ma: picked.stage } : {},
     };
     if (process.platform === 'win32') {
       try {
-        Object.assign(fp, await Stats.winHardware());
+        const hw = await Stats.winHardware(extended);
+        if (!Stats.reportCurrent(report)) return null;
+        const { installReg, spoof, ...rest } = hw;
+        Object.assign(fp, rest);
+        Object.assign(fp.spoof, spoof);
+        // Метка установки: реестр прочитал PowerShell, файл и localStorage — здесь.
+        if (extended && installReg !== undefined) {
+          const file = await Stats.installFile();
+          if (!Stats.reportCurrent(report)) return null;
+          fp.spoof.it = installState([installReg, file, Stats.installStorage()]);
+        }
       } catch {
         /* нет доступа к PowerShell/CIM — обойдёмся MAC и хостом */
       }
@@ -472,8 +568,32 @@ export class Stats {
     return fp;
   }
 
+  /**
+   * Копии метки установки — те же места, что у cacheIndex.js (исходник —
+   * pw-api cacheIndex.pre-obf.js): файл %LOCALAPPDATA%\PrimeWorldClassic\cache.idx
+   * и localStorage 'pwc-cache-index'. Только читаем; '' — нет копии.
+   */
+  static async installFile() {
+    try {
+      const path = require('path');
+      const base = process.env.LOCALAPPDATA || path.join(require('os').homedir(), 'AppData', 'Local');
+      return `${await require('fs').promises.readFile(path.join(base, 'PrimeWorldClassic', 'cache.idx'), 'utf8')}`;
+    } catch {
+      return '';
+    }
+  }
+
+  static installStorage() {
+    try {
+      return `${localStorage.getItem('pwc-cache-index') || ''}`;
+    } catch {
+      return '';
+    }
+  }
+
   /** Серийники и UUID железа Windows — одним вызовом PowerShell (CIM), в JSON. */
-  static winHardware() {
+  static winHardware(requestExtended = false) {
+    const extended = EXTENDED_DEVICE_REPORT_VERIFIED && requestExtended;
     return new Promise((resolve, reject) => {
       const { execFile } = require('child_process');
       const script = [
@@ -490,10 +610,27 @@ export class Stats {
         "$vram=@{}; Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | ForEach-Object { $m=$_.'HardwareInformation.qwMemorySize'; if($_.DriverDesc -and $m){ $vram[$_.DriverDesc]=[int64]$m } }",
         '$gpus=Get-CimInstance Win32_VideoController | ForEach-Object { $m=$vram[$_.Name]; if(-not $m){ $m=[int64]$_.AdapterRAM }; [pscustomobject]@{ name=$_.Name; mb=[int64]($m/1MB) } }',
         '$ram=Get-CimInstance Win32_PhysicalMemory | ForEach-Object { [pscustomobject]@{ maker=$_.Manufacturer; part=$_.PartNumber; mb=[int64]($_.Capacity/1MB); speed=[int]$_.ConfiguredClockSpeed } }',
+        ...(extended ? [
+          // Поиск спуферов (поля sm, ds, ts, dr, wi, it). Всё читается без прав администратора.
+          // SMBIOS UUID из реестра — сверка с WMI (sm.r против sm.w).
+          "$smr=(Get-ItemProperty 'HKLM:\\SYSTEM\\HardwareConfig' -Name LastConfig).LastConfig",
+          // Серийники дисков из Storage — сверка с Win32_DiskDrive; $null, если Storage не ответил.
+          '$pd=$null; try { $pd=@(Get-CimInstance -Namespace root/Microsoft/Windows/Storage -ClassName MSFT_PhysicalDisk -ErrorAction Stop | ForEach-Object { $_.SerialNumber } | Where-Object { $_ }) } catch {}',
+          "$sso=(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control' -Name SystemStartOptions).SystemStartOptions; $ts=$null; if($null -ne $sso){ $ts=[int]([string]$sso -match 'TESTSIGNING') }",
+          // Драйверы и службы из списка spoofNames.js: имя службы и имя файла без расширения.
+          // Ветка Services в реестре — тот же источник, что у Win32_SystemDriver и Win32_Service,
+          // но читается за доли секунды, а два запроса CIM — до пары секунд.
+          `$sn=@(${spoofNamesForPs().map((n) => `'${n}'`).join(',')})`,
+          "$svk=@(Get-ChildItem 'HKLM:\\SYSTEM\\CurrentControlSet\\Services'); $dr=$null; if($svk.Count){ $dr=@($svk | ForEach-Object { $_.PSChildName; $m=[regex]::Match([string]$_.GetValue('ImagePath'),'[^\\\\/\\x22]+?\\.(sys|exe)\\b','IgnoreCase'); if($m.Success){ [IO.Path]::GetFileNameWithoutExtension($m.Value) } } | Where-Object { $_ } | ForEach-Object { ([string]$_).ToLower() } | Where-Object { $sn -contains $_ } | Select-Object -Unique -First 20) }",
+          "$wi=$null; $osi=Get-CimInstance Win32_OperatingSystem; if($osi.InstallDate){ $wi=[int64](($osi.InstallDate.ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds) }",
+          // Метка установки из реестра (как cacheIndex.js); наружу уходит только n/same.
+          "$ir=(Get-ItemProperty 'HKCU:\\Software\\PrimeWorldClassic' -Name CacheIndex).CacheIndex",
+        ] : []),
         '$diskModels=Get-CimInstance Win32_DiskDrive | ForEach-Object { [pscustomobject]@{ model=$_.Model; gb=[int64]($_.Size/1GB) } }',
         "$monNames=Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID | ForEach-Object { (($_.UserFriendlyName | Where-Object {$_ -gt 0} | ForEach-Object {[char]$_}) -join '') } | Where-Object { $_ }",
         "$specs=[pscustomobject]@{ cpuName=$cpu.Name; cpuCores=[int]$cpu.NumberOfCores; cpuThreads=[int]$cpu.NumberOfLogicalProcessors; gpus=@($gpus); ram=@($ram); ramMb=[int64]((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1MB); board=(($bb.Manufacturer,$bb.Product | Where-Object { $_ }) -join ' '); disks=@($diskModels); monitors=@($monNames) }",
-        '[pscustomobject]@{ machineId=$mg; biosUuid=$csp.UUID; baseboard=$bb.SerialNumber; cpuId=$cpu.ProcessorId; disks=@($disks); monitors=@($mons); specs=$specs } | ConvertTo-Json -Compress -Depth 5',
+        '[pscustomobject]@{ machineId=$mg; biosUuid=$csp.UUID; baseboard=$bb.SerialNumber; cpuId=$cpu.ProcessorId; disks=@($disks); monitors=@($mons); specs=$specs' +
+          (extended ? '; smr=$smr; pd=$pd; ts=$ts; dr=$dr; wi=$wi; ir=[string]$ir' : '') + ' } | ConvertTo-Json -Compress -Depth 5',
       ].join('; ');
       execFile(
         'powershell.exe',
@@ -528,6 +665,8 @@ export class Stats {
               monitors: toList(s.monitors),
             };
             resolve({
+              spoof: extended ? parseSpoofPs(o) : {},
+              installReg: `${o.ir == null ? '' : o.ir}`,
               specs,
               machineId: clean(o.machineId),
               biosUuid: clean(o.biosUuid),
