@@ -30,7 +30,21 @@ export class Tooltip {
     this.view.onmouseover = () => this.hide();
     this.token = 0;
     this.anchor = null; // талант, чья подсказка показана
-    this.pinnedSet = null; // элемент сета, чья подсказка показана
+    this.pinnedSet = null;
+    this.shiftHeld = false;
+    const setShift = (held) => {
+      if (held === this.shiftHeld) return;
+      this.shiftHeld = held;
+      if (this.pinnedSet) this.refresh();
+    };
+    ed.listen(window, 'keydown', (event) => {
+      if (event.key === 'Shift') setShift(true);
+    });
+    ed.listen(window, 'keyup', (event) => {
+      if (event.key === 'Shift') setShift(event.shiftKey);
+    });
+    ed.listen(window, 'blur', () => setShift(false));
+    ed.listen(window, 'mouseover', (event) => setShift(event.shiftKey));
     document.body.append(this.view);
   }
 
@@ -173,39 +187,48 @@ export class Tooltip {
   showSet(set, element, mode) {
     const token = ++this.token;
     this.anchor = null;
-    this.pinnedSet = element;
+    this.pinnedSet = { set, element, mode };
     const rect = element.getBoundingClientRect();
     const icons = set.ids
       .map((id) => `<img class="build-set-desc-icon${this.ed.inBuild(id) ? ' is-in-build' : ''}" src="content/talents/${id}.webp">`)
       .join('');
     const lmb = Lang.text(mode === 2 ? 'setHintLmbMode2' : mode === 3 ? 'setHintLmbMode3' : 'setHintLmb');
     const rmb = Lang.text(mode === 3 ? 'setHintRmbMode3' : 'setHintRmb');
-    const footer = `<div class="build-set-desc-icons">${icons}</div><div class="build-set-desc-hints"><div>${lmb}</div><div>${rmb}</div></div>`;
+    const footer = (withShift = false) => {
+      const shift = withShift ? `<div>${Lang.text('setHintShift')}</div>` : '';
+      return `<div class="build-set-desc-icons">${icons}</div><div class="build-set-desc-hints"><div>${lmb}</div><div>${rmb}</div>${shift}</div>`;
+    };
     const main = set.mainId != null ? this.ed.talents.get(Number(set.mainId)) || { id: set.mainId } : null;
     const legacy = () => {
       const absId = Math.abs(set.mainId);
       const desc = set.mainId != null
         ? `<div class="build-set-main-desc"><b>${Lang.text(`talent_${absId}_name`)}</b><br><br>${Lang.text(`talent_${absId}_description`)}</div>`
         : '';
-      this.render(desc + footer, rect, { talent: this.ed.talents.get(Number(set.mainId)) || null });
+      this.render(desc + footer(), rect, { talent: this.ed.talents.get(Number(set.mainId)) || null });
     };
     if (!main || !BuildClientTooltip.available(main.id)) return legacy();
     const initToken = this.ed.token;
-    BuildClientTooltip.renderSet(this.ed.clientHost, main)
+    BuildClientTooltip.renderSet(this.ed.clientHost, main, { previewUpgrades: this.shiftHeld })
       .then((html) => html || BuildClientTooltip.render(this.ed.clientHost, main, { frame: false }))
       .catch(() => null)
       .then((html) => {
         if (token !== this.token || initToken !== this.ed.token || !element.isConnected) return;
         if (!html) return legacy();
-        this.render(`<div class="pw-tt pw-tt-frame pw-tt-set">${html}${BuildClientTooltip.separatorHtml()}${footer}</div>`, rect, {
+        this.render(`<div class="pw-tt pw-tt-frame pw-tt-set">${html}${BuildClientTooltip.separatorHtml()}${footer(true)}</div>`, rect, {
           talent: { id: main.id },
           client: true,
         });
       });
   }
 
-  // показанную подсказку таланта — заново (статы билда поменялись)
+  // Обновляем и ожидающую ответа подсказку сета, чтобы не показать устаревший текст.
   refresh() {
+    if (this.pinnedSet) {
+      const { set, element, mode } = this.pinnedSet;
+      if (element.isConnected) this.showSet(set, element, mode);
+      else this.hide();
+      return;
+    }
     const element = this.anchor;
     if (!this.shown || !element?.isConnected) return;
     const talent = this.ed.talents.get(Number(element.dataset.id));

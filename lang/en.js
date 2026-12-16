@@ -825,6 +825,7 @@ export const en = {
     consumable_OpenWarFog_name: 'Crystal Ball',
     consumable_OpenWarFog_description: 'Opens an area at the specified location for a while. Disappears after use.',
     setHintLmb: 'LMB to move talents to build',
+    setHintShift: 'Hold Shift to see the effect with upgrades applied.',
     setHintRmb: 'RMB to remove talents from build',
     setHintLmbMode2: 'LMB: installs set talents into build, and shows only not-installed set talents in library by rows.',
     setHintLmbMode3: 'LMB: shows not-installed set talents in library by rows.',

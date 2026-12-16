@@ -204,7 +204,7 @@ export class BuildClientTooltip {
     return { rarity: RARITY_INDEX[data.rarity], budget: data.budget, devPoints: data.devPoints };
   }
 
-  static heroModel(Build) {
+  static heroModel(Build, { previewUpgrades = false } = {}) {
     const byPid = (talents) => {
       const map = new Map(); // pid -> талант билда
       for (const talent of talents || []) {
@@ -216,7 +216,7 @@ export class BuildClientTooltip {
     const installed = byPid(Build.installedTalents);
     // таланты, чьи улучшения видны в подсказке (tal(), флаги улучшений, заточка для talconst);
     // окно билда отдаёт их только в боевом режиме, без поля — все таланты билда
-    const upgrades = Build.upgradeTalents ? byPid(Build.upgradeTalents) : installed;
+    const upgrades = !previewUpgrades && Build.upgradeTalents ? byPid(Build.upgradeTalents) : installed;
     const upgradesView = (list) => ({
       // даёт улучшения — для формул (tal("…"))
       hasUpgrade: (pid) => list.has(pid),
@@ -287,7 +287,7 @@ export class BuildClientTooltip {
 
   // Описание сета как в игре: набор игры, в который входит главный талант сета (название,
   // «собрано N», бонусы). Таланта нет ни в одном наборе игры — null.
-  static async renderSet(Build, talent) {
+  static async renderSet(Build, talent, { previewUpgrades = false } = {}) {
     if (!BuildClientTooltip.available(talent?.id)) return null;
     await TalentTooltip.installStyles();
     const state = {
@@ -296,8 +296,11 @@ export class BuildClientTooltip {
       bought: true,
       inBuild: (Build.installedTalents || []).some((item) => item && Number(item.id) === Number(talent.id)),
     };
-    const tooltip = await TalentTooltip.create(talent.id, BuildClientTooltip.heroModel(Build), state, BuildClientTooltip.lang());
-    const html = await tooltip?.kitHtml();
+    const hero = BuildClientTooltip.heroModel(Build, { previewUpgrades });
+    // Переменные эффектов берутся из загруженных модификаторов талантов.
+    if (previewUpgrades) await Promise.all(hero.talents().map(({ id }) => ClientData.talent(id)));
+    const tooltip = await TalentTooltip.create(talent.id, hero, state, BuildClientTooltip.lang());
+    const html = await tooltip?.kitHtml({ previewUpgrades });
     return html ? `<div class="pw-tt">${html}</div>` : null;
   }
 

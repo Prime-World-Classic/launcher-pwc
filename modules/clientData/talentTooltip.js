@@ -102,11 +102,14 @@ export class TalentTooltip {
     const self = this;
     const heroObj = { kind: 'hero' };
     const miscObj = { kind: 'misc' };
+    const hasTalent = (pid) => pid === this.talent.pid || pid === talent.pid || !!(this.hero.hasUpgrade || this.hero.hasTalent)(pid);
     return {
       unknown: this.unknown,
       unit: () => heroObj,
       misc: () => miscObj,
       call(obj, name, args) {
+        if (obj === heroObj && name === 'ObjectMaster') return heroObj;
+        if (obj === heroObj && name === 'Talent') return hasTalent(args[0]);
         if (obj === heroObj) return self.heroCall(name, args);
         // у способности (PFAbilityData) GetObjectParent() — она сама
         if (obj === miscObj && name === 'ObjectParent') return miscObj;
@@ -131,10 +134,10 @@ export class TalentTooltip {
       },
       scale: (isDamage, mode, stat, left, right, round) => abilityScale(ClientData.globals?.scaling, isDamage, mode, stat, left, right, round),
       refineRate: () => refineRate,
-      hasTalent: (pid) => pid === talent.pid || !!(this.hero.hasUpgrade || this.hero.hasTalent)(pid),
+      hasTalent,
       talentRefineRate: (pid) => this.hero.talentRefineRate(pid),
       talentConstant: (pid, name) => {
-        const other = pid === talent.pid ? talent : this.others.get(pid);
+        const other = pid === talent.pid ? talent : pid === this.talent.pid ? this.talent : this.others.get(pid);
         if (!other) {
           this.unknown.add(`talconst(${pid})`);
           return 0;
@@ -179,8 +182,6 @@ export class TalentTooltip {
         return true;
       case 'IsMale':
         return !!this.hero.isMale?.();
-      case 'GetTalent':
-        return null;
       default: {
         const value = this.hero.stat(name);
         if (value === undefined || value === null) {
@@ -277,12 +278,12 @@ export class TalentTooltip {
   }
 
   // сколько талантов набора стоит в билде (в замке игра пишет «собрано N»)
-  activatedInKit() {
+  activatedInKit(excludePid = null) {
     const kit = this.kit();
     if (!kit) return 0;
     return kit.talents.filter((key) => {
       const pid = ClientData.pidByKey(key);
-      return pid && (pid === this.talent.pid ? this.state.inBuild ?? true : this.hero.hasTalent(pid));
+      return pid && pid !== excludePid && (pid === this.talent.pid ? this.state.inBuild ?? true : this.hero.hasTalent(pid));
     }).length;
   }
 
@@ -338,6 +339,8 @@ export class TalentTooltip {
 
   value(path, params) {
     const t = this.talent;
+    // В замке боевой счётчик моря пуст. Для текста считаем установленные улучшения без основы.
+    if (path === 'talent.const.SeaSymbolKitcounter' && this.kit()) return this.activatedInKit('G792');
     if (path.startsWith('talent.const.')) return this.constant(t, this.state.refineRate, path.slice(13));
     if (path.startsWith('unit.')) return this.heroCall(path.slice(5), []);
     switch (path) {
@@ -429,9 +432,46 @@ export class TalentTooltip {
     return renderUiMarkup(ui, env);
   }
 
+  // У моря эффект идёт до личного стата, а commonDescription содержит боевой счётчик.
+  seaSymbolDescription(description) {
+    const effect = description.split('$(TTline)', 1)[0].trim();
+    const count = this.value('talent.const.SeaSymbolKitcounter');
+    const limit = this.value('talent.const.Kit_Counter_Max');
+    const label = this.lang === 'ru' ? 'Собрано улучшений' : 'Upgrades collected:';
+    const hint = this.lang === 'ru' ? 'Может быть улучшен некоторыми талантами сета' : 'Can be upgraded by some talents of the set';
+    const progress = `${count} / ${limit}`;
+    const counter = count > limit ? `<style:TT_error_message>${progress}</style>` : progress;
+    const upgrades = `${label} <f_right>${counter}<br><br:50>${hint} <image:TTRedSet4 fit=off>.`;
+    return effect + '$(TTline)' + (count ? upgrades : `<style:TT_Body_Disable>${upgrades}</style>`);
+  }
+
+  // Из шапки игры берём только строку типа, стоимости и отката, без имени и звёзд.
+  kitEffectHeader(head) {
+    const row = head?.match(/<if=talent\.if\.TalentActive>[\s\S]*?(?=<if=talent\.isInKit>)/)?.[0];
+    return row ? row.trim() + '<br><br:50>' : '';
+  }
+
+  // У наборов с порогами эффект основного таланта идёт перед первой линией,
+  // личные статы — отдельным блоком. Сам набор бывает макросом или частью описания.
+  withMainEffect(block, description, macros) {
+    const line = block.indexOf('$(TTlineSpecial)');
+    if (line < 0) {
+      // У некоторых наборов эффект следует сразу за счётчиком без строки типа.
+      return block.replace(/(<value=talent\.totalInKit>\)<br><br:5>)/, '$1' + this.kitEffectHeader(macros.TThead));
+    }
+    const first = description.split('$(TTline)', 1)[0].replace(/\$\(TThead\w*\)/g, '').trim();
+    if (!first || /\$\(TT(?:Recommended\w*|None)\)/.test(first)) return block;
+    const effect = first.replace(/\$\(commonDescription\)/g, () => macros.commonDescription || '');
+    if (/\$\(TT(?:Kit|RedSet)|talent\.kitName/.test(effect)) return block;
+    const header = this.kitEffectHeader(macros.TThead);
+    const title = block.slice(0, line).trim();
+    const prefix = header ? title.split('<br>', 1)[0] : title;
+    return prefix + '<br>' + header + effect + block.slice(line);
+  }
+
   // Блок набора, как в подсказке игры: название набора, «собрано N», бонусы за 2/3/4 таланта.
-  // Это макрос UIRoot ($(TTKit…CommonDescription)) из описания таланта; нет его — одно название.
-  async kitHtml() {
+  // В макросах TTKit название бывает задано прямо в тексте вместо talent.kitName.
+  async kitHtml({ previewUpgrades = false } = {}) {
     if (!this.kit()) return null;
     const texts = this.talent.texts[this.lang] || this.talent.texts.ru;
     const macros = this.macros();
@@ -440,19 +480,40 @@ export class TalentTooltip {
     // собственный текст таланта: блоком набора их не считаем
     const id = [...source.matchAll(/\$\(([A-Za-z0-9_]+)\)/g)]
       .map((m) => m[1])
-      .find((name) => name !== 'commonDescription' && !/^TT(head|bottom|line)/i.test(name) && /talent\.kitName/.test(macros[name] || ''));
+      .find((name) => name !== 'commonDescription' && !/^TT(head|bottom|line)/i.test(name)
+        && macros[name] && (name.startsWith('TTKit') || /talent\.kitName/.test(macros[name])));
     const env = this.env();
     // блок набора; нет его — описание таланта без шапки
-    if (!id) for (const name of Object.keys(macros)) if (/^TThead|^TTbottom/.test(name)) macros[name] = '';
-    const kitSource = substituteMacros(id ? `$(${id})` : this.markRecommended(texts.description || texts.commonDescription || ''), macros);
+    const head = macros.TThead;
+    let description = texts.description || texts.commonDescription || '';
+    // В бою у улучшаемых сетов другой текст эффекта. Счётчик оставляем из замка.
+    if (previewUpgrades && !id && description.includes('talent.activatedInKitWithoutSelf') && macros.commonDescription?.includes('<session>')) {
+      macros.commonDescription = macros.commonDescription.replace(/<castle>[\s\S]*?<\/castle>/g, '').replace(/<\/?session>/g, '');
+    }
+    // У «Истощающего касания» заголовок и бонусы набора записаны прямо после личных статов.
+    const inlineKit = description.match(/\$\(TTline\)\s*(<style:TT_MARK><value=talent\.kitName>[\s\S]*?\$\(TTlineSpecial\)[\s\S]*)/);
+    const block = id ? macros[id] : inlineKit?.[1];
+    if (block) description = this.withMainEffect(block, description, macros);
+    for (const name of Object.keys(macros)) if (/^TThead|^TTbottom/.test(name)) macros[name] = '';
+    // Личные статы могут занимать несколько строк между разделителями или идти в конце.
+    if (!block) {
+      description = description.replace(/\$\(TTline\)([\s\S]*?)(?=\$\(TTline(?:Special)?\)|$)/g, (section, body) =>
+        /\$\(TT(?:Recommended\w*|None)\)/.test(body) ? '' : section);
+    }
+    const seaSymbol = this.talent.pid === 'G792';
+    if (seaSymbol) description = this.seaSymbolDescription(description);
+    const kitSource = substituteMacros(this.markRecommended(description), macros);
     let ui = precompileMarkup(this.castleKitMarkup(kitSource), env, macros);
     // название набора сверху; «N/M» в билде — если текст сам не пишет «Название (собрано N)».
     // Блок набора с названием (красные наборы) заголовка не требует; у части наборов название
     // в блоке только для боя (<session>) — тогда заголовок нужен
-    const shown = ui.replace(/<[^>]*>/g, ' ').includes(this.kitName());
-    if (!id || !shown) {
+    const hasTiers = block?.includes('$(TTlineSpecial)');
+    const hasCounter = hasTiers && block.includes('<value=talent.activatedInKit>');
+    const shown = hasCounter || (!seaSymbol && ui.replace(/<[^>]*>/g, ' ').includes(this.kitName()));
+    if (!block || !shown) {
       const count = shown ? '' : '<space:2>(<value=talent.activatedInKit>/<value=talent.totalInKit>)';
-      ui = precompileMarkup(`<atom><style:TT_MARK><value=talent.kitName></style>${count}</atom><br><br:50>`, env, macros) + ui;
+      const typeRow = hasTiers ? '' : this.kitEffectHeader(head);
+      ui = precompileMarkup(`<atom><style:TT_MARK><value=talent.kitName></style>${count}</atom><br><br:50>${typeRow}`, env, macros) + ui;
     }
     await TalentTooltip.preloadImages(ui);
     return renderUiMarkup(ui, env);
@@ -465,7 +526,10 @@ export class TalentTooltip {
   // и лаунчер её прячет: заголовки белые, всё вплотную. Для них условие боя заменяем на
   // «собрано ≥ N» (в бою BonusNActive — то же самое), и вид тот же, что у Опытного воина.
   castleKitMarkup(text) {
-    if (!text || /<castle>\s*<if=talent\.activatedInKit/.test(text) || !/talent\.if\.Bonus/i.test(text)) return text;
+    if (!text) return text;
+    // В счётчике улучшений пробелы по обе стороны дроби, в заголовке набора — без пробелов.
+    text = text.replace(/(<value=talent\.activatedInKitWithoutSelf>)\s*\/\s*(?=<value=)/g, '$1 / ');
+    if (/<castle>\s*<if=talent\.activatedInKit/.test(text) || !/talent\.if\.Bonus/i.test(text)) return text;
     const bonus = /<if=talent\.if\.Bonus(?:(\d+)Active|Active(\d+))>/i;
     let out = text
       // пустая строка между уровнями, как <br><br:5><castle><br></castle> у Опытного воина
