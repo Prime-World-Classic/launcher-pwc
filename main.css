@@ -2354,6 +2354,41 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   content: none;
 }
 
+.build-rarity > [data-filter-kind='class'] {
+  background: none;
+}
+
+.build-class-filter-orb {
+  position: absolute;
+  inset: 1.5%;
+  pointer-events: none;
+}
+
+.build-class-filter-orb::before,
+.build-class-filter-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.build-class-filter-orb::before {
+  background: url('img/buttonColor.png') center / contain no-repeat;
+  filter: hue-rotate(175deg) brightness(1.42);
+}
+
+.build-class-filter-orb::after {
+  background: url('img/buildings/tabs/heroes.png') left center / 96% no-repeat;
+  z-index: 2;
+}
+
+.build-rarity > [data-filter-kind='class'][data-active='0'] .build-class-filter-orb {
+  filter: saturate(0.35) brightness(0.85);
+}
+
+.build-rarity > [data-filter-kind='class']:is(:hover, :focus-visible) .build-class-filter-orb {
+  filter: brightness(1.14);
+}
+
 .build-rarity > [data-filter-kind='rarity'] {
   position: relative;
 }
@@ -20030,4 +20065,84 @@ body:has(.stats-screen) .launcher-moderation-quick-tab {
 }
 .wseason-pick-item .wseason-reward-icon--c4 {
   width: 12cqw;
+}
+
+/* Согласие на отчёт о ПК (modules/pcConsent.js): окно при регистрации и первом входе.
+   Вид — по макету владельца: тёмная бирюзовая панель, тонкая золотая рамка, текст слева. */
+.pc-consent {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 2vh 2vw;
+  z-index: 2147483647; /* максимум, как у уведомлений; окно добавляется последним — выше Астры и любых окон: без ответа игрока дальше нельзя */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.pc-consent__panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(68vh, 92vw);
+  max-height: 92vh;
+  margin: auto;
+  padding: 2.6vh 2.8vh 2.4vh;
+  border: 0.12vh solid rgba(214, 186, 112, 0.85);
+  border-radius: 1vh;
+  background: linear-gradient(180deg, rgba(23, 44, 52, 0.98), rgba(15, 32, 39, 0.98));
+  box-shadow: 0 1.5vh 5vh rgba(0, 0, 0, 0.6);
+  font-family: 'Segoe UI', 'DejaVuSans', sans-serif;
+  text-align: left;
+}
+.pc-consent__title {
+  font-size: 2.5vh;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f2d58c;
+}
+.pc-consent__rev {
+  margin: 0.8vh 0 1.6vh;
+  font-size: 1.3vh;
+  color: rgba(225, 235, 238, 0.75);
+}
+.pc-consent__body {
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 1.62vh;
+  line-height: 1.5;
+  color: #e4ecee;
+}
+.pc-consent__body p {
+  margin: 0 0 1.5vh;
+}
+.pc-consent__body ul {
+  margin: 0 0 1.5vh;
+  padding-left: 2.6vh;
+}
+.pc-consent__body li {
+  margin-bottom: 0.6vh;
+}
+.pc-consent__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.2vh;
+  margin-top: 0.6vh;
+}
+.pc-consent__btn {
+  padding: 1.1vh 1.6vh;
+  border: 0.12vh solid rgba(214, 186, 112, 0.6);
+  border-radius: 0.6vh;
+  background: linear-gradient(180deg, #24414b, #1a323b);
+  color: #f1f5f6;
+  font: inherit;
+  font-size: 1.62vh;
+  cursor: pointer;
+}
+.pc-consent__btn:hover {
+  border-color: rgba(242, 213, 140, 0.95);
+  background: linear-gradient(180deg, #2c4f5a, #1f3c46);
 }

@@ -1,5 +1,5 @@
 // Библиотека окна билда (все таланты героя, которых нет на поле) и список сетов: фильтры по
-// уровню, редкости, активным, стату и поиску по названию, группировка по сетам, режимы ЛКМ по
+// уровню, редкости, активным, классовым, стату и поиску по названию, группировка по сетам, режимы ЛКМ по
 // сету (сет первым / только остаток сета), своя полоса прокрутки, популярность сетов.
 
 import { App } from '../app.js';
@@ -52,6 +52,7 @@ export class Library {
     this.defaultOrder = new Map(); // id -> место в справочнике героя
     this.rules = {}; // level / rarity / active / stats: показанные значения (нет ключа — все)
     this.statRows = new Set(); // строки панели героя, включённые фильтром
+    this.classOnly = false;
     this.search = '';
     this.setView = null; // { mode, ids } после ЛКМ по сету
     this.selectedSet = null;
@@ -327,13 +328,13 @@ export class Library {
 
   buildRarity() {
     const view = (this.rarityView = DOM({ style: 'build-rarity' }));
-    const prepare = (button, image, kind, tooltip) => {
+    const prepare = (button, image, kind, tooltip, label = tooltip) => {
       button.dataset.filterKind = kind;
       button.dataset.filterImage = image;
       Object.assign(button.style, { backgroundRepeat: 'no-repeat', backgroundPosition: 'center', border: 'none', boxSizing: 'border-box' });
       button.setAttribute('role', 'checkbox');
       button.dataset.tooltip = tooltip;
-      button.setAttribute('aria-label', tooltip);
+      button.setAttribute('aria-label', label);
       button.tabIndex = 0;
       button.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -354,11 +355,21 @@ export class Library {
       e.preventDefault();
       this.setRule('active', active.dataset.active === '1' ? ['0'] : null);
     });
+    const glass = DOM({ tag: 'span', style: 'btn-combat-mode-glass' });
+    const orb = DOM({ tag: 'span', style: 'build-class-filter-orb' }, glass);
+    const classOnly = DOM({ style: 'build-rarity-other' }, orb);
+    prepare(classOnly, 'class', 'class', Lang.text('buildClassFilterTooltip'), Lang.text('buildClassFilterLabel'));
+    classOnly.addEventListener('click', () => {
+      this.classOnly = !this.classOnly;
+      if (this.setView || this.selectedSet) this.resetSetView();
+      else this.render();
+    });
     for (const rarity of RARITIES) {
       const button = DOM({ data: { rarityId: rarity.id } });
       prepare(button, rarity.image, 'rarity', Lang.text('talentQualityTitle').replace('{name}', Lang.text(rarity.name)));
       button.addEventListener('click', () => {
-        const selected = new Set(this.rules.rarity ?? RARITIES.map((r) => r.id));
+        const selected = new Set(this.classOnly ? [] : this.rules.rarity ?? RARITIES.map((r) => r.id));
+        this.classOnly = false;
         if (selected.has(rarity.id)) selected.delete(rarity.id);
         else selected.add(rarity.id);
         // пусто — скрыты все; все — фильтра нет
@@ -368,7 +379,8 @@ export class Library {
       button.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         delete this.rules.active;
-        const solo = this.rules.rarity?.length === 1 && this.rules.rarity[0] === rarity.id;
+        const solo = !this.classOnly && this.rules.rarity?.length === 1 && this.rules.rarity[0] === rarity.id;
+        this.classOnly = false;
         this.setRule('rarity', solo ? null : [rarity.id]);
       });
     }
@@ -377,11 +389,15 @@ export class Library {
   syncFilters() {
     for (const button of this.ed.levelView.children) button.classList.toggle('build-level-dim', !this.shownLevels().includes(button.dataset.id));
     for (const button of this.rarityView.querySelectorAll('[data-filter-kind]')) {
-      const isActive = button.dataset.filterKind === 'active';
-      const on = isActive ? !this.rules.active || this.rules.active.includes('1') : !this.rules.rarity || this.rules.rarity.includes(button.dataset.rarityId);
-      if (button.dataset.active === (on ? '1' : '0') && button.style.backgroundImage) continue;
+      const isClass = button.dataset.filterKind === 'class';
+      const isActive = button.dataset.filterImage === 'active';
+      const on = isClass ? this.classOnly : isActive
+        ? !this.rules.active || this.rules.active.includes('1')
+        : !this.classOnly && (!this.rules.rarity || this.rules.rarity.includes(button.dataset.rarityId));
+      if (button.dataset.active === (on ? '1' : '0') && (isClass || button.style.backgroundImage)) continue;
       button.dataset.active = on ? '1' : '0';
       button.setAttribute('aria-checked', String(on));
+      if (isClass) continue;
       // выключено — камень своего цвета на общей серой подложке (build/filter-<цвет>-off.png)
       const image = button.dataset.filterImage;
       const file = isActive
@@ -456,6 +472,7 @@ export class Library {
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !App.isEnterKey(e)) return;
       if (Window.windows?.main?.id !== 'wbuild' || !input?.isConnected || input.offsetParent === null) return;
       const active = document.activeElement;
+      if (active?.closest?.('.build-rarity > [data-filter-kind]')) return;
       if (active === input || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) || active?.isContentEditable) return;
       e.preventDefault();
       e.stopPropagation();
@@ -516,8 +533,10 @@ export class Library {
     const set = this.setView;
     if (set && set.mode !== 1) return set.ids.has(id);
     if (set?.mode === 1 && set.ids.has(id)) return true;
-    if (talent.level == 0) return false;
+    if (talent.level == 0 || (this.classOnly && !(id < 0))) return false;
     for (const key in this.rules) {
+      // Классовые таланты не отбираем по цвету и статам. При выходе прежние фильтры снова действуют.
+      if (this.classOnly && (key === 'rarity' || key === 'stats')) continue;
       if (!(key in talent)) return false;
       if (key === 'stats') {
         if (!talent.stats || !this.rules.stats.some((stat) => stat in talent.stats)) return false;
@@ -599,6 +618,7 @@ export class Library {
   // ЛКМ по сету: 1 — его таланты первыми (видны при любых фильтрах), 2/3 — только остаток сета
   // по рядам поля
   applySetView(set, mode) {
+    this.classOnly = false;
     const ids = new Set(set.ids);
     if (mode === 1) {
       this.setView = { mode, ids };

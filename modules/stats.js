@@ -1,5 +1,6 @@
 import { App } from './app.js';
 import { NetAdapters } from './netAdapters.js';
+import { PcConsent } from './pcConsent.js';
 import { parseSpoofPs, installState, spoofNamesForPs, signReport, pickNonce, EXTENDED_DEVICE_REPORT_VERIFIED } from './spoofSignals.js';
 
 /*
@@ -463,6 +464,7 @@ export class Stats {
   static async sendFingerprint(token) {
     if (typeof nw === 'undefined' || typeof token !== 'string' || !token.startsWith('launcher_') || !Stats.reportKey()) return;
     if (Stats.origin !== REPORT_ORIGIN || token !== Stats.currentToken() || Stats.fpSentToken === token) return;
+    if (!PcConsent.allowed()) return; // без согласия на отчёт о ПК (pcConsent.js) отчёт не собирается
     Stats.cancelReport();
     // Не расширяем отчёт с тестовым токеном или сессией другого аккаунта.
     const extended = EXTENDED_DEVICE_REPORT_VERIFIED && Stats.extendedReportAllowed() && !token.startsWith('launcher_dev_') &&
@@ -480,6 +482,8 @@ export class Stats {
         n: fp.macs, d: fp.disks, s: fp.monitors,
         h: fp.hostname, o: fp.os, p: fp.cpu,
         x: { nw: Stats.nwVersion(), pn: sp.cpuName, pc: sp.cpuCores, pt: sp.cpuThreads, g: sp.gpus, rm: sp.ramMb, rl: sp.ramModules, bd: sp.board, dk: sp.disks, mo: sp.monitors },
+        // l — линия лаунчера: аудит не принимает отчёт без согласия, если оно требуется на ней (pcConsent.js).
+        l: App.CURRENT_MM === 'mmtest' ? 'mmtest' : 'mm',
       };
       // Сбой запроса nonce/подписи: только прежнее тело, без расширенных полей.
       const candidate = EXTENDED_DEVICE_REPORT_VERIFIED && report.extended ? { ...body, ...fp.spoof } : body;
