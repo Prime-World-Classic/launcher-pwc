@@ -25,6 +25,7 @@ import { HostRacer } from './hostRacer.js';
 import { uiIcon } from './uiIcon.js';
 import { Stats } from './stats.js';
 import { ModWindow } from './modWindow.js';
+import { PcConsent } from './pcConsent.js';
 
 export class App {
   static APP_VERSION = '0';
@@ -1014,12 +1015,27 @@ export class App {
   static autoLoginFromStoredGameAccount() {
     if (!App.ensureNotificationsAuditLogin()) return false;
 
-    // Игрок вошёл: снимаем отпечаток железа в фоне, не открывая аудит.
-    Stats.captureOnLogin();
+    // Игрок вошёл: снимаем отпечаток железа в фоне, не открывая аудит — только после
+    // согласия на отчёт о ПК, если сервер его требует (pcConsent.js).
+    App.pcConsentAfterLogin()
+      .then((ok) => ok && Stats.captureOnLogin())
+      .catch(() => {});
     ModWindow.refresh(); // кнопка «Модерация» — только модераторам (решает сервер аудита)
     App.refreshNotifications({ showToasts: true });
     App.loadNotificationNews({ showToasts: true, render: false });
     return true;
+  }
+
+  // Требование согласия на отчёт о ПК — свежее на каждый вход (могли включить, пока лаунчер
+  // открыт); при старте WS может ещё подниматься — несколько попыток.
+  static async pcConsentAfterLogin() {
+    let caps = null;
+    for (let attempt = 0; attempt < 3 && !caps; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 2000));
+      App.authCapabilities = null;
+      caps = await App.fetchAuthCapabilities();
+    }
+    return PcConsent.afterLogin(App.storage?.data?.login, caps, App.api);
   }
 
   static notificationsAuthChanged() {
@@ -2979,6 +2995,16 @@ export class App {
       return App.error(Lang.text('passwordRequiredError'));
     }
 
+    // Согласие на отчёт о ПК — до сбора данных о ПК (pcConsent.js); отказ закрывает лаунчер.
+    // Требование перечитываем при каждой попытке: его могли включить, пока лаунчер открыт.
+    App.authCapabilities = null;
+    let pcConsent;
+    try {
+      pcConsent = await PcConsent.beforeReport(login.value, await App.fetchAuthCapabilities());
+    } catch (error) {
+      return App.error(error);
+    }
+
     let request, analysis;
 
     try {
@@ -2996,6 +3022,7 @@ export class App {
         analysis: analysis,
         mac: await NativeAPI.getMACAdresses(),
         cache: await NativeAPI.getCacheIndex(),
+        ...(pcConsent ? { pcConsent } : {}),
       });
     } catch (error) {
       await App.handleAuthPulseSignal(error, { ownerLogin: login.value.trim() });
@@ -3016,6 +3043,8 @@ export class App {
     }
 
     await App.writeAuthPulse(null);
+
+    if (pcConsent) PcConsent.remember(login.value); // сервер принял вход с согласием
 
     await App.storage.set({
       id: request.id,
@@ -3324,6 +3353,14 @@ export class App {
       return App.error(Lang.text('passwordsMismatchError'));
     }
 
+    App.authCapabilities = null;
+    let pcConsent;
+    try {
+      pcConsent = await PcConsent.beforeReport(login.value, await App.fetchAuthCapabilities());
+    } catch (error) {
+      return App.error(error);
+    }
+
     let request, analysis;
 
     try {
@@ -3343,10 +3380,13 @@ export class App {
         analysis: analysis,
         mac: await NativeAPI.getMACAdresses(),
         cache: await NativeAPI.getCacheIndex(),
+        ...(pcConsent ? { pcConsent } : {}),
       });
     } catch (error) {
       return App.error(error);
     }
+
+    if (pcConsent) PcConsent.remember(login.value);
 
     await App.storage.set({
       id: request.id,
@@ -3384,8 +3424,10 @@ export class App {
       return null;
     }
 
+    let request;
+
     try {
-      let request = await App.api.request('user', 'agreementUrl', {});
+      request = await App.api.request('user', 'agreementUrl', {});
 
       App.agreementUrl = `${(request && request.url) || ''}`.trim();
       App.providerRegistrationEnabled = !!App.agreementUrl;
@@ -3400,6 +3442,8 @@ export class App {
     App.authCapabilities = {
       agreementUrl: App.agreementUrl,
       providers: App.providerRegistrationEnabled,
+      // Требует ли сервер согласие на отчёт о ПК на этой линии (mm/mmtest), pcConsent.js.
+      pcConsent: request?.pcConsent || null,
     };
 
     return App.authCapabilities;
@@ -3529,6 +3573,14 @@ export class App {
       return View.show('authorization');
     }
 
+    App.authCapabilities = null;
+    let pcConsent;
+    try {
+      pcConsent = await PcConsent.beforeReport(login.value, await App.fetchAuthCapabilities());
+    } catch (error) {
+      return App.error(error);
+    }
+
     let request;
 
     try {
@@ -3536,6 +3588,9 @@ export class App {
         ticket: pending.ticket,
         login: `${login.value || ''}`.trim(),
         fraction: Number(fraction.value) || 0,
+        line: App.CURRENT_MM,
+        // Отчёт о ПК — только после согласия (геттеры сами вернут пустое без него).
+        ...(pcConsent ? { pcConsent, mac: await NativeAPI.getMACAdresses(), cache: await NativeAPI.getCacheIndex() } : {}),
       });
     } catch (error) {
       return App.error(error?.message || error);
@@ -3560,6 +3615,7 @@ export class App {
     }
 
     App.providerPending = null;
+    if (pcConsent) PcConsent.remember(login.value); // аккаунт создан с согласием
 
     await App.storage.set({
       id: request.id,
