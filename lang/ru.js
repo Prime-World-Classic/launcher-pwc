@@ -7512,6 +7512,8 @@ export const ru = {
     bsBrowserOnly: 'В браузере настройки не сохраняются в файлы игры',
     bsOpenSettingsFolder: 'Папка настроек',
     bsOpenSettingsFolderError: 'Не удалось открыть папку настроек игры',
+    bsAstraReset: 'Сбросить все настройки',
+    bsAstraResetConfirm: 'Точно сбросить всё?',
     bsKeysReset: 'Сбросить',
     bsKeysResetConfirm: 'Точно сбросить?',
     bsKeysResetDone: 'Клавиши сброшены по умолчанию',
