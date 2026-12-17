@@ -286,6 +286,7 @@ export class AstraCompanion {
   static emotion = 'neutral';
   static timers = new Set();
   static loop = 0;
+  static inBattle = false; // идёт бой: молчит, не анимируется и не грузит ПК (pw:game-run/stop из mm.js)
   static lastInput = Date.now();
   static asleep = false;
   static nextTalk = 0;
@@ -568,6 +569,8 @@ export class AstraCompanion {
     AstraWalk.attach(AstraCompanion);
     AstraTalk.attach(AstraCompanion);
     AstraCompanion.on(document, 'visibilitychange', () => AstraEars.apply());
+    AstraCompanion.on(window, 'pw:game-run', () => AstraCompanion.battleSuspend());
+    AstraCompanion.on(window, 'pw:game-stop', () => AstraCompanion.battleResume());
     AstraMatch3.attach(AstraCompanion);
     AstraHelper.attach(AstraCompanion);
     AstraHouse.attach(AstraCompanion);
@@ -815,7 +818,7 @@ export class AstraCompanion {
   static blinking() {
     AstraCompanion.later(async () => {
       const name = AstraCompanion.emotion;
-      if (!AstraCompanion.asleep && !document.hidden && !AstraCompanion.talking) {
+      if (!AstraCompanion.asleep && !document.hidden && !AstraCompanion.inBattle && !AstraCompanion.talking) {
         if (AstraCompanion.frame === `astra-${name}.webp` && await AstraCompanion.exists(name + '-blink')) {
           AstraCompanion.flash(`astra-${name}-blink.webp`);
           AstraCompanion.later(() => { if (!AstraCompanion.talking) AstraCompanion.flash(); }, rnd(90, 130));
@@ -874,7 +877,31 @@ export class AstraCompanion {
   static windowOpen() {
     return Boolean(document.querySelector('dialog[open], .window__overlay, .astra-room') || document.querySelector('#castle-body > [id^="w"]'));
   }
+  // Бой начался: замолчать, убрать облачко и жесты, погасить стрелку-указатель и микрофон.
+  // Цикл tick и моргание сами проверяют inBattle, так что ресурсы ПК на Астру не тратятся.
+  static battleSuspend() {
+    AstraCompanion.inBattle = true;
+    AstraEars.battle = true;
+    try { AstraCompanion.hideBubble(true); } catch {}
+    try { AstraCompanion.dropGesture(); } catch {}
+    if (AstraCompanion.pointer) {
+      cancelAnimationFrame(AstraCompanion.pointer.raf);
+      AstraCompanion.pointer.arrow?.remove?.();
+      AstraCompanion.pointer = null;
+    }
+    AstraEars.apply(); // выключит распознавание (mayListen теперь ложь)
+  }
+
+  // Бой закончился: вернуться к обычной жизни.
+  static battleResume() {
+    AstraCompanion.inBattle = false;
+    AstraEars.battle = false;
+    AstraCompanion.lastInput = Date.now(); // не засыпать сразу после боя
+    AstraEars.apply();
+  }
+
   static quiet() {
+    if (AstraCompanion.inBattle) return true;
     if (document.hidden || CastleCinematic.active) return true;
     if (document.querySelector('dialog[open], .window__overlay')) return true;
     if (document.querySelector('#castle-body > [id^="w"]')) return true;
@@ -906,6 +933,7 @@ export class AstraCompanion {
   // фразы REPEAT_MS (владелец 01.12: «постоянно говорит, причём одно и то же»): прогулки, задания, новости и
   // подсказки говорили каждый по своему таймеру. Кнопки («Отменить» её трату) не глушатся никогда.
   static say(text, emotion = 'neutral', actions = [], stay = 0, force = false, interrupt = false, important = false) {
+    if (AstraCompanion.inBattle) return; // во время боя не говорит ни по своей воле, ни на действие
     if (!AstraCompanion.root || !text) return;
     if (!force && (AstraCompanion.quiet() || AstraCompanion.asleep)) return;
     // «Молчит, пока не позовёшь»: сама не болтает, но предложения с кнопками («Отменить») остаются
@@ -1270,6 +1298,7 @@ export class AstraCompanion {
   static tick() {
     // замок вынут из страницы (экран «Статистика» держит его в запасе) — пауза, не удаление
     if (!AstraCompanion.root) { clearInterval(AstraCompanion.loop); return; }
+    if (AstraCompanion.inBattle) return; // бой — никакой работы в цикле
     AstraCompanion.watchdog(Date.now());
     // замка нет на экране (другой вид: статистика, полноэкранный билд…) — спрятана, но не выгружена
     const castle = document.getElementById('castle-body');
