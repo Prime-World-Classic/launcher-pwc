@@ -8028,11 +8028,10 @@ body > :has(> #wbuild) .castle-bottom-content {
 }
 .astra-c[hidden] { display: none; }
 /* «В гости к Астре» — интерьер домика и гардероб (astraHouseRoom.js); комната нарисована CSS до арта */
-.astra-room { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: rgba(8, 4, 18, .62); animation: astraRise .25s ease-out; container-type: size; }
+.astra-room { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); animation: astraRise .25s ease-out; container-type: size; }
 .astra-room__win { position: relative; display: grid; grid-template-columns: 1fr 34cqh; width: min(150cqh, 94vw); height: 78cqh; border-radius: 1.4cqh; overflow: hidden; border: 0.3cqh solid rgb(208, 180, 96); box-shadow: 0 2cqh 6cqh rgba(0, 0, 0, .65), inset 0 0 0.8cqh rgba(255, 255, 255, .06); background: #10262a; color: #f6efd9; }
-/* шапка окна — как у окон лаунчера (modalHeader + бирюза) */
-.astra-room__win::before { content: ''; position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: 2.2cqh; background: url(img/modalHeader.png) left center / auto 100% no-repeat, url(img/modalHeaderRight.png) 16.4cqh center / auto 100% repeat-x, linear-gradient(180deg, rgba(16, 147, 159, .96), rgba(3, 72, 82, .98)); pointer-events: none; }
-.astra-room__title { position: absolute; left: 50%; top: 3cqh; transform: translateX(-50%); z-index: 3; padding: 0.6cqh 3.4cqh; border-radius: 0.8cqh; background: linear-gradient(180deg, rgba(16, 147, 159, .96), rgba(3, 72, 82, .98)); border: 0.22cqh solid rgb(208, 180, 96); box-shadow: 0 0.6cqh 1.6cqh rgba(0, 0, 0, .45); color: #fff3c4; text-shadow: 0 0.2cqh 0.3cqh rgba(0, 0, 0, .7); font-size: 2.2cqh; letter-spacing: .03em; }
+/* шапка окна — стандартная .title-modal, как у всех окон лаунчера (тестер 17.12); затемнение под окном — как у .splash */
+.astra-room__win > .title-modal { z-index: 3; pointer-events: none; }
 .astra-room__x { position: absolute; right: 1.2cqh; top: 3cqh; z-index: 3; width: 4cqh; height: 4cqh; border-radius: 50%; border: 0.2cqh solid rgb(208, 180, 96); background: linear-gradient(180deg, rgba(16, 147, 159, .96), rgba(3, 72, 82, .98)); color: #fff3c4; font-size: 2.6cqh; line-height: 1; cursor: pointer; }
 .astra-room__scene { position: relative; overflow: hidden; --fig-h: 58cqh; }
 .astra-room__fig { position: absolute; left: 50%; bottom: 6%; height: var(--fig-h); aspect-ratio: 3 / 4; transform: translateX(-50%); }
@@ -8063,8 +8062,8 @@ body > :has(> #wbuild) .castle-bottom-content {
 .astra-room__item.is-on { border-color: #ffd36b; background: rgba(255, 211, 107, .16); box-shadow: 0 0 1.2cqh rgba(255, 211, 107, .4); }
 .astra-room__swatch { width: 3cqh; height: 3cqh; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #b98ae8, #4c2580); flex: none; }
 .astra-room__icon { font-size: 2.6cqh; line-height: 1; flex: none; }
-.astra-room__grid--acc, .astra-room__grid--dress { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.astra-room__grid--acc .astra-room__item, .astra-room__grid--dress .astra-room__item { flex-direction: column; text-align: center; font-size: 1.3cqh; padding: 0.6cqh 0.4cqh; }
+.astra-room__grid--acc, .astra-room__grid--dress, .astra-room__grid--room { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.astra-room__grid--acc .astra-room__item, .astra-room__grid--dress .astra-room__item, .astra-room__grid--room .astra-room__item { flex-direction: column; text-align: center; font-size: 1.3cqh; padding: 0.6cqh 0.4cqh; }
 /* гардероб — вешалка с портретами: 3 в ряд, портрет сверху, название под ним */
 .astra-room__grid--outfit { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1cqh; }
 .astra-room__item--outfit { flex-direction: column; justify-content: flex-start; gap: 0.5cqh; min-width: 0; padding: 0.8cqh 0.5cqh 1cqh; text-align: center; font-size: 1.3cqh; line-height: 1.15; }
@@ -8465,7 +8464,7 @@ body:has(> .launcher-restart-quick-tab) .launcher-moderation-quick-tab {
 .astra-room__btn--diary { width: 100%; flex: none; }
 
 /* Дневник Астры (astraDiary.js): книжка поверх всего, страницы — записи по дням */
-.astra-diary { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: rgba(8, 4, 20, .55); container-type: size; }
+.astra-diary { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); container-type: size; }
 .astra-diary__book {
   position: relative; width: min(70cqh, 92vw); max-height: 78cqh; display: flex; flex-direction: column;
   padding: 2.4cqh 2.6cqh 2cqh; border-radius: 1.6cqh; border: 0.25cqh solid #b79bff;
@@ -8484,6 +8483,11 @@ body:has(> .launcher-restart-quick-tab) .launcher-moderation-quick-tab {
 .astra-diary__read { padding: 0.5cqh 1.2cqh; border-radius: 1cqh; border: 0.15cqh solid #b79bff; background: rgba(183, 155, 255, .15); color: #5b3a9c; font-size: 1.4cqh; cursor: pointer; }
 .astra-diary__read:disabled { opacity: .5; cursor: progress; }
 .astra-diary__note { margin: 1cqh 0; font-size: 1.8cqh; color: #6b5a80; }
+/* «Настройки Астры — Перейти» внизу дневника */
+.astra-diary__foot { display: flex; align-items: center; justify-content: flex-end; gap: 1.2cqh; margin-top: 1.6cqh; padding-top: 1.2cqh; border-top: 0.15cqh solid rgba(91, 58, 156, .25); font-size: 1.6cqh; color: #6b5a80; }
+.astra-diary__go { padding: 0.6cqh 2.2cqh; border-radius: 1cqh; border: 0.2cqh solid rgb(208, 180, 96); background: linear-gradient(180deg, rgba(16, 147, 159, .96), rgba(3, 72, 82, .98)); color: #fff3c4; font-size: 1.6cqh; cursor: pointer; }
+.astra-diary__go:hover { filter: brightness(1.12); }
+.astra-diary__go:focus-visible { outline: 0.25cqh solid #ffd36b; outline-offset: 0.2cqh; }
 /* панель гардероба — тёмное дерево и золото, как шкаф у камина */
 .astra-room .astra-room__side { background: linear-gradient(90deg, rgba(0, 0, 0, .35), transparent 8%), linear-gradient(180deg, rgba(58, 33, 17, .55), rgba(30, 16, 8, .7)), url(img/astra/room/planks.webp) 0 0 / 26cqh auto; border-left: 0.35cqh solid rgb(208, 180, 96); box-shadow: inset 0.6cqh 0 1.2cqh rgba(0, 0, 0, .45); }
 .astra-room .astra-room__item { background: linear-gradient(180deg, rgba(255, 236, 196, .1), rgba(0, 0, 0, .2)); border-color: rgba(208, 180, 96, .45); border-radius: 1.2cqh; }
@@ -8492,9 +8496,6 @@ body:has(> .launcher-restart-quick-tab) .launcher-moderation-quick-tab {
 .astra-room .astra-room__foot { background: rgba(26, 14, 6, .82); border-top-color: rgb(208, 180, 96); }
 .astra-room .astra-room__btn { background: linear-gradient(180deg, #7a5230, #4a2c17); border-color: rgb(208, 180, 96); color: #fff3c4; }
 .astra-room .astra-room__btn.is-primary { background: linear-gradient(180deg, #f0cf72, #b9862c); color: #2c1a05; }
-.astra-room .astra-room__title { background: linear-gradient(180deg, #7a5230, #4a2c17); border-radius: 0.6cqh 0.6cqh 2cqh 2cqh; padding: 0.6cqh 4cqh 0.9cqh; }
-.astra-room .astra-room__title::before, .astra-room .astra-room__title::after { content: '✦'; position: absolute; top: 50%; transform: translateY(-55%); color: rgb(236, 210, 130); font-size: 1.5cqh; }
-.astra-room .astra-room__title::before { left: 1.4cqh; } .astra-room .astra-room__title::after { right: 1.4cqh; }
 .astra-room .astra-room__x { background: linear-gradient(180deg, #7a5230, #4a2c17); }
 .astra-room .astra-room__bubble { background: linear-gradient(180deg, rgba(74, 44, 23, .95), rgba(44, 24, 11, .96)); }
 
@@ -8507,10 +8508,11 @@ body:has(> .launcher-restart-quick-tab) .launcher-moderation-quick-tab {
 .astra-room__glow { position: absolute; width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); border-radius: 50%; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255, 196, 110, .55), rgba(255, 160, 70, .18) 45%, transparent 70%); animation: astraGlow 2.6s ease-in-out infinite alternate; }
 .astra-room__glow--fire { background: radial-gradient(circle, rgba(255, 170, 70, .5), rgba(255, 120, 40, .2) 45%, transparent 70%); animation: astraFlame 0.9s ease-in-out infinite alternate; }
 .astra-room__glow--candle { animation-duration: 1.3s; }
-.astra-room__glow--crystal { background: radial-gradient(circle, rgba(200, 160, 255, .55), rgba(150, 100, 255, .18) 45%, transparent 70%); animation-duration: 4s; }
+/* свет кристаллов — всегда синий, при любой гамме комнаты (владелец 17.12) */
+.astra-room__glow--crystal { background: radial-gradient(circle, rgba(125, 175, 255, .55), rgba(110, 150, 255, .18) 45%, transparent 70%); animation-duration: 4s; }
 @keyframes astraGlow { from { opacity: .55; transform: scale(.94); } to { opacity: 1; transform: scale(1.06); } }
 @keyframes astraFlame { 0% { opacity: .7; transform: scale(.95, 1); } 35% { opacity: 1; transform: scale(1.04, 1.06); } 70% { opacity: .8; transform: scale(.98, .97); } 100% { opacity: .95; transform: scale(1.03, 1.04); } }
-.astra-room__zzz { position: absolute; color: #f1e6ff; font-size: 1.8cqh; text-shadow: 0 0 0.6cqh rgba(200, 160, 255, .9); animation: astraZzz 3.6s ease-in-out infinite; }
+.astra-room__zzz { position: absolute; color: #eef3ff; font-size: 1.8cqh; text-shadow: 0 0 0.6cqh rgba(var(--room-accent, 125, 175, 255), .9); animation: astraZzz 3.6s ease-in-out infinite; }
 @keyframes astraZzz { 0% { opacity: 0; transform: translate(0, 0.5cqh); } 50% { opacity: .9; } 100% { opacity: 0; transform: translate(-0.8cqh, -1.6cqh); } }
 /* фигура — на месте нарисованной Astra (рисунок: 68 % высоты, низ на 12,7 %, центр на 51,06 % ширины); бродит по комнате —
    --fx/--fb (точка ступней в % рисунка) и --fs (масштаб по глубине), astraHouseRoom.js wander */

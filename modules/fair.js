@@ -43,7 +43,6 @@ const FRAME_WINS = [25, 50, 75, 100];
 
 const CATEGORIES = [
   // single — подпись на карточке товара (множественное число — только в названиях категорий), notes — подсказки раздела
-  { id: 'astra', categoryId: CAT.astra, label: 'fairCatAstra', single: 'fairItemAstra', hint: 'fairHintAstra' },
   { id: 'skin', categoryId: CAT.skin, label: 'fairCatSkins', single: 'fairItemSkin', hint: 'fairHintSkins' },
   { id: 'frame', categoryId: CAT.frame, label: 'fairCatFrames', single: 'fairItemFrame', hint: 'fairHintFrames' },
   { id: 'flag', categoryId: CAT.flag, label: 'fairCatFlags', single: 'fairItemFlag', hint: 'fairHintFlags' },
@@ -56,6 +55,8 @@ const CATEGORIES = [
     notes: ['fairNoteLoadscreenPreview', 'fairNoteLoadscreenRotation'],
   },
   { id: 'praise', categoryId: CAT.praise, label: 'fairCatPraises', single: 'fairItemPraise', hint: 'fairHintPraises' },
+  // «Бот Астра» — последним, перед «Коллекцией» (тестер 17.12)
+  { id: 'astra', categoryId: CAT.astra, label: 'fairCatAstra', single: 'fairItemAstra', hint: 'fairHintAstra' },
 ];
 
 // категории, выбор в которых хранит лаунчер

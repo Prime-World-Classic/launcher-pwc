@@ -270,12 +270,12 @@ export class AstraGuard {
   static warn(finding) {
     AstraGuard.warnings.push(finding);
     try {
-      new Notification(`Astra: найдено «${finding.name}»`, {
+      new Notification(`Астра: найдено «${finding.name}»`, {
         body: finding.message || 'Запрещённая программа запущена во время игры. Закройте её.',
         silent: false,
       });
     } catch {}
-    AstraTray.setTooltip(`Astra: найдено «${finding.name}»`);
+    AstraTray.setTooltip(`Астра: найдено «${finding.name}»`);
   }
 
   static showWarnings(findings) {
@@ -380,7 +380,7 @@ export class AstraGuard {
     };
     const title = (res) => {
       const first = res.findings?.[0];
-      return first ? `Astra: найдено «${first.name}»` : 'Astra: файлы игры изменены';
+      return first ? `Астра: найдено «${first.name}»` : 'Астра: файлы игры изменены';
     };
     const modal = AstraUi.modal({
       id: 'astra-guard-block',
@@ -394,12 +394,12 @@ export class AstraGuard {
           text: 'Проверить снова',
           onClick: async (ctx) => {
             ctx.setBusy(true);
-            ctx.setBody([AstraUi.text('Astra проверяет…')]);
+            ctx.setBody([AstraUi.text('Астра проверяет…')]);
             const again = await AstraGuard.preBattle();
             ctx.setBusy(false);
             if (again.ok) {
               ctx.close();
-              App.notify('Astra: проверка пройдена');
+              App.notify('Астра: проверка пройдена');
               onClear?.();
             } else {
               ctx.setBody(body(again));

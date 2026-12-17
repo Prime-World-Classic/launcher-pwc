@@ -41,9 +41,10 @@ export class Settings {
     // голос Astra (заранее озвученные реплики, modules/astra/astraVoice.js) и его громкость
     astraVoice: true,
     // 0.55 × общая громкость (владелец 10.11: 70% было слишком громко, «оглохнуть можно»)
-    astraVoiceVolume: 0.55,
+    // 40% — тестер 17.12 (до этого 55%, ещё раньше 70%)
+    astraVoiceVolume: 0.4,
     // размер текста в облачке реплик, %
-    astraTextSize: 100,
+    astraTextSize: 85,
     // Новые разрешения: прежние значения по умолчанию не означают согласие.
     astraMicrophoneAllowed: false,
     astraOnlineDialogue: false,
@@ -51,8 +52,9 @@ export class Settings {
     // вид и характер (вкладка «Astra» в настройках замка, modules/astra/astraCompanion.js):
     // размер и непрозрачность фигуры в %, разговорчивость (0 — молчит, пока не позовёшь;
     // 0.5 редко, 1 обычно, 2 часто), поверх окон, сон от бездействия, тряска, реакции на бои
-    astraScale: 100,
-    astraOpacity: 100,
+    // по умолчанию 80% размера и 90% непрозрачности, текст 85% (тестер 17.12)
+    astraScale: 80,
+    astraOpacity: 90,
     astraChatter: 1,
     astraOnTop: true,
     astraSleep: true,
@@ -164,6 +166,12 @@ export class Settings {
         if (!this.settings.astraVoiceVolumeV2) {
           if (Number(this.settings.astraVoiceVolume) === 0.7) this.settings.astraVoiceVolume = this.defaultSettings.astraVoiceVolume;
           this.settings.astraVoiceVolumeV2 = true;
+        }
+        // новые умолчания вида и голоса (17.12) — один раз, и только у тех, кто оставил прежние
+        if (!this.settings.astraLookV3) {
+          const was = { astraScale: 100, astraOpacity: 100, astraTextSize: 100, astraVoiceVolume: 0.55 };
+          for (const [k, v] of Object.entries(was)) if (Number(this.settings[k]) === v) this.settings[k] = this.defaultSettings[k];
+          this.settings.astraLookV3 = true;
         }
       }
     } catch (e) {

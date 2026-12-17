@@ -30,14 +30,15 @@ const PHRASES = {
     w_outfit_casual: ['Городской стиль! Худи — это очень удобно.', 'Наушники на шее — вдруг захочется музыки.', 'В рюкзаке у меня секреты. Не подглядывай!'],
     w_outfit_doct: ['Докт-механик к работе готова!', 'Очки на голове — вдруг что-то взорвётся.', 'Шестерёнки в ушах — это не странно, это стиль.'],
     w_outfit_wanderer: ['Наряд странницы! Дорога зовёт — пойдём?', 'Бусы из бирюзы — каждая из нового города.', 'Сапоги крепкие: в них хоть на край света.'],
-    title: 'В гостях у Астры',
+    title: 'Домик Астры',
     outfit: 'Образ',
-    dress: 'Оттенок',
+    dress: 'Цвет образа Астры',
+    room: 'Цветовая гамма комнаты',
     acc: 'Аксессуары',
     save: 'Сохранить образ',
     reset: 'Снять всё',
     close: 'Закрыть',
-    note: 'Образ носится везде: в углу, на прогулке, в мини-игре. Оттенок — пока только дома.',
+    note: 'Образ применяется на всех сценах замка: в углу, на прогулке, в мини-игре. Цвет образа Астры пока меняется только в домике.',
     locked: 'На ярмарке',
     lockedHint: '— подарок Астре с ярмарки',
     diary: 'Дневник Астры',
@@ -60,14 +61,15 @@ const PHRASES = {
     w_outfit_casual: ['City casual! Hoodies are so comfy.'],
     w_outfit_doct: ['Doct mechanic, ready to work!'],
     w_outfit_wanderer: ['A wanderer’s dress! The road calls — shall we go?'],
-    title: 'Visiting Astra',
+    title: 'Astra’s House',
     outfit: 'Look',
-    dress: 'Tint',
+    dress: 'Astra’s outfit colour',
+    room: 'Room colours',
     acc: 'Accessories',
     save: 'Save look',
     reset: 'Take off all',
     close: 'Close',
-    note: 'The look is worn everywhere. Tint is home-only for now.',
+    note: 'The look applies in every castle scene: in the corner, on a walk, in the mini-game. Astra’s outfit colour changes only at home for now.',
     locked: 'At the fair',
     lockedHint: '— a gift for Astra from the fair',
     diary: 'Astra’s diary',
@@ -75,18 +77,96 @@ const PHRASES = {
 };
 
 // оттенок платья (hue-rotate от фиолетового) — тест
+// цвет образа: три заметно разных варианта (тестер 17.12: «Лазурное» и «Полночное» были 1 в 1).
+// Старые сохранённые id (azure, gold…) в render() сами откатываются к первому.
 const DRESSES = [
-  { id: 'violet', name: { ru: 'Фиолетовое', en: 'Violet' }, filter: '' },
-  { id: 'azure', name: { ru: 'Лазурное', en: 'Azure' }, filter: 'hue-rotate(-60deg) saturate(1.1)' },
-  { id: 'scarlet', name: { ru: 'Алое', en: 'Scarlet' }, filter: 'hue-rotate(70deg) saturate(1.2)' },
-  { id: 'emerald', name: { ru: 'Изумрудное', en: 'Emerald' }, filter: 'hue-rotate(-150deg)' },
-  { id: 'snow', name: { ru: 'Снежное', en: 'Snow' }, filter: 'saturate(0.15) brightness(1.25)' },
-  { id: 'rose', name: { ru: 'Розовое', en: 'Rose' }, filter: 'hue-rotate(40deg) saturate(1.1) brightness(1.08)' },
-  { id: 'gold', name: { ru: 'Золотое', en: 'Golden' }, filter: 'hue-rotate(120deg) saturate(1.3) brightness(1.1)' },
-  { id: 'midnight', name: { ru: 'Полночное', en: 'Midnight' }, filter: 'hue-rotate(-25deg) brightness(0.78) saturate(1.2)' },
-  { id: 'mint', name: { ru: 'Мятное', en: 'Mint' }, filter: 'hue-rotate(-120deg) saturate(0.8) brightness(1.15)' },
-  { id: 'sunset', name: { ru: 'Закатное', en: 'Sunset' }, filter: 'hue-rotate(95deg) saturate(1.5)' },
+  { id: 'violet', name: { ru: 'Фиолетовый', en: 'Violet' }, filter: '' },
+  { id: 'teal', name: { ru: 'Бирюзовый', en: 'Turquoise' }, filter: 'url(#astra-dress-teal)' },
+  { id: 'snow', name: { ru: 'Снежный', en: 'Snow' }, filter: 'url(#astra-dress-snow)' },
 ];
+// Перекрашиваются только фиолетовые детали (владелец 17.12: «Астра становится зелёной» — фильтр красил и кожу,
+// и волосы). Маска — «фиолетовость» пикселя: (R+B)/2 − G. У кожи и светлых волос она около нуля,
+// у фиолетовой ткани большая. Внутри маски — перекраска, снаружи — исходный рисунок.
+const DRESS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  ${[['teal', '<feColorMatrix in="SourceGraphic" type="hueRotate" values="-105" result="tint"/>'],
+     ['snow', '<feColorMatrix in="SourceGraphic" type="saturate" values="0.12" result="g"/><feComponentTransfer in="g" result="tint"><feFuncR type="linear" slope="1.35"/><feFuncG type="linear" slope="1.35"/><feFuncB type="linear" slope="1.35"/></feComponentTransfer>']]
+    .map(([id, tint]) => `<filter id="astra-dress-${id}" color-interpolation-filters="sRGB">${tint}<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  3.2 -6.4 3.2 0 -0.55" result="mask"/><feComposite in="tint" in2="mask" operator="in" result="part"/><feComposite in="part" in2="SourceGraphic" operator="over"/></filter>`)
+    .join('')}
+</defs></svg>`;
+function ensureDressFilters() {
+  if (!document.getElementById('astra-dress-teal')) document.body.insertAdjacentHTML('beforeend', DRESS_SVG);
+}
+// «Цветовая гамма комнаты» (тестер 17.12: главный цвет игры — бирюзовый, а комната вся фиолетовая).
+// Комната — один рисунок с нарисованным фиолетовым, поэтому перекрашиваются только фиолетовые пиксели
+// (оттенок около PURPLE): дерево, огонь, небо и сама Астра не меняются. hue — куда повернуть фиолетовый
+// (null — оставить), sat/val — множители насыщенности и яркости, accent — свет кристаллов и свечений (rgb).
+const PURPLE = 280;
+// первая — по умолчанию: синяя (владелец 17.12)
+const ROOM_THEMES = [
+  { id: 'blue', name: { ru: 'Синяя', en: 'Blue' }, hue: 218, sat: 1, val: 1, accent: '125, 175, 255' },
+  { id: 'teal', name: { ru: 'Бирюзовая', en: 'Turquoise' }, hue: 178, sat: 0.95, val: 1, accent: '90, 230, 220' },
+  { id: 'violet', name: { ru: 'Фиолетовая', en: 'Violet' }, hue: null, sat: 1, val: 1, accent: '200, 160, 255' },
+  { id: 'black', name: { ru: 'Чёрная', en: 'Black' }, hue: null, sat: 0.1, val: 0.55, accent: '225, 228, 235' },
+  { id: 'orange', name: { ru: 'Оранжевая', en: 'Orange' }, hue: 26, sat: 1, val: 1.05, accent: '255, 175, 95' },
+  { id: 'green', name: { ru: 'Зелёная', en: 'Green' }, hue: 142, sat: 0.85, val: 0.95, accent: '125, 230, 150' },
+];
+const ROOM_SRC = new URL('../../img/astra/room/room.webp', import.meta.url).href;
+// кристаллы всегда синие при любой гамме (владелец 17.12): центр и радиус в долях ширины рисунка
+const CRYSTAL_HUE = 222;
+const CRYSTALS = [[0.9, 0.175, 0.032], [0.614, 0.255, 0.026], [0.278, 0.45, 0.026], [0.428, 0.17, 0.014]];
+// котик на ковре нарисован лиловым — его не перекрашиваем (владелец 17.12: «котика тоже поправь»).
+// Эллипс: центр и полуоси в долях ширины/высоты рисунка
+const KEEP = [[0.716, 0.8, 0.075, 0.085]];
+const roomCache = new Map(); // id темы → адрес перекрашенного рисунка (на весь сеанс)
+
+// перекраска фиолетового: полностью в ±35° от PURPLE, плавно до ±55°, серое и почти чёрное не трогается
+function recolorRoom(theme) {
+  if (roomCache.has(theme.id)) return roomCache.get(theme.id);
+  const job = new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const data = g.getImageData(0, 0, c.width, c.height);
+      const px = data.data;
+      const W = c.width, H = c.height;
+      const gems = CRYSTALS.map(([x, y, r]) => [x * W, y * H, (r * W) ** 2]);
+      const keep = KEEP.map(([x, y, rx, ry]) => [x * W, y * H, rx * W, ry * H]);
+      const inKeep = (x, y) => keep.some(([kx, ky, rx, ry]) => ((x - kx) / rx) ** 2 + ((y - ky) / ry) ** 2 <= 1);
+      const inGem = (i) => { const p = i / 4, x = p % W, y = (p - x) / W; return gems.some(([gx, gy, r2]) => (x - gx) ** 2 + (y - gy) ** 2 <= r2); };
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], gr = px[i + 1], b = px[i + 2];
+        const max = Math.max(r, gr, b), min = Math.min(r, gr, b), d = max - min;
+        if (d < 14 || max < 20) continue;
+        let h = max === r ? ((gr - b) / d) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4;
+        h = (h * 60 + 360) % 360;
+        const dist = Math.abs(((h - PURPLE + 540) % 360) - 180);
+        const w = dist <= 35 ? 1 : dist >= 55 ? 0 : (55 - dist) / 20;
+        if (!w) continue;
+        // котик светлый, ковёр под ним тёмный: внутри эллипса сохраняются только светлые пиксели
+        if (max > 150 && inKeep((i / 4) % W, Math.floor(i / 4 / W))) continue;
+        const gem = inGem(i);
+        const to = gem ? CRYSTAL_HUE : theme.hue;
+        const nh = to === null ? h : (h + (to - PURPLE) * w + 360) % 360;
+        const ns = gem ? d / max : Math.min(1, (d / max) * (1 + (theme.sat - 1) * w));
+        const nv = gem ? max : Math.min(255, max * (1 + (theme.val - 1) * w));
+        const k = (n) => { const x = (n + nh / 60) % 6; return nv - nv * ns * Math.max(0, Math.min(x, 4 - x, 1)); };
+        px[i] = k(5); px[i + 1] = k(3); px[i + 2] = k(1);
+      }
+      g.putImageData(data, 0, 0);
+      c.toBlob((blob) => (blob ? done(URL.createObjectURL(blob)) : fail(new Error('room recolor'))), 'image/webp', 0.92);
+    };
+    img.onerror = () => fail(new Error('room image'));
+    img.src = ROOM_SRC;
+  });
+  roomCache.set(theme.id, job);
+  job.catch(() => roomCache.delete(theme.id));
+  return job;
+}
+
 // аксессуары — значки поверх головы (до арта): где сидят (доля ширины/высоты фигуры) и размер
 const ACCESSORIES = [
   { id: 'crown', icon: '👑', name: { ru: 'Корона', en: 'Crown' }, x: 0.5, y: 0.05, s: 0.16 },
@@ -175,7 +255,7 @@ export class AstraHouseRoom {
     if (hour >= 20 || hour < 7) el.classList.add('is-night');
     el.innerHTML = `
       <div class="astra-room__win" role="dialog" aria-modal="true" aria-label="${t('title')}">
-        <div class="astra-room__title">${t('title')}</div>
+        <div class="title-modal"><div class="title-modal-text">${t('title')}</div></div>
         <button type="button" class="astra-room__x" aria-label="${t('close')}">×</button>
         <div class="astra-room__scene">
           ${ROOM_ART}
@@ -191,6 +271,8 @@ export class AstraHouseRoom {
             <div class="astra-room__grid astra-room__grid--outfit"></div>
             <div class="astra-room__hdr">${t('dress')}</div>
             <div class="astra-room__grid astra-room__grid--dress"></div>
+            <div class="astra-room__hdr">${t('room')}</div>
+            <div class="astra-room__grid astra-room__grid--room"></div>
             ${SHOW_ACC ? `<div class="astra-room__hdr">${t('acc')}</div>
             <div class="astra-room__grid astra-room__grid--acc"></div>` : ''}
             <div class="astra-room__note">${t('note')}</div>
@@ -200,12 +282,13 @@ export class AstraHouseRoom {
               <button type="button" class="astra-room__btn is-primary" data-act="save">${t('save')}</button>
               <button type="button" class="astra-room__btn" data-act="reset">${t('reset')}</button>
             </div>
-            <button type="button" class="astra-room__btn astra-room__btn--diary" data-act="diary">📖 ${t('diary')}</button>
+            <button type="button" class="astra-room__btn astra-room__btn--diary" data-act="diary">${t('diary')}</button>
           </div>
         </div>
       </div>`;
     el.addEventListener('pointerdown', (e) => { if (e.target === el) AstraHouseRoom.close(); });
     el.querySelector('.astra-room__x').addEventListener('click', () => AstraHouseRoom.close());
+    ensureDressFilters();
     const dressGrid = el.querySelector('.astra-room__grid--dress');
     for (const d of DRESSES) {
       const b = document.createElement('button');
@@ -215,6 +298,16 @@ export class AstraHouseRoom {
       b.innerHTML = `<span class="astra-room__swatch" style="filter:${d.filter || 'none'}"></span><span>${AstraHouseRoom.nm(d)}</span>`;
       b.addEventListener('click', () => AstraHouseRoom.tryDress(d.id));
       dressGrid.append(b);
+    }
+    const roomGrid = el.querySelector('.astra-room__grid--room');
+    for (const th of ROOM_THEMES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'astra-room__item astra-room__item--room';
+      b.dataset.id = th.id;
+      b.innerHTML = `<span class="astra-room__swatch" style="background:radial-gradient(circle at 35% 35%, rgb(${th.accent}), rgba(${th.accent}, .35))"></span><span>${AstraHouseRoom.nm(th)}</span>`;
+      b.addEventListener('click', () => AstraHouseRoom.setRoom(th.id));
+      roomGrid.append(b);
     }
     const outfitGrid = el.querySelector('.astra-room__grid--outfit');
     for (const o of OUTFITS) {
@@ -257,6 +350,7 @@ export class AstraHouseRoom {
     document.addEventListener('keydown', AstraHouseRoom.onKey);
     document.body.append(el);
     AstraHouseRoom.el = el;
+    AstraHouseRoom.setRoom(AstraHouseRoom.roomTheme(), false);
     el.querySelector('.astra-room__x').focus();
     AstraHouseRoom.render();
     const fig = el.querySelector('.astra-room__fig');
@@ -267,7 +361,7 @@ export class AstraHouseRoom {
     AstraHouseRoom.blink();
     AstraHouseRoom.at = SPOTS[0];
     AstraHouseRoom.pos = null;
-    for (const side of ['front', 'back']) for (let i = 1; i <= 6; i++) new Image().src = AstraOutfit.src(`full/walk-${side}-${i}`);
+    AstraHouseRoom.preloadWalk();
     AstraHouseRoom.touch(false);
     // любое действие игрока в комнате — она возвращается в середину и ждёт; без действий — снова бродит
     el.addEventListener('pointerdown', (e) => { if (e.target.closest('.astra-room__side, .astra-room__x')) AstraHouseRoom.touch(true); }, true);
@@ -367,12 +461,19 @@ export class AstraHouseRoom {
       AstraHouseRoom.el?.querySelector('.astra-room__fig')?.style.setProperty('--bob', '0%');
     }
   }
+  // кадры ходьбы текущего образа — заранее, чтобы шаг не ждал загрузки картинки (по разу на образ)
+  static preloadWalk() {
+    if (AstraHouseRoom.walkLoaded === AstraOutfit.id) return;
+    AstraHouseRoom.walkLoaded = AstraOutfit.id;
+    for (const side of ['front', 'back']) for (let i = 1; i <= 6; i++) new Image().src = AstraOutfit.src(`full/walk-${side}-${i}`);
+  }
   // идёт к месту: кадры ходьбы (к зрителю / от зрителя, влево — зеркально), глубина — масштаб; → true, если дошла
   static walkTo(spot, fast = 1) {
     AstraHouseRoom.stopWalk();
     const fig = AstraHouseRoom.el?.querySelector('.astra-room__fig');
     const img = fig?.querySelector('img');
     if (!fig || !img) return Promise.resolve(false);
+    AstraHouseRoom.preloadWalk(); // образ могли сменить после открытия — его шаги ещё не в кэше
     clearTimeout(AstraHouseRoom.poseTimer);
     const cur = AstraHouseRoom.pos || { x: SPOTS[0].x, b: SPOTS[0].b, s: SPOTS[0].s };
     const set = (p) => {
@@ -481,6 +582,28 @@ export class AstraHouseRoom {
         AstraHouseRoom.say(AstraHouseRoom.t(g) ? AstraHouseRoom.phrase(g) : AstraHouseRoom.phrase('w_try'), 'love');
       }, 450);
     });
+  }
+  // гамма комнаты — сразу и навсегда (localStorage игрока), отдельно от «Сохранить образ»: это про комнату, не про Астру
+  static roomKey() {
+    return 'astra_room_' + (AstraHouseRoom.A?.key?.() || '0');
+  }
+  static roomTheme() {
+    let id = '';
+    try { id = localStorage.getItem(AstraHouseRoom.roomKey()) || ''; } catch {}
+    return ROOM_THEMES.some((x) => x.id === id) ? id : ROOM_THEMES[0].id;
+  }
+  static setRoom(id, save = true) {
+    const el = AstraHouseRoom.el;
+    const theme = ROOM_THEMES.find((x) => x.id === id) || ROOM_THEMES[0];
+    if (!el) return;
+    if (save) try { localStorage.setItem(AstraHouseRoom.roomKey(), theme.id); } catch {}
+    el.style.setProperty('--room-accent', theme.accent);
+    for (const b of el.querySelectorAll('.astra-room__item--room')) b.classList.toggle('is-on', b.dataset.id === theme.id);
+    const bg = el.querySelector('.astra-room__bg');
+    recolorRoom(theme)
+      // ответ мог прийти, когда окно уже закрыто или выбрана другая гамма — тогда не трогаем
+      .then((url) => { if (AstraHouseRoom.el === el && AstraHouseRoom.roomTheme() === theme.id) bg.style.backgroundImage = `url("${url}")`; })
+      .catch((e) => console.warn('astra room colours', e));
   }
   static tryDress(id) {
     AstraHouseRoom.spin(() => { AstraHouseRoom.look.dress = id; AstraHouseRoom.render(); });
