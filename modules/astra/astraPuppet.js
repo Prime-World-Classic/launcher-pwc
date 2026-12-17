@@ -142,6 +142,10 @@ export class AstraPuppet {
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
+      // новый размер очищает буфер WebGL, а кадр этого шага уже нарисован. В домике размер меняется
+      // каждый шаг ходьбы (--fs, глубина комнаты) — без перерисовки здесь фигура мигала (тестер 17.12).
+      // ResizeObserver срабатывает до отрисовки страницы, так что пустой кадр не показывается.
+      if (this.t0) this.draw(performance.now());
     }
   }
 

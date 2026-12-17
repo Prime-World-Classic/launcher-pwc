@@ -93,7 +93,7 @@ const PHRASES = {
   ru: {
     compliment: ['У тебя отличный вкус — замок выглядит чудесно.', 'Ты так спокойно играешь — завидую.', 'С тобой даже поражения не страшные.', 'Мне нравится, как ты думаешь наперёд.'],
     smalltalk: ['А какой у тебя любимый герой? Я никому не скажу.', 'Как думаешь, кто сильнее — огонь или лёд?', 'Мне иногда интересно, о чём думают герои перед боем.', 'Если строить замок с нуля — какое здание ставить первым?', 'Ты больше любишь нападать или защищаться?', 'Я заметила, что ты всегда возвращаешься. Мне это нравится.', 'Как прошёл твой день? Я тут весь день смотрела на облака.', 'Давай после боя просто посидим и послушаем замок?', 'Знаешь, в замке ночью слышно, как поёт фонтан.'],
-    hello_first: ['Привет! Я Astra. Буду рядом в замке — подскажу, напомню и помогу с хозяйством.'],
+    hello_first: ['Привет! Я Астра. Буду рядом в замке — подскажу, напомню и помогу с хозяйством.'],
     hello_day: ['С возвращением!', 'Привет-привет! Рада тебя видеть.', 'О, ты здесь! Пойдём в бой?', 'Доброго дня, командир!', 'Привет! Замок без тебя скучал.', 'Ура, ты пришёл! То есть пришла… В общем, ура!', 'Привет! Я как раз навела порядок к твоему приходу.', 'Здравствуй! Чай не предлагаю, но могу собрать ресурсы.', 'Наконец-то! Я уже начала разговаривать с котом.'],
     hello_love: ['Ты здесь! Я ждала ♥', 'Мой любимый игрок снова в замке!', 'Привет! Без тебя в замке скучно.', 'Ура! Самый важный человек в замке вернулся.', 'Я так рада тебя видеть, что даже фонтан заблестел.'],
     hello_back: ['Тебя так долго не было… Я скучала.', 'Наконец-то! Без тебя тут было совсем тихо.', 'Ты здесь! Я каждый день смотрела на ворота.'],
@@ -115,8 +115,8 @@ const PHRASES = {
       ['Задания слева дают награды — загляни, вдруг что-то уже выполнено.', ''],
       ['В библиотеке и таверне иногда появляется что-то интересное.', 'library'],
       ['Если долго ничего не делать, замок перейдёт в красивый режим. Мышь — и всё вернётся.', ''],
-      ['Мои подсказки можно выключить: Настройки, вкладка Astra.', ''],
-      ['Мои подсказки можно настроить: Настройки, вкладка Astra.', ''],
+      ['Мои подсказки можно выключить: Настройки, вкладка Астры.', ''],
+      ['Мои подсказки можно настроить: Настройки, вкладка Астры.', ''],
       ['Задания слева иногда дают целых героев. Загляни!', ''],
       ['Склад решает, сколько ресурсов поместится. Растёт склад — растёт и спокойствие.', 'storage'],
       ['Можно позвать меня голосом — просто скажи «Астра». Включается в настройках.', ''],
@@ -180,8 +180,8 @@ const PHRASES = {
     m_unmute: 'Включить голос',
     m_hide: 'Спрятать на час',
     m_home: 'Вернуть на место',
-    m_settings: 'Параметры помощника Astra',
-    m_off: 'Выключить Astra',
+    m_settings: 'Параметры помощника Астры',
+    m_off: 'Выключить Астру',
     m_build: 'Собери мне билд',
     m_pet: 'Погладить',
     m_room: 'В гости к Астре',
@@ -194,8 +194,8 @@ const PHRASES = {
     m_praise: 'Похвалить',
     later: 'Позже',
     close: 'Закрыть',
-    hide: 'Скрыть Astra',
-    name: 'Astra',
+    hide: 'Скрыть Астру',
+    name: 'Астра',
   },
   en: {
     compliment: ['You have great taste — the castle looks wonderful.', 'You play so calmly — I envy you.', 'With you even defeats are not scary.', 'I like how you think ahead.'],
@@ -370,9 +370,9 @@ export class AstraCompanion {
     const root = AstraCompanion.root;
     if (!root) return;
     const num = (key, def, lo, hi) => { const v = Number(Settings.settings?.[key]); return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : def)); };
-    root.style.setProperty('--astra-scale', String(num('astraScale', 100, 50, 160) / 100));
-    root.style.setProperty('--astra-opacity', String(num('astraOpacity', 100, 30, 100) / 100));
-    root.style.setProperty('--astra-text', String(num('astraTextSize', 100, 80, 160) / 100));
+    root.style.setProperty('--astra-scale', String(num('astraScale', 80, 50, 160) / 100));
+    root.style.setProperty('--astra-opacity', String(num('astraOpacity', 90, 30, 100) / 100));
+    root.style.setProperty('--astra-text', String(num('astraTextSize', 85, 80, 160) / 100));
     root.classList.toggle('is-under', !AstraCompanion.opt('astraOnTop'));
     if (Settings.settings?.astraVoice === false) AstraVoice.stop();
   }
@@ -389,14 +389,47 @@ export class AstraCompanion {
     root.style.bottom = '';
     AstraCompanion.place();
   }
+  // «Место на экране» в настройках — выбор из списка (тестер 17.12: кнопка «Вернуть на место» была непонятной).
+  // Места — те же доли, что при перетаскивании (right/bottom в %); «слева» — как у moveAside.
+  static PLACES = { left: { r: 68, b: 14 }, center: { r: 38, b: 6 } };
+  static placeChoice() {
+    const p = AstraCompanion.data?.pos;
+    if (!p) return 'default';
+    const hit = Object.entries(AstraCompanion.PLACES).find(([, v]) => Math.abs(v.r - p.r) < 0.5 && Math.abs(v.b - p.b) < 0.5);
+    return hit ? hit[0] : 'custom';
+  }
+  static placeAt(where) {
+    if (where === 'default') return AstraCompanion.resetPlace();
+    const p = AstraCompanion.PLACES[where];
+    if (!p || !AstraCompanion.data) return; // 'custom' — своё место перетаскиванием, менять нечего
+    if (AstraCompanion.root?.classList.contains('is-full')) AstraWalk.reset();
+    AstraCompanion.data.pos = { ...p };
+    AstraCompanion.save();
+    if (AstraCompanion.root) {
+      AstraCompanion.root.style.right = p.r + '%';
+      AstraCompanion.root.style.bottom = p.b + '%';
+    }
+  }
   static hideFor(ms) {
     if (!AstraCompanion.data) return;
     AstraCompanion.data.hiddenUntil = Date.now() + ms;
+    AstraCompanion.data.hiddenFor = Math.round(ms / 60000);
     AstraCompanion.save();
     AstraCompanion.hideBubble();
     if (AstraCompanion.root) AstraCompanion.root.hidden = true;
     AstraEars.stop();
     AstraDiary.revoke();
+  }
+  // «Спрятать» в настройках: на сколько минут спрятана сейчас (0 — не спрятана)
+  static hiddenChoice() {
+    const d = AstraCompanion.data;
+    return d && Date.now() < (Number(d.hiddenUntil) || 0) ? Number(d.hiddenFor) || 60 : 0;
+  }
+  static showNow() {
+    if (!AstraCompanion.data) return;
+    AstraCompanion.data.hiddenUntil = 0;
+    AstraCompanion.save();
+    if (AstraCompanion.root && document.getElementById('castle-body')) AstraCompanion.root.hidden = false;
   }
   // все настройки Astra — как по умолчанию, место — по умолчанию, «спрятана на час» снимается
   static revokeOnline() {
@@ -540,14 +573,18 @@ export class AstraCompanion {
     AstraHouse.attach(AstraCompanion);
     AstraWorld.attach(AstraCompanion);
     AstraNews.attach(AstraCompanion);
-    // образ из гардероба: сменили — сразу перерисовать текущий кадр и фигуру
+    AstraGift.attach(AstraCompanion);
+    AstraDiary.attach(AstraCompanion);
+    AstraCompanion.wardrobe().then(() => AstraCompanion.redraw());
+    AstraOutfit.listeners.add(AstraCompanion.redraw);
+  }
+  // гардероб: чей он и какие образы подарены. Нужен и без Астры на экране — домик открывается,
+  // даже когда её выключили (тестер 17.12: «ПКМ → Выключить», потом клик по домику ничего не делал)
+  static wardrobe() {
     // подаренные образы — покупки «Отдела Астры» (shop_item.categoryId 7)
     AstraOutfit.fetchOwned = () => App.api.request('shop', 'purchase', { allCategories: true, categories: [7] });
     AstraGift.fetchShop = () => App.api.request('shop', 'available', { allCategories: true, categories: [7] });
-    AstraGift.attach(AstraCompanion);
-    AstraDiary.attach(AstraCompanion);
-    AstraOutfit.attach(() => String(Number(App.storage?.data?.id) || 0)).then(() => AstraCompanion.redraw());
-    AstraOutfit.listeners.add(AstraCompanion.redraw);
+    return AstraOutfit.attach(() => String(Number(App.storage?.data?.id) || 0));
   }
   // она задала вопрос («видишь меня?») — запомнить о чём и послушать ответ без имени
   static storageAsk() {

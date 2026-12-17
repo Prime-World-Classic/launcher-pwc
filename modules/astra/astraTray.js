@@ -7,7 +7,7 @@ import { NativeAPI } from '../nativeApi.js';
  */
 export class AstraTray {
   static ICON = 'content/img/astra-tray.png';
-  static TOOLTIP = 'Prime World Classic — Astra следит за игрой';
+  static TOOLTIP = 'Prime World Classic — Астра следит за игрой';
 
   static tray = null;
   static active = false;
@@ -86,7 +86,7 @@ export class AstraTray {
       AstraTray.open();
       // confirm показывается поверх окна — сначала показываем окно
       setTimeout(() => {
-        const ok = window.confirm('Игра ещё идёт. Если выйти из лаунчера, Astra перестанет проверять игру, а войс отключится.\n\nВыйти из лаунчера?');
+        const ok = window.confirm('Игра ещё идёт. Если выйти из лаунчера, Астра перестанет проверять игру, а войс отключится.\n\nВыйти из лаунчера?');
         if (ok) AstraTray.exit();
       }, 50);
       return;

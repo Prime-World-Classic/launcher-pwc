@@ -1369,7 +1369,7 @@ const CASTLE_PAGES = {
         { key: 'soundsVolume', label: 'volumeSound', def: 0.2, apply: (v, ctx) => (applyAudio(), ctx.onSoundTest?.()) },
         { key: 'voiceVolume', label: 'voiceVolume', def: 1, apply: (v) => Voice.setVolumeLevel(v) },
         // голос Astra: сохраняется по отпусканию ползунка, при отпускании — пробная фраза
-        { key: 'astraVoiceVolume', label: 'astraVoiceVolume', def: 0.55, apply: () => {}, change: () => (Settings.WriteSettings(), AstraCompanion.voiceTest()) },
+        { key: 'astraVoiceVolume', label: 'astraVoiceVolume', def: 0.4, apply: () => {}, change: () => (Settings.WriteSettings(), AstraCompanion.voiceTest()) },
       ],
     },
   ],
@@ -1409,13 +1409,42 @@ const CASTLE_PAGES = {
     { type: 'header', label: 'astraHdrMain' },
     { type: 'setting', id: 'astra', label: 'astraShow', get: () => S().astra !== false, set: (on) => astraSet('astra', on) },
     { type: 'note', label: 'advNoteAstra' },
-    { type: 'pct', id: 'astraScale', label: 'astraScale', dep: ['astra'], min: 50, max: 160, steps: 23, def: 100, live: true },
-    { type: 'pct', id: 'astraOpacity', label: 'astraOpacity', dep: ['astra'], min: 30, max: 100, steps: 15, def: 100, live: true },
-    { type: 'pct', id: 'astraTextSize', label: 'astraTextSize', dep: ['astra'], min: 80, max: 160, steps: 17, def: 100, live: true },
+    { type: 'pct', id: 'astraScale', label: 'astraScale', dep: ['astra'], min: 50, max: 160, steps: 23, def: 80, live: true },
+    { type: 'pct', id: 'astraOpacity', label: 'astraOpacity', dep: ['astra'], min: 30, max: 100, steps: 15, def: 90, live: true },
+    { type: 'pct', id: 'astraTextSize', label: 'astraTextSize', dep: ['astra'], min: 80, max: 160, steps: 17, def: 85, live: true },
     { type: 'setting', id: 'astraOnTop', label: 'astraOnTop', dep: ['astra'], get: () => S().astraOnTop !== false, set: (on) => astraSet('astraOnTop', on) },
     { type: 'note', label: 'advNoteAstraOnTop' },
-    { type: 'action', label: 'astraPlace', button: 'astraPlaceBtn', dep: ['astra'], run: () => AstraCompanion.resetPlace() },
-    { type: 'action', label: 'astraHideHour', button: 'astraHideHourBtn', dep: ['astra'], run: () => AstraCompanion.hideFor(3600 * 1000) },
+    // место и «спрятать» — выбор из списка (тестер 17.12: кнопки «Вернуть на место» / «На час» срабатывали сразу,
+    // и было непонятно, что они делают); список показывает, как сейчас
+    {
+      type: 'choice',
+      id: 'astraPlaceChoice',
+      label: 'astraPlace',
+      dep: ['astra'],
+      options: [
+        { value: 'default', label: 'astraPlaceDefault' },
+        { value: 'left', label: 'astraPlaceLeft' },
+        { value: 'center', label: 'astraPlaceCenter' },
+        { value: 'custom', label: 'astraPlaceCustom' },
+      ],
+      get: () => AstraCompanion.placeChoice(),
+      set: (value) => AstraCompanion.placeAt(value),
+    },
+    {
+      type: 'choice',
+      id: 'astraHideChoice',
+      label: 'astraHideHour',
+      dep: ['astra'],
+      options: [
+        { value: 0, label: 'astraHideNo' },
+        { value: 15, label: 'astraHide15' },
+        { value: 60, label: 'astraHide60' },
+        { value: 180, label: 'astraHide180' },
+      ],
+      get: () => AstraCompanion.hiddenChoice(),
+      set: (value) => (value ? AstraCompanion.hideFor(value * 60000) : AstraCompanion.showNow()),
+    },
+    { type: 'note', label: 'advNoteAstraPlace' },
     { type: 'header', label: 'astraHdrCharacter' },
     {
       type: 'choice',
@@ -1477,7 +1506,7 @@ const CASTLE_PAGES = {
     { type: 'note', label: 'advNoteAstraBuildEdit' },
     { type: 'header', label: 'astraHdrVoice' },
     { type: 'setting', id: 'astraVoice', label: 'astraVoice', dep: ['astra'], get: () => S().astraVoice !== false, set: (on) => astraSet('astraVoice', on) },
-    { type: 'pct', id: 'astraVoiceVolume', label: 'astraVoiceVolume', dep: ['astra', 'astraVoice'], min: 0, max: 100, steps: 21, def: 55, ratio: true, test: true },
+    { type: 'pct', id: 'astraVoiceVolume', label: 'astraVoiceVolume', dep: ['astra', 'astraVoice'], min: 0, max: 100, steps: 21, def: 40, ratio: true, test: true },
     { type: 'note', label: 'advNoteAstraVoice' },
     {
       type: 'setting', id: 'astraListen', label: 'astraListen', dep: ['astra'],
@@ -1500,7 +1529,6 @@ const CASTLE_PAGES = {
         ctx.reshow?.();
       },
     },
-    { type: 'note', label: 'advNoteAstraOnlineDialogue' },
     {
       type: 'setting', id: 'astraVoiceConsent', label: 'astraVoiceCloud', dep: ['astra', 'astraListen', 'astraOnlineDialogue'],
       get: () => S().astraVoiceConsent === true,
@@ -1510,7 +1538,11 @@ const CASTLE_PAGES = {
         astraSet('astraVoiceConsent', on);
       },
     },
-    { type: 'note', label: 'advNoteAstraVoiceCloud' },
+    // разрешения голоса — просто галочки без пояснений (владелец 17.12); одна строка о том, что сохраняется.
+    // Только правда: звук не хранится, а память разговоров у Астры есть (ConversationMemory/LongMemory)
+    { type: 'note', label: 'advNoteAstraPrivacy' },
+    // Astra Guard работает, но в настройках не показывается: владелец 01.12 — «чтобы не видно было ничего»;
+    // описание проверок Guard подсказывало бы, как её обойти
     // разбор матча после игры (astraReport.js)
     { type: 'header', label: 'astraHdrReview' },
     { type: 'setting', id: 'astraReview', label: 'astraReviewAfterMatch', get: () => AstraReport.enabled(), set: (on) => AstraReport.setEnabled(on) },
@@ -1518,8 +1550,6 @@ const CASTLE_PAGES = {
     // итоги любого матча за 7/30/90 дней — доступны и при выключенном показе после игры; настройки закрываются,
     // чтобы список матчей не открывался под ними
     { type: 'action', label: 'astraReviewHistory', button: 'astraReviewHistoryOpen', run: (ctx) => (ctx.close?.(), AstraReport.history()) },
-    { type: 'header', label: 'astraHdrReset' },
-    { type: 'action', label: 'astraReset', button: 'astraResetBtn', run: (ctx) => (AstraCompanion.resetSettings(), ctx.reshow?.()) },
   ],
   voice: [
     { type: 'header', label: 'voiceHotkeys' },
@@ -1755,6 +1785,15 @@ export function castleSettings({ onBack, onModesWings, onSoundTest, onLanguage }
     content.replaceChildren(buildCastlePage(CASTLE_PAGES[id], ctx));
     content.scrollTop = 0;
     footer.replaceChildren(button(Lang.text('back'), () => (onBack ? onBack() : root.requestClose?.()), true));
+    // «Сбросить» у Астры — та же кнопка, что в «Клавишах»: второе нажатие в течение 4 с подтверждает (тестер 17.12)
+    if (id === 'astra')
+      footer.prepend(
+        resetKeysButton(() => {
+          AstraCompanion.resetSettings();
+          App.notify(Lang.text('astraResetDone'));
+          show('astra');
+        }),
+      );
   };
 
   for (const cat of CASTLE_CATEGORIES) {
