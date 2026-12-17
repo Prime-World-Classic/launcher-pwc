@@ -117,13 +117,15 @@ function allowedDressIds(outfitId) {
 // Комната — один рисунок с нарисованным фиолетовым, поэтому перекрашиваются только фиолетовые пиксели
 // (оттенок около PURPLE): дерево, огонь, небо и сама Астра не меняются. hue — куда повернуть фиолетовый
 // (null — оставить), sat/val — множители насыщенности и яркости, accent — свет кристаллов и свечений (rgb).
+// swatch — цвет кружка-образца в выборе (по умолчанию = accent). У «Чёрной» accent светлый (кристаллы светятся
+// белым), поэтому образец задаём отдельно тёмным — иначе кнопка «Чёрная» выглядит белой (тестер 17.12).
 const PURPLE = 280;
 // первая — по умолчанию: синяя (владелец 17.12)
 const ROOM_THEMES = [
   { id: 'blue', name: { ru: 'Синяя', en: 'Blue' }, hue: 218, sat: 1, val: 1, accent: '125, 175, 255' },
   { id: 'teal', name: { ru: 'Бирюзовая', en: 'Turquoise' }, hue: 178, sat: 0.95, val: 1, accent: '90, 230, 220' },
   { id: 'violet', name: { ru: 'Фиолетовая', en: 'Violet' }, hue: null, sat: 1, val: 1, accent: '200, 160, 255' },
-  { id: 'black', name: { ru: 'Чёрная', en: 'Black' }, hue: null, sat: 0.1, val: 0.55, accent: '225, 228, 235' },
+  { id: 'black', name: { ru: 'Чёрная', en: 'Black' }, hue: null, sat: 0.1, val: 0.55, accent: '225, 228, 235', swatch: '45, 48, 56' },
   { id: 'orange', name: { ru: 'Оранжевая', en: 'Orange' }, hue: 26, sat: 1, val: 1.05, accent: '255, 175, 95' },
   { id: 'green', name: { ru: 'Зелёная', en: 'Green' }, hue: 142, sat: 0.85, val: 0.95, accent: '125, 230, 150' },
 ];
@@ -325,7 +327,8 @@ export class AstraHouseRoom {
       b.type = 'button';
       b.className = 'astra-room__item astra-room__item--room';
       b.dataset.id = th.id;
-      b.innerHTML = `<span class="astra-room__swatch" style="background:radial-gradient(circle at 35% 35%, rgb(${th.accent}), rgba(${th.accent}, .35))"></span><span>${AstraHouseRoom.nm(th)}</span>`;
+      const swatch = th.swatch || th.accent; // кружок-образец: у «Чёрной» отдельный тёмный цвет (accent у неё светлый)
+      b.innerHTML = `<span class="astra-room__swatch" style="background:radial-gradient(circle at 35% 35%, rgb(${swatch}), rgba(${swatch}, .35))"></span><span>${AstraHouseRoom.nm(th)}</span>`;
       b.addEventListener('click', () => AstraHouseRoom.setRoom(th.id));
       roomGrid.append(b);
     }
