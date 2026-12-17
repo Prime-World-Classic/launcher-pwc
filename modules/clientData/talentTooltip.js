@@ -149,7 +149,7 @@ export class TalentTooltip {
   }
 
   // Переменная героя, как её выставил бы бой: сумма PermanentStatModApplicator с <variable>
-  // у талантов билда (счётчики наборов vSeaSymbolKitCounter, флаги улучшений vG793_active…).
+  // у талантов билда (счётчики наборов и флаги улучшений).
   // null — такую переменную ни один талант билда не задаёт. Сам талант считается изученным.
   heroVariable(name) {
     if (!this._heroVariables) {
@@ -278,12 +278,12 @@ export class TalentTooltip {
   }
 
   // сколько талантов набора стоит в билде (в замке игра пишет «собрано N»)
-  activatedInKit(excludePid = null) {
+  activatedInKit() {
     const kit = this.kit();
     if (!kit) return 0;
     return kit.talents.filter((key) => {
       const pid = ClientData.pidByKey(key);
-      return pid && pid !== excludePid && (pid === this.talent.pid ? this.state.inBuild ?? true : this.hero.hasTalent(pid));
+      return pid && (pid === this.talent.pid ? this.state.inBuild ?? true : this.hero.hasTalent(pid));
     }).length;
   }
 
@@ -339,8 +339,6 @@ export class TalentTooltip {
 
   value(path, params) {
     const t = this.talent;
-    // В замке боевой счётчик моря пуст. Для текста считаем установленные улучшения без основы.
-    if (path === 'talent.const.SeaSymbolKitcounter' && this.kit()) return this.activatedInKit('G792');
     if (path.startsWith('talent.const.')) return this.constant(t, this.state.refineRate, path.slice(13));
     if (path.startsWith('unit.')) return this.heroCall(path.slice(5), []);
     switch (path) {
@@ -432,19 +430,6 @@ export class TalentTooltip {
     return renderUiMarkup(ui, env);
   }
 
-  // У моря эффект идёт до личного стата, а commonDescription содержит боевой счётчик.
-  seaSymbolDescription(description) {
-    const effect = description.split('$(TTline)', 1)[0].trim();
-    const count = this.value('talent.const.SeaSymbolKitcounter');
-    const limit = this.value('talent.const.Kit_Counter_Max');
-    const label = this.lang === 'ru' ? 'Собрано улучшений' : 'Upgrades collected:';
-    const hint = this.lang === 'ru' ? 'Может быть улучшен некоторыми талантами сета' : 'Can be upgraded by some talents of the set';
-    const progress = `${count} / ${limit}`;
-    const counter = count > limit ? `<style:TT_error_message>${progress}</style>` : progress;
-    const upgrades = `${label} <f_right>${counter}<br><br:50>${hint} <image:TTRedSet4 fit=off>.`;
-    return effect + '$(TTline)' + (count ? upgrades : `<style:TT_Body_Disable>${upgrades}</style>`);
-  }
-
   // Из шапки игры берём только строку типа, стоимости и отката, без имени и звёзд.
   kitEffectHeader(head) {
     const row = head?.match(/<if=talent\.if\.TalentActive>[\s\S]*?(?=<if=talent\.isInKit>)/)?.[0];
@@ -500,8 +485,6 @@ export class TalentTooltip {
       description = description.replace(/\$\(TTline\)([\s\S]*?)(?=\$\(TTline(?:Special)?\)|$)/g, (section, body) =>
         /\$\(TT(?:Recommended\w*|None)\)/.test(body) ? '' : section);
     }
-    const seaSymbol = this.talent.pid === 'G792';
-    if (seaSymbol) description = this.seaSymbolDescription(description);
     const kitSource = substituteMacros(this.markRecommended(description), macros);
     let ui = precompileMarkup(this.castleKitMarkup(kitSource), env, macros);
     // название набора сверху; «N/M» в билде — если текст сам не пишет «Название (собрано N)».
@@ -509,7 +492,7 @@ export class TalentTooltip {
     // в блоке только для боя (<session>) — тогда заголовок нужен
     const hasTiers = block?.includes('$(TTlineSpecial)');
     const hasCounter = hasTiers && block.includes('<value=talent.activatedInKit>');
-    const shown = hasCounter || (!seaSymbol && ui.replace(/<[^>]*>/g, ' ').includes(this.kitName()));
+    const shown = hasCounter || (block && ui.replace(/<[^>]*>/g, ' ').includes(this.kitName()));
     if (!block || !shown) {
       const count = shown ? '' : '<space:2>(<value=talent.activatedInKit>/<value=talent.totalInKit>)';
       const typeRow = hasTiers ? '' : this.kitEffectHeader(head);
