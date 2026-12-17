@@ -80,7 +80,9 @@ const PHRASES = {
 // цвет образа: три заметно разных варианта (тестер 17.12: «Лазурное» и «Полночное» были 1 в 1).
 // Старые сохранённые id (azure, gold…) в render() сами откатываются к первому.
 const DRESSES = [
-  { id: 'violet', name: { ru: 'Фиолетовый', en: 'Violet' }, filter: '' },
+  // «Убрать цвет» — образ как нарисован, без тонировки (дефолт). id 'violet' сохранён для совместимости
+  // со старыми сохранёнками. Тестер 17.12: нужен явный сброс только цвета — зачёркнутый круг в начале.
+  { id: 'violet', name: { ru: 'Убрать цвет', en: 'No tint' }, filter: '', clear: true },
   { id: 'teal', name: { ru: 'Бирюзовый', en: 'Turquoise' }, filter: 'url(#astra-dress-teal)' },
   { id: 'snow', name: { ru: 'Снежный', en: 'Snow' }, filter: 'url(#astra-dress-snow)' },
 ];
@@ -295,7 +297,10 @@ export class AstraHouseRoom {
       b.type = 'button';
       b.className = 'astra-room__item astra-room__item--dress';
       b.dataset.id = d.id;
-      b.innerHTML = `<span class="astra-room__swatch" style="filter:${d.filter || 'none'}"></span><span>${AstraHouseRoom.nm(d)}</span>`;
+      const swatchStyle = d.clear
+        ? "background:linear-gradient(135deg, transparent 43%, #d9676f 43%, #d9676f 57%, transparent 57%), rgba(255,255,255,.06)"
+        : `filter:${d.filter || 'none'}`;
+      b.innerHTML = `<span class="astra-room__swatch" style="${swatchStyle}"></span><span>${AstraHouseRoom.nm(d)}</span>`;
       b.addEventListener('click', () => AstraHouseRoom.tryDress(d.id));
       dressGrid.append(b);
     }
