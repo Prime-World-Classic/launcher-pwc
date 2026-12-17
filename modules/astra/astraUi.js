@@ -1,4 +1,5 @@
 import { DOM } from '../dom.js';
+import { Lang } from '../lang.js';
 
 /*
  * Окна Astra (блок входа в бой, разбор матча): одна разметка, стили внедряются сами —
@@ -44,7 +45,8 @@ export class AstraUi {
    * variant — доп. класс astra-modal--<variant> (итоги матча: свой стиль в astraReport.js).
    * Повторный вызов с тем же id заменяет прежнее окно. → {root, close, setBody, setBusy}.
    */
-  static modal({ id, title, badge = 'Astra', danger = false, variant = '', body = [], buttons = [] }) {
+  // подпись по умолчанию — имя на языке лаунчера (тестер 17.12: «Астра» по-русски везде)
+  static modal({ id, title, badge = Lang.target === 'ru' ? 'Астра' : 'Astra', danger = false, variant = '', body = [], buttons = [] }) {
     AstraUi.injectStyle();
     AstraUi.open.get(id)?.close();
     document.getElementById(id)?.remove();

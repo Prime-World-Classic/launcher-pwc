@@ -39,7 +39,7 @@ export class AstraVoice {
     return Settings.settings?.astra !== false && Settings.settings?.astraVoice !== false && Lang.target === 'ru';
   }
   static volume() {
-    const own = Number(Settings.settings?.astraVoiceVolume ?? 0.55);
+    const own = Number(Settings.settings?.astraVoiceVolume ?? 0.4);
     const global = Number(Settings.settings?.globalVolume ?? 1);
     return Math.max(0, Math.min(1, own * global));
   }

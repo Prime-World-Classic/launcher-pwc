@@ -24,6 +24,8 @@ const PHRASES = {
     yesterday: 'Вчера',
     offline: 'Не получилось открыть дневник — нет связи с сайтом.',
     close: 'Закрыть',
+    settings: 'Настройки Астры',
+    go: 'Перейти',
     wrote: ['Я написала в дневнике про вчерашний день. Загляни ко мне в домик!', 'В дневнике новая запись! Про вчера. Почитаешь?'],
   },
   en: {
@@ -35,6 +37,8 @@ const PHRASES = {
     yesterday: 'Yesterday',
     offline: 'Could not open the diary — no connection to the site.',
     close: 'Close',
+    settings: 'Astra settings',
+    go: 'Open',
     wrote: ['I wrote about yesterday in my diary. Come visit my house!'],
   },
 };
@@ -231,9 +235,11 @@ export class AstraDiary {
         <div class="astra-diary__title">📖 ${t('title')}</div>
         <button type="button" class="astra-diary__x" aria-label="${t('close')}">×</button>
         <div class="astra-diary__pages"><p class="astra-diary__note">${t('writing')}</p></div>
+        <div class="astra-diary__foot"><span>${t('settings')}</span><button type="button" class="astra-diary__go">${t('go')}</button></div>
       </div>`;
     el.addEventListener('pointerdown', (e) => { if (e.target === el) AstraDiary.close(); });
     el.querySelector('.astra-diary__x').addEventListener('click', () => AstraDiary.close());
+    el.querySelector('.astra-diary__go').addEventListener('click', () => AstraDiary.openSettings());
     AstraDiary.onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); AstraDiary.close(); } };
     document.addEventListener('keydown', AstraDiary.onKey, true);
     document.body.append(el);
@@ -308,6 +314,17 @@ export class AstraDiary {
   static stopAudio() {
     try { AstraDiary.audio?.pause(); } catch {}
     AstraDiary.audio = null;
+  }
+  // «Перейти» (тестер 17.12): дневник и домик закрываются, открываются настройки замка на вкладке Астры —
+  // так же, как пункт «Параметры» в меню по правой кнопке (astraCompanion.js)
+  static openSettings() {
+    AstraDiary.close();
+    import('./astraHouseRoom.js').then(({ AstraHouseRoom }) => AstraHouseRoom.close()).catch(() => {});
+    import('../battleSettings.js')
+      .then((m) => m.setCastleSettingsCategory?.('astra'))
+      .then(() => import('../window.js'))
+      .then(({ Window }) => Window.show('main', 'settings'))
+      .catch(() => {});
   }
   static close() {
     AstraDiary.stopAudio();

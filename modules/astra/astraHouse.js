@@ -239,7 +239,14 @@ export class AstraHouse {
   // ---------- клик по домику ----------
   static onClick() {
     const A = AstraHouse.A;
-    if (!A?.root) return;
+    // Астру выключили (или она не была включена при входе) — в домик всё равно можно зайти:
+    // она дома, гардероб открыт. Модуль помощницы — динамически, без цикла импортов
+    if (!A?.root) {
+      import('./astraCompanion.js')
+        .then(({ AstraCompanion }) => AstraCompanion.wardrobe().catch(() => {}).then(() => AstraHouseRoom.open(AstraCompanion)))
+        .catch((e) => console.error('astra house', e));
+      return;
+    }
     if (AstraHouse.inside) {
       if (AstraHouse.why === 'hide') { A.affinityCapped?.(3); AstraHouse.comeOut(AstraHouse.phrase('h_found')); return; }
       // спит — разбудить; уже не спит (разбудили, пока шла к двери) — просто выйти
