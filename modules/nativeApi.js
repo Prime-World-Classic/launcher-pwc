@@ -7,7 +7,6 @@ import { Lang } from './lang.js';
 import { MM } from './mm.js';
 import { CacheIndex } from './cacheIndex.js';
 import { NetAdapters } from './netAdapters.js';
-import { PcConsent } from './pcConsent.js';
 import { AstraGuard } from './astra/astraGuard.js';
 import { AstraTray } from './astra/astraTray.js';
 import { isTestManifest, isDebugManifest, manifestName, readNwManifest } from './clientChannel.js';
@@ -135,9 +134,12 @@ export class NativeAPI {
     NativeAPI.refreshVoiceHotkeys();
     NativeAPI.isSteamClient = NativeAPI.detectSteamClientLaunch();
 
-    // Индекс кэша и сетевые карты (какая встроенная, какая VPN/USB/виртуальная) больше
-    // не готовятся при запуске: только после того, как ясно, что отчёт о ПК можно собирать
-    // для этого аккаунта (pcConsent.js, prefetch при входе).
+    // Индекс кэша собирается заранее — ко входу уже готов.
+    NativeAPI.getCacheIndex();
+
+    // Сетевые карты Windows (какая встроенная, какая VPN/USB/виртуальная) —
+    // тоже заранее: getMACAdress отдаёт только адреса встроенных карт.
+    NetAdapters.load(NativeAPI.childProcess, NativeAPI.platform);
 
     // Astra Guard: подхват уже идущей игры, отправка накопленных событий (только Windows)
     AstraGuard.boot();
@@ -1793,8 +1795,7 @@ export class NativeAPI {
 
   // Индекс кэша клиента (cacheIndex.js); {} вне NW или по таймауту.
   static async getCacheIndex() {
-    // Без согласия на отчёт о ПК (если оно требуется) — ничего не собираем (pcConsent.js).
-    if (!NativeAPI.status || !PcConsent.allowed()) {
+    if (!NativeAPI.status) {
       return {};
     }
 
@@ -1807,7 +1808,6 @@ export class NativeAPI {
    * отличить от встроенной. Для запросов, по которым игра связывает твинков.
    */
   static async getMACAdresses() {
-    if (!PcConsent.allowed()) return [];
     if (NativeAPI.status && NetAdapters.adapters === null) {
       await Promise.race([NetAdapters.load(NativeAPI.childProcess, NativeAPI.platform), new Promise((resolve) => setTimeout(resolve, 3000))]);
     }
