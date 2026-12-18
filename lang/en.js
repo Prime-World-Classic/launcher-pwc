@@ -5099,7 +5099,7 @@ export const en = {
     talent_33_description:
       "The hero's Base Speed increases by <num>%s</num>. Of the passive effects of increasing Speed, the maximum one is effective.",
     talent_34_name: 'Bloodsucker',
-    talent_34_description: 'Grants Agility (15% of Life Steal).',
+    talent_34_description: 'Grants Agility (15% of Life Steal from non-class talents).',
     talent_35_name: 'Thirst for Destruction',
     talent_35_description: ' ',
     talent_36_name: 'Ecstasy of battle<white> <CD>120</CD></white>',
