@@ -27,6 +27,7 @@ const MORE_MS = 6000;
 const MODEL_TIMEOUT_MS = 90000; // заговорил снова — дать договорить
 
 export class AstraEars {
+  static battle = false; // идёт бой — микрофон и модель распознавания выключены (astraCompanion.js)
   static state = 'off'; // off | loading | idle (ждёт имя) | listening (фраза) | nomic | nomodel | error
   static model = null;
   static wake = null;
@@ -49,7 +50,7 @@ export class AstraEars {
   static wakeFed = 0; // сколько отсчётов отдано дежурному (время слов Vosk — от его начала)
 
   static generation = 0;
-  static mayListen = () => !document.hidden;
+  static mayListen = () => !document.hidden && !AstraEars.battle;
   static onRevoke = null;
   static on() {
     return Settings.settings?.astra !== false && Settings.settings?.astraMicrophoneAllowed === true;
@@ -128,6 +129,7 @@ export class AstraEars {
   }
 
   static async start() {
+    if (AstraEars.battle) return; // идёт бой — не включаем распознавание
     if (!AstraEars.on() || !AstraEars.mayListen() || !['off', 'error', 'nomic', 'nomodel'].includes(AstraEars.state)) return;
     const generation = ++AstraEars.generation;
     const current = () => generation === AstraEars.generation && AstraEars.on() && AstraEars.mayListen();
@@ -222,6 +224,7 @@ export class AstraEars {
 
   // Звук с микрофона (или тестовый — feedTest). Пока она говорит или вкладка скрыта — мимо.
   static feed(samples, rate) {
+    if (AstraEars.battle) return; // бой — звук с микрофона не обрабатываем
     if (!AstraEars.wake || !AstraEars.on() || !AstraEars.mayListen()) return;
     if (document.hidden || AstraEars.speaking()) { AstraEars.quietSince = Date.now(); return; }
     const copy = new Float32Array(samples);

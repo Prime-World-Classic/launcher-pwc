@@ -528,7 +528,7 @@ export class AstraTalk {
     AstraEars.speaking = () => A.speaking() || AstraTalk.busy;
     AstraEars.onWake = () => AstraTalk.wake();
     AstraEars.onPhrase = (p) => AstraTalk.heard(p);
-    AstraEars.mayListen = () => !document.hidden && !!A.root?.isConnected && !A.root.hidden && Date.now() >= (Number(A.data?.hiddenUntil) || 0);
+    AstraEars.mayListen = () => !document.hidden && !AstraEars.battle && !!A.root?.isConnected && !A.root.hidden && Date.now() >= (Number(A.data?.hiddenUntil) || 0);
     AstraEars.onRevoke = () => {
       AstraTalk.revoke();
       A.root?.classList.remove('is-listening');

@@ -7544,6 +7544,8 @@ export const en = {
     bsBrowserOnly: 'In a browser the settings are not saved to the game files',
     bsOpenSettingsFolder: 'Settings folder',
     bsOpenSettingsFolderError: 'Could not open the game settings folder',
+    bsAstraReset: 'Reset all settings',
+    bsAstraResetConfirm: 'Reset everything for sure?',
     bsKeysReset: 'Reset',
     bsKeysResetConfirm: 'Reset for sure?',
     bsKeysResetDone: 'Keys reset to defaults',
