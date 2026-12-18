@@ -312,6 +312,7 @@ export class Settings {
   static WINDOW_MIN_W = 1280;
   static WINDOW_MIN_H = 720;
   static windowMaximized = false;
+  static windowRestoreTimer = null;
   static windowBoundsTimer = null;
   static windowBoundsDirty = false;
   static windowCaptureTimer = null;
@@ -346,29 +347,34 @@ export class Settings {
     const win = NativeAPI.window;
     if (!win) return;
     const b = this.validWindowBounds(this.settings.windowBounds);
-    const apply = (again) => {
-      if (this.settings.fullscreen) return;
+    const maximize = this.settings.windowBounds?.maximized === true;
+    const apply = () => {
+      if (b) {
+        win.resizeTo(b.width, b.height);
+        win.moveTo(b.x, b.y);
+      } else {
+        win.resizeTo(this.WINDOW_MIN_W, this.WINDOW_MIN_H);
+        win.setPosition('center');
+      }
+    };
+    this.windowMaximized = false;
+    try { apply(); } catch {}
+    // При выходе из fullscreen NW.js может сообщить maximize, но оставить окно обычным.
+    // Сначала восстанавливаем обычные границы, затем отдельно разворачиваем окно.
+    clearTimeout(this.windowRestoreTimer);
+    this.windowRestoreTimer = setTimeout(() => {
+      this.windowRestoreTimer = null;
+      if (this.settings.fullscreen || this.windowMinimized || this.windowMaximized) return;
       try {
-        if (again) {
-          // повтор нужен, только если Chromium перебил наши границы
-          if (b?.maximized && this.windowMaximized) return;
-          const want = b || { width: this.WINDOW_MIN_W, height: this.WINDOW_MIN_H };
-          if (win.width === want.width && win.height === want.height && (!b || (win.x === b.x && win.y === b.y))) return;
-        }
-        if (b) {
-          win.resizeTo(b.width, b.height);
-          win.moveTo(b.x, b.y);
-          if (b.maximized) win.maximize();
-        } else {
-          win.resizeTo(this.WINDOW_MIN_W, this.WINDOW_MIN_H);
-          win.setPosition('center');
+        const want = b || { width: this.WINDOW_MIN_W, height: this.WINDOW_MIN_H };
+        if (win.width !== want.width || win.height !== want.height || (b && (win.x !== b.x || win.y !== b.y))) apply();
+        if (maximize) {
+          win.maximize();
+          // Программный разворот не всегда вызывает событие maximize.
+          this.windowMaximized = true;
         }
       } catch {}
-    };
-    apply(false);
-    // выход из полного экрана в Chromium завершается не сразу и может вернуть окну прежние
-    // границы поверх наших — повторяем после того, как переход закончится
-    setTimeout(() => apply(true), 400);
+    }, 400);
   }
 
   static isWindowedNormal() {
@@ -404,7 +410,12 @@ export class Settings {
       next.width = win.width;
       next.height = win.height;
     }
-    if (!Number.isFinite(next.x) || !Number.isFinite(next.width)) return;
+    if (!this.windowMaximized && (!Number.isFinite(next.x) || !Number.isFinite(next.width))) return;
+    this.saveWindowBounds(next);
+  }
+
+  static saveWindowBounds(next) {
+    const prev = this.settings.windowBounds || {};
     if (['x', 'y', 'width', 'height', 'maximized'].every((k) => prev[k] === next[k])) return;
     this.settings.windowBounds = next;
     this.windowBoundsDirty = true;
@@ -431,12 +442,21 @@ export class Settings {
       win.on('move', later);
       win.on('resize', later);
       win.on('maximize', () => {
+        this.windowMinimized = false;
         this.windowMaximized = true;
-        later();
+        // Кнопку можно нажать до первого замера окна или сразу перед закрытием.
+        if (!this.settings.fullscreen && !win.isFullscreen) {
+          this.saveWindowBounds({ ...this.settings.windowBounds, maximized: true });
+        }
       });
       win.on('restore', () => {
         // restore — и из развёрнутого, и из свёрнутого, и выход из полного экрана
-        if (!this.windowMinimized) this.windowMaximized = false;
+        if (!this.windowMinimized) {
+          this.windowMaximized = false;
+          if (!this.windowRestoreTimer && !this.settings.fullscreen && this.settings.windowBounds?.maximized) {
+            this.saveWindowBounds({ ...this.settings.windowBounds, maximized: false });
+          }
+        }
         later();
       });
     } catch {}
@@ -474,8 +494,8 @@ export class Settings {
         if (Boolean(this.settings.fullscreen) !== Boolean(currentMode)) this.fullscreenGrace();
         if (this.settings.fullscreen && !currentMode) {
           await NativeAPI.window.enterFullscreen();
-        } else if (!this.settings.fullscreen && currentMode) {
-          await NativeAPI.window.leaveFullscreen();
+        } else if (!this.settings.fullscreen && (currentMode || options.startup)) {
+          if (currentMode) await NativeAPI.window.leaveFullscreen();
           this.restoreWindowBounds();
         }
       }
@@ -510,7 +530,7 @@ export class Settings {
   static async init() {
     await this.ReadSettings();
     NativeAPI.refreshVoiceHotkeys?.();
-    await this.ApplySettings();
+    await this.ApplySettings({ startup: true });
 
     // Инициализируем глобальные горячие клавиши
     this.initGlobalHotkeys();
