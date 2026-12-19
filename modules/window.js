@@ -1078,6 +1078,7 @@ export class Window {
   static async quest(item) {
     // quest.get отмечает квест открытым (seen = 1): убираем «!» в списке квестов замка
     let quest = await App.api.request('quest', 'get', { id: item.id });
+    const portrait = View.openedQuestPortrait(item, quest);
     if (Number(item.seen) === 0) View.castleQuestUpdate().catch((error) => App.error(error));
     const status = Number(quest.status ?? item.status);
     View.refreshQuestHeroAvailability([{ ...item, ...quest, reward: item.reward }]);
@@ -1164,7 +1165,7 @@ export class Window {
     // day = 0 — квест без срока, таймер не показываем
     const hasTimer = status === 1 && Number(quest.day ?? item.day) !== 0;
 
-    avatar.style.backgroundImage = `url("content/hero/${item.heroId}/1.webp")`;
+    View.setQuestPortrait(avatar, item, portrait);
     avatar.style.backgroundSize = 'cover, contain';
     avatar.style.backgroundPosition = 'center, center';
     avatar.style.backgroundRepeat = 'no-repeat, no-repeat';

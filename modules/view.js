@@ -1002,6 +1002,7 @@ export class View {
   // при обновлении списка позиция сохраняется, наверх — только если появилась новая галочка.
   static castleQuestStart = 0;
   static castleQuestDoneIds = null;
+  static questPortraitRows = new Map();
   static completedQuestHeroRewards = new Set();
 
   static clearCastleQuestTimers() {
@@ -3066,6 +3067,48 @@ export class View {
     }
   }
 
+  // До открытия в списке есть только квестодатель и срок. Не вызываем quest.get
+  // ради иконки: он отмечает задание прочитанным. При открытии сверяем сам квест.
+  static questPortrait(item) {
+    if (Number(item.reward?.hero || item.rewardHeroId) > 0) return '';
+    if (item.title || item.target || item.title_en || item.target_en) {
+      const titles = [item.title, item.title_en].map((s) => String(s || '').trim().toLowerCase());
+      const target = [item.target, item.target_en].join(' ').toLowerCase();
+      if (titles.includes('танец серпентина в зачарованной чаще') || titles.includes("serpentine's dance in the enchanted thicket") ||
+          /в режиме игры драгонвальд(?![а-яё])|in the dragonwald game mode/.test(target)) return 'dragonwald';
+      if (titles.includes('трон над бездной') || titles.includes('throne above the abyss') ||
+          /в режиме игры испытание(?![а-яё])|in the challenges game mode/.test(target)) return 'trial';
+      return '';
+    }
+    if (item.winMode !== undefined) return ({ 2: 'dragonwald', 4: 'trial' })[Number(item.winMode)] || '';
+    if (Number(item.day) !== 1) return '';
+    // Суточные задания Мастера клинков и Павшего владыки. Общие портреты героев не меняем.
+    return ({ 27: 'dragonwald', 54: 'trial' })[Number(item.heroId)] || '';
+  }
+
+  static setQuestPortrait(element, item, name) {
+    element.dataset.questPortrait = name;
+    element.style.backgroundImage = `url("content/hero/${item.heroId}/1.webp")`;
+    if (!name) return;
+
+    const src = `content/img/quest/${name}.png`;
+    const portrait = new Image();
+    portrait.onload = () => {
+      if (element.dataset.questPortrait === name) element.style.backgroundImage = `url("${src}")`;
+    };
+    portrait.src = src;
+  }
+
+  static openedQuestPortrait(item, quest) {
+    const name = View.questPortrait({ ...item, ...quest, reward: item.reward });
+    const row = View.questPortraitRows.get(`${App.storage.data.id}:${item.id}`);
+    if (row && row.name !== name) {
+      row.name = name;
+      View.setQuestPortrait(row.element, item, name);
+    }
+    return name;
+  }
+
   static async castleQuestUpdate() {
     let request;
 
@@ -3146,13 +3189,19 @@ export class View {
       View.castleQuestBody.append(list); // порядок: ▲ список ▼
     }
 
+    // Номер выдачи нужен только для сохранения уточнённого портрета при перерисовке.
+    const previousRows = View.questPortraitRows;
+    View.questPortraitRows = new Map();
     for (let item of request.quests) {
       const timerMs = Number(item.timer ?? item.timeLeft ?? item.remainingMs ?? item.remaining ?? 0) || 0;
       const isActiveQuest = Number(item.status) === 1;
       // day = 0 — квест без срока, таймер не показываем
       const hasTimer = isActiveQuest && Number(item.day) !== 0;
       let hero = DOM({ style: 'quest-item-hero' }, DOM({ style: 'quest-item-portrait-glass' }));
-      hero.style.backgroundImage = `url(content/hero/${item.heroId}/1.webp)`;
+      const key = `${App.storage.data.id}:${item.id}`;
+      const name = previousRows.get(key)?.name ?? View.questPortrait(item);
+      View.questPortraitRows.set(key, { element: hero, name });
+      View.setQuestPortrait(hero, item, name);
 
       let timer = DOM({ style: 'quest-item-timer' });
       const timerEndsAt = Date.now() + Math.max(0, timerMs);
