@@ -3146,13 +3146,21 @@ export class View {
     const PAGE = 4;
     const items = [];
 
-    // Выполненные (status 2, галочка) бэкенд отдаёт первыми. Новая галочка — показываем верх
-    // списка, иначе остаёмся там, куда игрок промотал.
+    // Сначала месячные, требующие принятия, затем остальные месячные. Внутри групп сохраняем порядок API.
+    const priority = (item) => {
+      if (Number(item.day) !== 30) return 2;
+      return Number(item.status) === 0 ? 0 : 1;
+    };
+    const quests = [...request.quests].sort((a, b) => priority(a) - priority(b));
+    const previousRows = View.questPortraitRows;
+    const newMonthly = quests.some((item) => priority(item) === 0 && !previousRows.has(`${App.storage.data.id}:${item.id}`));
+
+    // При новой выдаче месячного квеста или новой галочке возвращаемся к началу списка.
     const doneIds = new Set(request.quests.filter((item) => Number(item.status) === 2).map((item) => String(item.id)));
     const prevDoneIds = View.castleQuestDoneIds;
     const newDone = !prevDoneIds || [...doneIds].some((id) => !prevDoneIds.has(id));
     View.castleQuestDoneIds = doneIds;
-    let start = newDone && doneIds.size ? 0 : View.castleQuestStart;
+    let start = newMonthly || (newDone && doneIds.size) ? 0 : View.castleQuestStart;
     start = Math.max(0, Math.min(Number(start) || 0, request.quests.length - PAGE));
 
     const btnUp = DOM({
@@ -3189,10 +3197,8 @@ export class View {
       View.castleQuestBody.append(list); // порядок: ▲ список ▼
     }
 
-    // Номер выдачи нужен только для сохранения уточнённого портрета при перерисовке.
-    const previousRows = View.questPortraitRows;
     View.questPortraitRows = new Map();
-    for (let item of request.quests) {
+    for (const item of quests) {
       const timerMs = Number(item.timer ?? item.timeLeft ?? item.remainingMs ?? item.remaining ?? 0) || 0;
       const isActiveQuest = Number(item.status) === 1;
       // day = 0 — квест без срока, таймер не показываем
