@@ -232,9 +232,9 @@ async function init() {
     words = (await import(`/content/lang/${lang}.js`))[lang].word;
   }
   applyStaticTexts();
-  const response = await fetch('content/heroes-preview.json?v=20261106-cobr-final-5');
+  const response = await fetch('content/heroes-preview.json?v=20261220-coliseum-1');
   if (!response.ok) throw new Error(t('heroesLoadError'));
-  heroes = await response.json();
+  heroes = (await response.json()).filter(({ id }) => id <= 67 || !host || host.canViewHero(id));
   // Display-only alias: retain skin 7 in game/account data, show its identical art once.
   for (const hero of heroes) {
     if (hero.id === 27) hero.skins = hero.skins.filter((skin) => skin.index !== 7);

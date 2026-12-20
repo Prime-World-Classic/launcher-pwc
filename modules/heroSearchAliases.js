@@ -70,6 +70,8 @@ export const HERO_SEARCH_ALIASES = {
   65: ['bomb', 'bomber', 'бомбер', 'бомба', 'подрывница', 'я иду на мид', 'динамит'],
   66: ['laguna', 'лагуна', 'медуза', 'jellyfish'],
   67: ['taurus', 'таурус', 'минотавр', 'minotaur', 'бык', 'bull'],
+  68: ['shunt', 'бур', 'б.у.р.', 'bur', 'b.u.r.'],
+  69: ['avatar', 'аватар'],
 };
 
 export function getHeroSearchAliases(heroId) {

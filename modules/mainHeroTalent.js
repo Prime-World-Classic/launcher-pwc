@@ -68,6 +68,8 @@ export const MAIN_HERO_TALENT_BY_HERO_ID = {
   66: 832,
   // Таурус: «Бурная кровь» (Taurus_A0)
   67: 845,
+  68: 859, // Shunt_A0
+  69: 872, // Avatar_A0
 };
 
 export function getMainHeroTalentId(heroId) {
