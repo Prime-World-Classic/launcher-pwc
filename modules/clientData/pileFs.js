@@ -83,7 +83,7 @@ export function sortPileNames(names) {
   });
 }
 
-// Pile-ФС поверх Node fs/zlib (NW.js). Индекс всех pile строится один раз.
+// Pile-ФС поверх Node fs/zlib (NW.js). После замены архива перечитываем индекс до выдачи данных.
 export class PileFs {
   constructor({ fs, zlib, path, dir }) {
     this.fs = fs;
@@ -114,7 +114,7 @@ export class PileFs {
         const { name, file, size, mtimeMs, entries } = pile;
         this.piles.push({ name, size, mtimeMs });
         for (const entry of entries) {
-          if (!this.files.has(entry.key)) this.files.set(entry.key, { file, entry });
+          if (!this.files.has(entry.key)) this.files.set(entry.key, { file, entry, size, mtimeMs });
         }
       }
     }
@@ -159,13 +159,45 @@ export class PileFs {
   }
 
   async read(key) {
-    const item = this.files.get(normalizeKey(key));
+    const index = this.files;
+    const item = index.get(normalizeKey(key));
     if (!item) return null;
-    const handle = await this.fs.promises.open(item.file, 'r');
     try {
-      const blob = await this.readRange(handle, item.entry.offset, item.entry.size);
-      if (!(item.entry.flags & PILE_COMPRESSED)) return blob;
-      return new Uint8Array(this.zlib.inflateSync(blob));
+      return await this.readEntry(item);
+    } catch (error) {
+      // Одновременные запросы названия и описания используют одну переиндексацию.
+      if (this.files === index) {
+        this.refreshing ??= this.refresh().finally(() => { this.refreshing = null; });
+        await this.refreshing;
+      }
+      const current = this.files.get(normalizeKey(key));
+      if (!current) throw error;
+      return this.readEntry(current);
+    }
+  }
+
+  async refresh() {
+    // Собираем отдельно, чтобы сохранить приоритет pile и не показать неполный индекс.
+    const next = await new PileFs(this).open();
+    if (!next.piles.length) throw new Error('PileFs: архивы недоступны');
+    this.files = next.files;
+    this.piles = next.piles;
+    this.onRefresh?.();
+  }
+
+  async readEntry({ file, entry, size, mtimeMs }) {
+    const handle = await this.fs.promises.open(file, 'r');
+    try {
+      if (!this.zlib.crc32) {
+        const stat = await handle.stat();
+        if (stat.size !== size || Math.round(stat.mtimeMs) !== mtimeMs) throw new Error('pile изменился');
+      }
+      const blob = await this.readRange(handle, entry.offset, entry.size);
+      const data = entry.flags & PILE_COMPRESSED ? new Uint8Array(this.zlib.inflateSync(blob)) : blob;
+      if (data.length !== entry.sourceSize || (this.zlib.crc32 && this.zlib.crc32(data) !== entry.crc)) {
+        throw new Error('PileFs: данные не соответствуют индексу ' + entry.key);
+      }
+      return data;
     } finally {
       await handle.close();
     }

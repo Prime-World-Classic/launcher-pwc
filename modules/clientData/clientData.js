@@ -94,7 +94,12 @@ export class ClientData {
       } catch {}
       const dir = override || path.join(process.cwd(), '../Game/Packs');
       if (!fs.existsSync(dir)) return null;
-      return new PileFs({ fs, zlib: nodeRequire('zlib'), path, dir }).open();
+      const piles = await new PileFs({ fs, zlib: nodeRequire('zlib'), path, dir }).open();
+      piles.onRefresh = () => {
+        for (const cache of [ClientData._texts, ClientData._xdb, ClientData._talents, ClientData._heroes,
+          ClientData._consumables, ClientData.loaded, ClientData.loadedHeroes, ClientData.done]) cache.clear();
+      };
+      return piles;
     }
     if (typeof location !== 'undefined' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
       return new HttpDataFs().open().catch(() => null);
