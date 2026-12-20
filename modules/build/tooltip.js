@@ -209,12 +209,15 @@ export class Tooltip {
     if (!main || !BuildClientTooltip.available(main.id)) return legacy();
     const initToken = this.ed.token;
     BuildClientTooltip.renderSet(this.ed.clientHost, main, { previewUpgrades: this.shiftHeld })
-      .then((html) => html || BuildClientTooltip.render(this.ed.clientHost, main, { frame: false }))
-      .catch(() => null)
-      .then((html) => {
+      .then(async (setHtml) => ({
+        html: setHtml || await BuildClientTooltip.render(this.ed.clientHost, main, { frame: false }),
+        withShift: Boolean(setHtml),
+      }))
+      .catch(() => ({}))
+      .then(({ html, withShift }) => {
         if (token !== this.token || initToken !== this.ed.token || !element.isConnected) return;
         if (!html) return legacy();
-        this.render(`<div class="pw-tt pw-tt-frame pw-tt-set">${html}${BuildClientTooltip.separatorHtml()}${footer(true)}</div>`, rect, {
+        this.render(`<div class="pw-tt pw-tt-frame pw-tt-set">${html}${BuildClientTooltip.separatorHtml()}${footer(withShift)}</div>`, rect, {
           talent: { id: main.id },
           client: true,
         });
