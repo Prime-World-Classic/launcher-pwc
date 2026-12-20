@@ -4,6 +4,7 @@
 // — таланты, стоящие в билде. Нет данных игры — Build показывает прежние тексты lang.
 
 import { ClientData, RARITY_INDEX } from './clientData/clientData.js';
+import { avatarText } from './build/avatar.js';
 import { TalentTooltip } from './clientData/talentTooltip.js';
 import { ConsumableTooltip } from './clientData/consumableTooltip.js';
 import { runFormula } from './clientData/formula.js';
@@ -260,7 +261,7 @@ export class BuildClientTooltip {
 
   // HTML подсказки таланта (рамка, шрифт и стили игры) или null, если данных игры нет.
   // frame: false — без рамки, для вставки в другую панель (описание сета)
-  static async render(Build, talent, { frame = true } = {}) {
+  static async render(Build, talent, { frame = true, element = null } = {}) {
     if (!BuildClientTooltip.available(talent?.id)) return null;
     await TalentTooltip.installStyles();
     const state = {
@@ -271,6 +272,22 @@ export class BuildClientTooltip {
     };
     const tooltip = await TalentTooltip.create(talent.id, BuildClientTooltip.heroModel(Build), state, BuildClientTooltip.lang());
     if (!tooltip) return null;
+    if (element) {
+      const id = Number(talent.id);
+      const lang = tooltip.lang;
+      const stance = await avatarText(id, element, lang, tooltip.hero, ClientData.globals?.scaling, ClientData.textref);
+      if (stance) {
+        const base = tooltip.talent;
+        const texts = base.texts[lang] || base.texts.ru;
+        const preview = stance.hint
+          ? { ...texts, commonDescription: '<style:TT_MARK>' + stance.hint + '</style><br>' + texts.commonDescription }
+          : { ...texts, ...stance };
+        // Не менять общий кэш данных игры. Фиксированный откат как в AvatarText23.
+        const fixed = id === -878 ? 90 : id === -873 && element === 'Fire' ? 6 : null;
+        tooltip.talent = { ...base, texts: { ...base.texts, [lang]: preview } };
+        if (fixed) tooltip.talent.cooldown = { src: String(fixed) };
+      }
+    }
     const html = await tooltip.html();
     return `<div class="pw-tt${frame ? ' pw-tt-frame' : ''}">${html}</div>`;
   }

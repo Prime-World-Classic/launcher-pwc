@@ -2,6 +2,7 @@
 // нет — прежняя из lang/talent_data с подстановкой чисел от статов героя. В обеих откат
 // (<cd>) пересчитывается по снижению отката героя и бонусам сетов.
 
+import { avatarText } from './avatar.js';
 import { Lang } from '../lang.js';
 import { BuildClientTooltip } from '../buildClientTooltip.js';
 import { uiIcon } from '../uiIcon.js';
@@ -112,7 +113,7 @@ export class Tooltip {
     this.pinnedSet = null;
     if (BuildClientTooltip.available(talent.id)) {
       const initToken = this.ed.token;
-      BuildClientTooltip.render(this.ed.clientHost, talent)
+      BuildClientTooltip.render(this.ed.clientHost, talent, { element: this.ed.avatarElement })
         .catch((error) => {
           console.warn(`Подсказка таланта ${talent.id} из данных игры не построена`, error);
           return null;
@@ -161,8 +162,12 @@ export class Tooltip {
     const prefix = talent.id < 0 ? 'htalent_' : 'talent_';
     const nameKey = `${prefix}${Math.abs(talent.id)}_name`;
     const descriptionKey = `${prefix}${Math.abs(talent.id)}_description`;
-    const name = Lang.text(nameKey);
-    const description = Lang.text(descriptionKey);
+    const stance = this.ed.avatarElement && avatarText(talent.id, this.ed.avatarElement,
+      BuildClientTooltip.lang(), BuildClientTooltip.heroModel(this.ed.clientHost), { damageScaleStatRight: 258 });
+    const name = stance?.name || Lang.text(nameKey);
+    const description = stance?.hint ? stance.hint + '<br>' + Lang.text(descriptionKey)
+      : stance?.commonDescription?.replace(/<style:TT_MARK>/g, '<b>').replace(/<\/style>/g, '</b>')
+        .replace(/<\/?atom>|<image:[^>]*>/g, '') || Lang.text(descriptionKey);
     if (name === nameKey || description === descriptionKey) {
       return `<b>Талант #${talent.id}</b><div>Информация отсутствует. Сообщите пожалуйста об этом в отдельную тему Telegram сообщества Prime World Classic.</div><span>+1000 Уважение</span>`;
     }

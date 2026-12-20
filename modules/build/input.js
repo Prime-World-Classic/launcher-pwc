@@ -2,6 +2,7 @@
 // (библиотека <-> поле <-> панель активных), клики (быстрая установка/снятие), ПКМ и смарткаст.
 // Обработчики — на поле, библиотеке и панели, а не на каждой иконке.
 
+import { cycleElement } from './avatar.js';
 import { Lang } from '../lang.js';
 import { DOM } from '../dom.js';
 import { TalentData } from '../talentData.js';
@@ -32,6 +33,11 @@ export class TalentInput {
   attach() {
     const ed = this.ed;
     for (const root of [ed.fieldView, ed.library.list, ed.activeBarView]) {
+      if (ed.heroId === 69) root.addEventListener('contextmenu', (e) => {
+        if (!cycleElement(ed, e.target.closest('.build-talent-item'))) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }, true);
       root.addEventListener('mouseover', (e) => this.over(e));
       root.addEventListener('mouseout', (e) => this.out(e));
       root.addEventListener('mousedown', (e) => this.down(e));
