@@ -2,6 +2,7 @@
 // Любое действие строит новое поле/панель и проходит через commit(): перерисовка из состояния,
 // анимация перелёта, отправка итога на сервер (BuildSync). Интерфейс — в соседних модулях.
 
+import { avatarIcon } from './avatar.js';
 import { App } from '../app.js';
 import { View } from '../view.js';
 import { Window } from '../window.js';
@@ -45,6 +46,7 @@ export class BuildEditor {
     this.token = ++initCounter;
     this.destroyed = false;
     this.heroId = Number(heroId);
+    this.avatarElement = this.heroId === 69 ? 'Earth' : null;
     this.targetId = targetId;
     this.isWindow = isWindow;
     this.preview = preview; // данные DEV-превью (?previewBuild=1) — без сервера и правок
@@ -369,7 +371,8 @@ export class BuildEditor {
       node = DOM({ domaudio: domAudioPresets.talent, style: 'build-talent-item' });
       node.dataset.id = id;
       node.dataset.active = talent.active;
-      node.dataset.url = iconUrl(id);
+      const stanceIcon = avatarIcon(id, this.avatarElement);
+      node.dataset.url = stanceIcon || iconUrl(id);
       // нет своей иконки (новый талант) — иконка из данных игры
       node.dataset.fallback = 'clientTalentIcon';
       // игра не даёт включить смарткаст этому таланту — у его кнопки на панели нет переключателя
@@ -377,7 +380,9 @@ export class BuildEditor {
       if (talent.level == 0) node.style.display = 'none';
       node.ondragstart = () => false;
       this.nodes.set(id, node);
-      new PreloadImages().add(node, document.createDocumentFragment());
+      // Смена стихии может произойти раньше окончания загрузки предыдущей иконки.
+      if (stanceIcon) Object.assign(node.style, { backgroundImage: 'url("' + stanceIcon + '")', opacity: 1 });
+      else new PreloadImages().add(node, document.createDocumentFragment());
     }
     return node;
   }
