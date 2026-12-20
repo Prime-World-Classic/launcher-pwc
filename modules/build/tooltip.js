@@ -165,9 +165,17 @@ export class Tooltip {
     const stance = this.ed.avatarElement && avatarText(talent.id, this.ed.avatarElement,
       BuildClientTooltip.lang(), BuildClientTooltip.heroModel(this.ed.clientHost), { damageScaleStatRight: 258 });
     const name = stance?.name || Lang.text(nameKey);
-    const description = stance?.hint ? stance.hint + '<br>' + Lang.text(descriptionKey)
-      : stance?.commonDescription?.replace(/<style:TT_MARK>/g, '<b>').replace(/<\/style>/g, '</b>')
-        .replace(/<\/?atom>|<image:[^>]*>/g, '') || Lang.text(descriptionKey);
+    let description = stance?.hint ? `<strong class="pw-tt-s-${stance.style}">${stance.label}</strong>${stance.hint}<br>` + Lang.text(descriptionKey)
+      : stance?.commonDescription || Lang.text(descriptionKey);
+    if (stance?.commonDescription) {
+      description = description
+        .replace(/\$\(TTline\)/g, '<hr class="avatar-state-rule">')
+        .replace(/<style:TT_AvatarState>(.*)<\/style>$/s, '<strong class="avatar-state-legacy">$1</strong>')
+        .replace(/<style:TT_MARK>/g, '<b>').replace(/<\/style>/g, '</b>')
+        .replace(/<\/?atom>|<image:[^>]*>/g, '');
+    } else if (Number(talent.id) === -881 && description !== descriptionKey) {
+      description = '<strong class="avatar-state-legacy">' + description + '</strong>';
+    }
     if (name === nameKey || description === descriptionKey) {
       return `<b>Талант #${talent.id}</b><div>Информация отсутствует. Сообщите пожалуйста об этом в отдельную тему Telegram сообщества Prime World Classic.</div><span>+1000 Уважение</span>`;
     }

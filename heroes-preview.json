@@ -3460,8 +3460,8 @@
       {
         "index": 1,
         "name": "Б.У.Р.",
-        "portrait": "content/hero/68/1.webp",
-        "figure": "content/img/heroes-display/68-1-art-20261220.webp"
+        "portrait": "content/hero/68/1.webp?v=20261220-hero-art-4",
+        "figure": "content/img/heroes-display/68-1-art-20261220.webp?v=20261220-hero-art-3"
       }
     ]
   },
@@ -3489,8 +3489,8 @@
       {
         "index": 1,
         "name": "Аватар",
-        "portrait": "content/hero/69/1.webp",
-        "figure": "content/img/heroes-display/69-1-art-20261220.webp"
+        "portrait": "content/hero/69/1.webp?v=20261220-hero-art-4",
+        "figure": "content/img/heroes-display/69-1-art-20261220.webp?v=20261220-hero-art-3"
       }
     ]
   }

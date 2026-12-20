@@ -3370,6 +3370,21 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   text-align: center;
 }
 
+/* Круг стихий. Сохраняем цвет инструкции и отступы обычных подсказок. */
+.build-description .pw-tt-element-cycle .pw-tt-center,
+.build-description .pw-tt:has(.pw-tt-s-TT_AvatarState) .pw-tt-center {
+  padding-block: 0.5em;
+}
+
+.build-description :is(.pw-tt, div) :is(span, strong).pw-tt-s-AvatarEarth { color: #efbd68; }
+.build-description :is(.pw-tt, div) :is(span, strong).pw-tt-s-AvatarWater { color: #66caff; }
+.build-description :is(.pw-tt, div) :is(span, strong).pw-tt-s-AvatarAir { color: #76eed2; }
+.build-description :is(.pw-tt, div) :is(span, strong).pw-tt-s-AvatarFire { color: #ff8248; }
+
+.build-description .avatar-state-legacy { color: #7cfcfc; }
+.build-description .avatar-state-legacy b { color: #ff9f00; }
+.build-description .avatar-state-rule { border: 0; border-top: 2px solid #a79850; width: 90%; margin: 1em auto; }
+
 .pw-tt .pw-tt-right {
   text-align: right;
 }

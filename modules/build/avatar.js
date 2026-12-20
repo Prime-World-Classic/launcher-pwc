@@ -4,6 +4,17 @@ import { avatarTexts } from './avatarTexts.js';
 // Как в AvatarProfiles.h и AvatarText23.h. Это только просмотр в замке.
 // Состояние Аватара (-881) общее для всех стихий.
 export const elements = ['Earth', 'Water', 'Air', 'Fire'];
+const elementNames = { Earth: 'Земля', Water: 'Вода', Air: 'Воздух', Fire: 'Огонь' };
+const elementLabel = (element, lang) => lang === 'en' ? element : elementNames[element];
+
+export function colorElementHeadings(description, lang) {
+  // Меняем только название в начале блока, сохраняя разметку и числа эффекта.
+  return description.replace(/(\$\(TTline\)\s*)([^\s<]+)/gu, (match, line, word) => {
+    const element = elements.find(key => elementLabel(key, lang) === word);
+    return element ? `${line}<style:Avatar${element}>${word}</style>` : match;
+  });
+}
+
 const slots = new Map([
   [-872, ['0']], [-873, ['1', '2']], [-874, ['2', '3']],
   [-875, ['1u', '_A1u']], [-876, ['2u', '_A2u']], [-877, ['3', '4']],
@@ -72,11 +83,17 @@ export function avatarText(id, element, lang, hero, scaling, textref) {
   if (!slot || !element) return null;
   const en = lang === 'en';
   if (!slot[1]) {
-    const label = en ? element : { Earth: 'Земля', Water: 'Вода', Air: 'Воздух', Fire: 'Огонь' }[element];
-    return { hint: label + (en ? ' · Right-click to switch elements' : ' · ПКМ для смены стихии') };
+    const label = elementLabel(element, lang);
+    if (!elements.includes(element)) return null;
+    const hint = en ? ' · Right-click to switch elements' : ' · ПКМ для смены стихии';
+    return { label, hint, style: 'Avatar' + element };
   }
   const stem = element + slot[1] + (element === 'Air' && slot[1] === '5' ? 'Alt' : '');
-  const fallback = avatarTexts[stem][en ? 1 : 0];
+  const [fallbackName, fallbackText] = avatarTexts[stem][en ? 1 : 0];
+  const fallback = [fallbackName, fallbackText.replace(/<if=talent\.if\.(Avatar_\w+)>(.*?)<\/if>/gs, (_, pid, body) => {
+    const [learned, base = ''] = body.split('<else>');
+    return hero.hasUpgrade(pid) ? learned : base;
+  })];
   const format = (name, text) => {
     const args = Number(slot[1]) ? values(element, Number(slot[1]), hero, scaling) : {};
     const commonDescription = text.replace(/\$\((Av\w+)\)/g, (_, key) => {
