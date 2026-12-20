@@ -141,7 +141,7 @@ export class View {
   static castleActiveTab = 'heroes';
   static castleOpenedBuildHeroId = 0;
   // версия страницы вкладки «Герой» и её каталога (content/heroes-preview.*)
-  static HEROES_TAB_VERSION = '20261106-cobr-final-5';
+  static HEROES_TAB_VERSION = '20261220-coliseum-1';
   static heroesCatalogueIdsPromise = null;
   // открыта вкладка «Герой» окна билда (View.attachBuildHeroesTab)
   static buildHeroesTabActive = false;
@@ -6038,7 +6038,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
           listScroll.removeAttribute('aria-busy');
         } else {
           if (!Array.isArray(result)) throw new Error('Invalid Hall of Fame response');
-          if ((heroId === 66 || heroId === 67) && result.some((player) => Number(player.hero) !== heroId)) {
+          if ((heroId > 65) && result.some((player) => Number(player.hero) !== heroId)) {
             throw new Error('topHeroUnavailable');
           }
           renderPlayerList(result, currentLoadId);
@@ -6050,7 +6050,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
         const reason = typeof error === 'string' ? error : error?.message;
         // топ побед за всё время тоже строится через topActive — те же ошибки
         const recentError = !isHeroStatsView && !isStarsView && (activePlayerPeriod === 'recent' || isWinsView);
-        const statusKey = reason === 'topHeroUnavailable' || ((heroId === 66 || heroId === 67) && reason === 'invalidTopOptions')
+        const statusKey = reason === 'topHeroUnavailable' || ((heroId > 65) && reason === 'invalidTopOptions')
           ? 'topHeroUnavailable'
           : recentError && reason === 'activeRatingIndexRequired'
           ? 'topRecentPlayersNotReady'
@@ -6543,6 +6543,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
     return {
       lang: Lang.target,
       text: (key) => Lang.text(key),
+      canViewHero: (id) => preview || Boolean(heroOf(id) || request(id)),
       heroName: (heroId, skin) => Lang.heroName(heroId, skin),
       rating: (heroId) => Number(request(heroId)?.rating ?? heroOf(heroId)?.rating) || 0,
       rankIcon: (rating) => `content/ranks/${Rank.icon(rating || 0)}.webp`,

@@ -1108,7 +1108,7 @@ export class Window {
     const body = DOM({ style: 'wquest__body' }, questText('description'));
 
     const rewardHeroId = Number(quest.rewardHeroId || item.reward?.hero) || 0;
-    const heroOnlyReward = rewardHeroId === 66 || rewardHeroId === 67;
+    const heroOnlyReward = rewardHeroId > 65;
     const objectiveText = DOM({ style: 'wquest__objective-title' });
     if (heroOnlyReward) {
       objectiveText.append(

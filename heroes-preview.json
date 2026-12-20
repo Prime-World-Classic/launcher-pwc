@@ -3435,5 +3435,63 @@
         "figure": "content/img/heroes-display/67-1-art-20261024.webp"
       }
     ]
+  },
+  {
+    "id": 68,
+    "name": "Б.У.Р.",
+    "role": "PROTECTOR",
+    "description": "Б.У.Р. заходит в тыл под землёй, подбрасывает врагов и прикрывает союзников щитом. Может вести огонь из миномёта, вызвать подземный флот или стянуть противников магнитным полем.",
+    "descriptionEn": "B.U.R. tunnels behind enemies, knocks them into the air and shields allies. He can fire a mortar, summon a fleet of drills or pull enemies together with a magnetic field.",
+    "bars": {
+      "attak": {
+        "count": 7
+      },
+      "complexity": {
+        "count": 4
+      },
+      "defence": {
+        "count": 7
+      },
+      "talents": {
+        "count": 5
+      }
+    },
+    "skins": [
+      {
+        "index": 1,
+        "name": "Б.У.Р.",
+        "portrait": "content/hero/68/1.webp",
+        "figure": "content/img/heroes-display/68-1-art-20261220.webp"
+      }
+    ]
+  },
+  {
+    "id": 69,
+    "name": "Аватар",
+    "role": "FIGHTER",
+    "description": "Аватар меняет стихию прямо в бою. Земля и воздух помогают ему сражаться вблизи, вода и огонь позволяют атаковать издалека. Смена стихии меняет и доступные способности.",
+    "descriptionEn": "Avatar switches elements in combat. Earth and air favour close combat, while water and fire let him strike from a distance. Each element gives him a different set of abilities.",
+    "bars": {
+      "attak": {
+        "count": 8
+      },
+      "complexity": {
+        "count": 4
+      },
+      "defence": {
+        "count": 3
+      },
+      "talents": {
+        "count": 7
+      }
+    },
+    "skins": [
+      {
+        "index": 1,
+        "name": "Аватар",
+        "portrait": "content/hero/69/1.webp",
+        "figure": "content/img/heroes-display/69-1-art-20261220.webp"
+      }
+    ]
   }
 ]
