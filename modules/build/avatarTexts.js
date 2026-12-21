@@ -93,11 +93,11 @@ export const avatarTexts = {
   "Water3": [
     [
       "Водяные щупальца",
-      "Щупальца распределяют <style:TT_MARK>4</style> удара между врагами в радиусе <style:TT_MARK>5</style> м, нанося всего <atom><image:energy_damage spaceb=0.5><style:TT_MARK>$(AvValue)</style></atom> урона (от Силы или Разума, что больше). Первый удар восстанавливает герою <style:TT_MARK>$(AvHeal)</style> Здоровья.<if=talent.if.Avatar_A2u> Первая серия ударов притягивает врагов к герою на расстояние до <style:TT_MARK>4</style> м.</if>$(TTline)<style:TT_AvatarState>Состояние Аватара — Щупальца повторяют серию ещё <style:TT_MARK>2</style> раза.</style>"
+      "Щупальца распределяют <style:TT_MARK>4</style> удара между врагами в радиусе <style:TT_MARK>5</style> м, нанося всего <atom><image:energy_damage spaceb=0.5><style:TT_MARK>$(AvValue)</style></atom> урона (от наибольшего из Силы и Разума). Первый удар восстанавливает герою <style:TT_MARK>$(AvHeal)</style> Здоровья (от наибольшего из Силы и Разума).<if=talent.if.Avatar_A2u> Первая серия ударов притягивает врагов к герою на расстояние до <style:TT_MARK>4</style> м.</if>$(TTline)<style:TT_AvatarState>Состояние Аватара — Щупальца повторяют серию ещё <style:TT_MARK>2</style> раза.</style>"
     ],
     [
       "Water Tentacles",
-      "Tentacles split <style:TT_MARK>4</style> hits among enemies within <style:TT_MARK>5</style> m, dealing <atom><image:energy_damage spaceb=0.5><style:TT_MARK>$(AvValue)</style></atom> total damage (Strength or Intellect, whichever is higher). The first hit restores <style:TT_MARK>$(AvHeal)</style> Health.<if=talent.if.Avatar_A2u> The first series pulls enemies up to <style:TT_MARK>4</style> m towards the hero.</if>$(TTline)<style:TT_AvatarState>Avatar State — Repeats the series <style:TT_MARK>2</style> more times.</style>"
+      "Tentacles split <style:TT_MARK>4</style> hits among enemies within <style:TT_MARK>5</style> m, dealing <atom><image:energy_damage spaceb=0.5><style:TT_MARK>$(AvValue)</style></atom> total damage (based on the higher of Strength and Intellect). The first hit restores <style:TT_MARK>$(AvHeal)</style> Health (based on the higher of Strength and Intellect).<if=talent.if.Avatar_A2u> The first series pulls enemies up to <style:TT_MARK>4</style> m towards the hero.</if>$(TTline)<style:TT_AvatarState>Avatar State — Repeats the series <style:TT_MARK>2</style> more times.</style>"
     ]
   ],
   "Water4": [
