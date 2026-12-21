@@ -6,7 +6,9 @@
  * Правила — по описанию «Extra post-match insights» (Fay, review-build-19):
  *  - лидер по убийствам/помощи — среди обеих команд; равенство решает KDA = (K+A)/max(1,D),
  *    сравнение точное, без округления; полное равенство — показываем всех, не выбираем;
- *  - участие в убийствах = (K+A)/убийства своей команды; у команды без убийств — не определено;
+ *  - участие в убийствах = (K+A)/смерти врагов (не меньше убийств своей команды), не больше 100%:
+ *    врага, добитого башней или крипами, игра никому не пишет в убийства, а помощь за него даёт —
+ *    от убийств команды выходило «120%» (21.12.2026, как в pw-audit PlayerAnalyst::review); без смертей врагов — не определено;
  *  - «Вендетта» — кто чаще всех убивал игрока в этом матче, а не у кого больше убийств вообще.
  */
 export class AstraInsights {
@@ -121,17 +123,21 @@ export class AstraInsights {
     return { kda, usual, matches: num(p.heroMatches), trend: Math.abs(diff) < 0.3 ? 'same' : diff > 0 ? 'up' : 'down' };
   }
 
-  /** Строки вкладки команды: участие считается от убийств этой команды, сортировка по K+A. */
+  /** Строки вкладки команды: участие — от смертей врагов (не меньше убийств команды), не больше 100%; сортировка по K+A. */
   static teamRows(review, side) {
-    const list = AstraInsights.players(review).filter((p) => (side === 'enemy' ? p.side === 'enemy' : p.side !== 'enemy'));
-    const teamKills = list.reduce((s, p) => s + p.kills, 0);
+    const all = AstraInsights.players(review);
+    const isEnemy = (p) => p.side === 'enemy';
+    const list = all.filter((p) => (side === 'enemy' ? isEnemy(p) : !isEnemy(p)));
+    const rivals = all.filter((p) => (side === 'enemy' ? !isEnemy(p) : isEnemy(p)));
+    // teamKills — знаменатель участия: смерти врагов, но не меньше убийств своей команды
+    const teamKills = Math.max(list.reduce((s, p) => s + p.kills, 0), rivals.reduce((s, p) => s + p.deaths, 0));
     return list
-      .map((p, i) => ({ ...p, order: i, teamKills, share: teamKills > 0 ? (100 * (p.kills + p.assists)) / teamKills : null }))
+      .map((p, i) => ({ ...p, order: i, teamKills, share: teamKills > 0 ? Math.min(100, (100 * (p.kills + p.assists)) / teamKills) : null }))
       .sort((a, b) => b.kills + b.assists - (a.kills + a.assists) || a.order - b.order);
   }
 
   /**
-   * Больше всех участия (раздел 6.2 описания Fay): доля (K+A) от убийств своей команды, среди обеих команд.
+   * Больше всех участия (раздел 6.2 описания Fay): доля (K+A) от смертей врагов (teamRows), среди обеих команд.
    * Для матчей без записи «кто кого убил» — вместо пустой Вендетты. Равенство — точным KDA, полное — все.
    * → {state: 'ok'|'tie'|'shared'|'none', share, leaders}
    */
