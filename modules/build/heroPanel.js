@@ -23,10 +23,10 @@ const ROWS = [
   ['hp', 'health'], ['mp', 'energy'], ['speed', 'speed'], ['regenhp', 'statRegenHealth'], ['regenmp', 'statRegenEnergy'],
   ['krajahp', 'statStealHealth'], ['krajamp', 'statStealEnergy'], ['talentCdPct', 'statTalentCooldownPct'],
   ['sila', 'strength'], ['razum', 'intelligence'], ['provorstvo', 'agility'], ['hitrost', 'dexterity'], ['stoikost', 'stamina'], ['volia', 'will'],
-  ['damage', 'damage'], ['range', 'attackRange'], ['critProb', 'criticalHit'], ['attackSpeed', 'attacksPerSecond'], ['punching', 'penetration'],
+  ['damage', 'damage'], ['critProb', 'criticalHit'], ['attackSpeed', 'attacksPerSecond'], ['punching', 'penetration'],
   ['protectionBody', 'defencePsys'], ['protectionSpirit', 'defenceMagic'],
 ];
-const PASSIVE = new Set(['damage', 'range', 'critProb', 'attackSpeed', 'punching', 'protectionBody', 'protectionSpirit']);
+const PASSIVE = new Set(['damage', 'critProb', 'attackSpeed', 'punching', 'protectionBody', 'protectionSpirit']);
 // галочка приоритета: место в build.profile (на сервере 9 значений, 0–2 не используются)
 const PROFILE_INDEX = { sila: 3, razum: 4, provorstvo: 5, hitrost: 6, stoikost: 7, volia: 8 };
 
@@ -187,9 +187,13 @@ export class HeroPanel {
       setTooltip(item, Lang.text('buildCooldownTooltip'));
       this.cooldownItem = item;
     }
-    if (key === 'range') setTooltip(item, Lang.text('attackRangeTooltip'));
+    // дальность атаки — в подсказке урона; есть только в данных игры, без них подсказки нет
+    if (key === 'damage') {
+      this.damageItem = item;
+      this.loadRange();
+    }
     // подсказка строки — под самой строкой (main.css: .build-hero-stats-item[data-tooltip])
-    if (item.dataset.tooltip) {
+    if (item.dataset.tooltip || key === 'damage') {
       const place = () => {
         const rect = item.getBoundingClientRect();
         item.style.setProperty('--build-stats-tip-left', `${Math.round(rect.left)}px`);
@@ -199,12 +203,6 @@ export class HeroPanel {
       item.addEventListener('focus', place);
     }
     const line = DOM({ style: 'build-hero-stats-line' });
-    // дальность есть только в данных игры — без них строка скрыта
-    if (key === 'range') {
-      line.style.display = 'none';
-      this.rangeLine = line;
-      this.loadRange();
-    }
     if (key in PROFILE_INDEX) line.append(this.createCheckbox(key));
     line.append(item);
     if (!PASSIVE.has(key)) {
@@ -358,8 +356,7 @@ export class HeroPanel {
     const range = attackRange(this.clientHero, ids.map((id) => ClientData.loaded.get(id)).filter(Boolean), {
       variantIndex: this.ed.variantIndex || 0, globals: ClientData.globals, nativeTerrain: this.ed.engine.flags.rz,
     });
-    this.rangeLine.style.display = range > 0 ? '' : 'none';
-    if (range > 0) this.rows.range.innerText = String(Math.round(range * 10) / 10);
+    setTooltip(this.damageItem, range > 0 ? Lang.text('attackRangeTooltip').replace('{range}', String(Math.round(range * 10) / 10)) : '');
   }
 
   // числа панели — из расчёта статов
