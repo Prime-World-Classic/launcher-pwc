@@ -25,6 +25,14 @@ export function variantAttack(ed) {
   return null;
 }
 
+// Прибавка текущего варианта к дальности автоатаки: { add, mult } или null.
+export function variantRange(ed) {
+  for (const list of ed.variants?.values() || []) {
+    if (list.some((variant) => variant.range)) return list[(ed.variantIndex || 0) % list.length].range ?? null;
+  }
+  return null;
+}
+
 function updateIcon(ed, item) {
   const url = variantIcon(variantOf(ed, item?.dataset?.id)?.image);
   if (!url) return;

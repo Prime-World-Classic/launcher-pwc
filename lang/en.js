@@ -733,6 +733,8 @@ export const en = {
     stamina: 'Stamina',
     will: 'Will',
     damage: 'Damage',
+    attackRange: 'Attack range',
+    attackRangeTooltip: 'The distance, in meters, from which the hero can hit with basic attacks. If the hero has several attack types, the range of the selected one is shown.',
     criticalHit: 'Critical Hit',
     attacksPerSecond: 'Attacks per second',
     penetration: 'Penetration',

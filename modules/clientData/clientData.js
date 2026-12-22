@@ -474,8 +474,17 @@ export class ClientData {
     return { physical: native === 'Material', statByType };
   }
 
-  // Варианты могут менять автоатаку (ChangeBaseAttackApplicator в пассивной части таланта):
-  // проверяем условия при каждом значении variantIndex. attack остаётся null у варианта со своей атакой героя.
+  // Дальность автоатаки (стат Range): своя у героя из HROB, mod — прибавка варианта { add, mult }
+  static attackRange(hero, mod = null) {
+    const src = hero?.stats?.Range?.value?.src;
+    if (!src) return null;
+    const ctx = { variable: () => 0, constant: (name) => runFormula(ClientData.globals?.consts?.[name]?.src || '0', ctx) };
+    return runFormula(src, ctx) * (mod?.mult ?? 1) + (mod?.add ?? 0);
+  }
+
+  // Варианты могут менять автоатаку (ChangeBaseAttackApplicator в пассивной части таланта) и её дальность
+  // (StatModApplicator со статом Range): проверяем условия при каждом значении variantIndex.
+  // attack и range остаются null у варианта со своей атакой героя.
   static async variantAttacks(root, variants) {
     const variable = /\bv([A-Z]\w*)/.exec(textAt(child(root, 'variantIndex'), 'sString'))?.[1];
     if (!variable || !variants.length) return;
@@ -485,11 +494,15 @@ export class ClientData {
         if (!applicator) continue;
         const enabled = [...conditions, formulaOf(child(applicator, 'enabled'))].filter((f) => f?.src);
         if (applicator.tag === 'StatusApplicator') await walk(child(applicator, 'applicators'), enabled);
-        if (applicator.tag !== 'ChangeBaseAttackApplicator') continue;
-        const attack = await ClientData.attackInfo(child(applicator, 'attackAbility'), null);
+        const change = {};
+        if (applicator.tag === 'ChangeBaseAttackApplicator') change.attack = await ClientData.attackInfo(child(applicator, 'attackAbility'), null);
+        else if (applicator.tag === 'StatModApplicator' && textAt(child(applicator, 'modifier'), 'stat') === 'Range') {
+          const value = (tag) => runFormula(formulaOf(child(child(applicator, 'modifier'), tag))?.src || '0', { variable: () => 0, constant: () => 0 });
+          change.range = { add: value('addValue'), mult: value('multValue') };
+        } else continue;
         variants.forEach((variant, index) => {
           const ctx = { object: () => ({}), unit: () => ({}), variable: (_, name) => (name === variable ? index : 0) };
-          if (enabled.every((f) => runFormula(f.src, ctx, 'bool'))) variant.attack = attack;
+          if (enabled.every((f) => runFormula(f.src, ctx, 'bool'))) Object.assign(variant, change);
         });
       }
     };
@@ -523,7 +536,7 @@ export class ClientData {
         variantTexts[lang] = {};
         for (const tag of ['name', 'commonDescription']) variantTexts[lang][tag] = await ClientData.textref(child(item, tag)?.attrs?.textref, lang);
       }
-      variants.push({ image: child(item, 'image')?.attrs?.href || '', texts: variantTexts, attack: null });
+      variants.push({ image: child(item, 'image')?.attrs?.href || '', texts: variantTexts, attack: null, range: null });
     }
     await ClientData.variantAttacks(root, variants);
     const statMods = [];

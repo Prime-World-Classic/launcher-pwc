@@ -13,7 +13,8 @@ import { Splash } from '../splash.js';
 import { HeroFrame } from '../heroFrame.js';
 import { PreloadImages } from '../preloadImages.js';
 import { domAudioPresets } from '../domAudioPresets.js';
-import { variantAttack } from './variants.js';
+import { ClientData } from '../clientData/clientData.js';
+import { variantAttack, variantRange } from './variants.js';
 import { TALENT_COOLDOWN_PCT_MAX } from './stats.js';
 
 // строки панели статов: ключ — подпись; passive — считается формулой, без фильтра
@@ -21,10 +22,10 @@ const ROWS = [
   ['hp', 'health'], ['mp', 'energy'], ['speed', 'speed'], ['regenhp', 'statRegenHealth'], ['regenmp', 'statRegenEnergy'],
   ['krajahp', 'statStealHealth'], ['krajamp', 'statStealEnergy'], ['talentCdPct', 'statTalentCooldownPct'],
   ['sila', 'strength'], ['razum', 'intelligence'], ['provorstvo', 'agility'], ['hitrost', 'dexterity'], ['stoikost', 'stamina'], ['volia', 'will'],
-  ['damage', 'damage'], ['critProb', 'criticalHit'], ['attackSpeed', 'attacksPerSecond'], ['punching', 'penetration'],
+  ['damage', 'damage'], ['range', 'attackRange'], ['critProb', 'criticalHit'], ['attackSpeed', 'attacksPerSecond'], ['punching', 'penetration'],
   ['protectionBody', 'defencePsys'], ['protectionSpirit', 'defenceMagic'],
 ];
-const PASSIVE = new Set(['damage', 'critProb', 'attackSpeed', 'punching', 'protectionBody', 'protectionSpirit']);
+const PASSIVE = new Set(['damage', 'range', 'critProb', 'attackSpeed', 'punching', 'protectionBody', 'protectionSpirit']);
 // галочка приоритета: место в build.profile (на сервере 9 значений, 0–2 не используются)
 const PROFILE_INDEX = { sila: 3, razum: 4, provorstvo: 5, hitrost: 6, stoikost: 7, volia: 8 };
 
@@ -192,7 +193,14 @@ export class HeroPanel {
       item.addEventListener('mouseenter', place);
       item.addEventListener('focus', place);
     }
+    if (key === 'range') setTooltip(item, Lang.text('attackRangeTooltip'));
     const line = DOM({ style: 'build-hero-stats-line' });
+    // дальность есть только в данных игры — без них строка скрыта
+    if (key === 'range') {
+      line.style.display = 'none';
+      this.rangeLine = line;
+      this.loadRange();
+    }
     if (key in PROFILE_INDEX) line.append(this.createCheckbox(key));
     line.append(item);
     if (!PASSIVE.has(key)) {
@@ -330,6 +338,19 @@ export class HeroPanel {
     return button;
   }
 
+  // Дальность автоатаки: героя читаем один раз, дальше меняется только вариант (стихия и т. п.)
+  async loadRange() {
+    if (!(await ClientData.init().catch(() => false))) return;
+    this.clientHero = await ClientData.hero(this.ed.heroId);
+    if (this.ed.alive !== false) this.updateRange();
+  }
+
+  updateRange() {
+    const range = this.clientHero && ClientData.attackRange(this.clientHero, variantRange(this.ed));
+    this.rangeLine.style.display = range > 0 ? '' : 'none';
+    if (range > 0) this.rows.range.innerText = String(Math.round(range * 10) / 10);
+  }
+
   // числа панели — из расчёта статов
   update() {
     const engine = this.ed.engine;
@@ -346,6 +367,7 @@ export class HeroPanel {
     const derived = engine.derived(attack?.statByType ? (attack.physical ? 1 : 2) : this.mainAttack, this.attackModifier);
     this.rows.damage.innerHTML = `${derived.damage[0]}-${derived.damage[1]}${(attack?.physical ?? derived.physical) ? '<fiz> </fiz>' : '<mag> </mag>'}`;
     for (const key of ['punching', 'protectionBody', 'protectionSpirit', 'critProb', 'attackSpeed']) this.rows[key].innerText = derived[key];
+    this.updateRange();
   }
 
 
