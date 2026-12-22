@@ -5070,7 +5070,7 @@ export const en = {
     htalent_880_name: 'Inner Balance',
     htalent_880_description: 'Increases ultimate damage for every element.',
     htalent_881_name: 'Avatar State',
-    htalent_881_description: 'Using talents of three different elements empowers abilities and grants all elemental bonuses.',
+    htalent_881_description: 'Hitting enemy heroes with talents of three different elements empowers abilities and grants all elemental bonuses.',
 
     //Таланты
     talent_1_name: 'Focus',
