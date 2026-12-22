@@ -14,7 +14,7 @@ import { HeroFrame } from '../heroFrame.js';
 import { PreloadImages } from '../preloadImages.js';
 import { domAudioPresets } from '../domAudioPresets.js';
 import { ClientData } from '../clientData/clientData.js';
-import { attackRange } from '../clientData/attackRange.js';
+import { attackRange, pierceBonus } from '../clientData/attackRange.js';
 import { variantAttack } from './variants.js';
 import { TALENT_COOLDOWN_PCT_MAX } from './stats.js';
 
@@ -192,8 +192,10 @@ export class HeroPanel {
       this.damageItem = item;
       this.loadRange();
     }
+    // пробивание автоатак и талантов по отдельности, как в окне характеристик боя
+    if (key === 'punching') this.punchingItem = item;
     // подсказка строки — под самой строкой (main.css: .build-hero-stats-item[data-tooltip])
-    if (item.dataset.tooltip || key === 'damage') {
+    if (item.dataset.tooltip || key === 'damage' || key === 'punching') {
       const place = () => {
         const rect = item.getBoundingClientRect();
         item.style.setProperty('--build-stats-tip-left', `${Math.round(rect.left)}px`);
@@ -348,15 +350,18 @@ export class HeroPanel {
   }
 
   updateRange() {
-    if (!this.clientHero) return;
+    if (!this.clientHero || this.penetration === undefined) return;
     const ids = this.ed.effectiveBody().filter((talent) => talent && ClientData.hasTalent(talent.id)).map((talent) => Number(talent.id));
     // недочитанные таланты: пересчитать, когда загрузятся
     const missing = ids.filter((id) => !ClientData.loaded.has(id) && !ClientData.done.has(id));
     if (missing.length) Promise.all(missing.map((id) => ClientData.talent(id))).then(() => this.ed.alive !== false && this.updateRange());
-    const range = attackRange(this.clientHero, ids.map((id) => ClientData.loaded.get(id)).filter(Boolean), {
-      variantIndex: this.ed.variantIndex || 0, globals: ClientData.globals, nativeTerrain: this.ed.engine.flags.rz,
-    });
+    const talents = ids.map((id) => ClientData.loaded.get(id)).filter(Boolean);
+    const options = { variantIndex: this.ed.variantIndex || 0, globals: ClientData.globals, nativeTerrain: this.ed.engine.flags.rz };
+    const range = attackRange(this.clientHero, talents, options);
     setTooltip(this.damageItem, range > 0 ? Lang.text('attackRangeTooltip').replace('{range}', String(Math.round(range * 10) / 10)) : '');
+    const pierce = pierceBonus(this.clientHero, talents, options);
+    const percent = (bonus) => `${Math.round(this.penetration + bonus * 100)}%`;
+    setTooltip(this.punchingItem, pierce ? Lang.text('penetrationTooltip').replace('{attack}', percent(pierce.attack)).replace('{talents}', percent(pierce.talents)) : '');
   }
 
   // числа панели — из расчёта статов
@@ -375,6 +380,7 @@ export class HeroPanel {
     const derived = engine.derived(attack?.statByType ? (attack.physical ? 1 : 2) : this.mainAttack, this.attackModifier);
     this.rows.damage.innerHTML = `${derived.damage[0]}-${derived.damage[1]}${(attack?.physical ?? derived.physical) ? '<fiz> </fiz>' : '<mag> </mag>'}`;
     for (const key of ['punching', 'protectionBody', 'protectionSpirit', 'critProb', 'attackSpeed']) this.rows[key].innerText = derived[key];
+    this.penetration = derived.penetration;
     this.updateRange();
   }
 

@@ -199,8 +199,18 @@ export class ClientData {
       consts: await ClientData.constants(child(ai, 'globalConstants')),
       conds: await ClientData.conditions(child(ai, 'conditionFormulas')),
       growth: await ClientData.loadGrowth(ai),
+      pierceVariables: await ClientData.loadPierceVariables(),
       ...(await ClientData.loadKits(child(ai, 'talentKits'))),
     };
+  }
+
+  // Раздельное пробивание автоатак и талантов (EDerivativeStat 13 и 14): формула — общее пробивание плюс
+  // переменная героя. Возвращает имена переменных; null — в данных игры деления ещё нет
+  static async loadPierceVariables() {
+    const root = await ClientData.xdb('GameLogic/DerivateStats.DSTCN.xdb').catch(() => null);
+    const formulas = items(root, 'derivativeStats').map((item) => formulaOf(item)?.src || '');
+    const [attack, talents] = [13, 14].map((index) => /sender\.v(\w+)/.exec(formulas[index] || '')?.[1]);
+    return attack && talents ? { attack, talents } : null;
   }
 
   // Прирост статов героя за изученные таланты (Force::CalcStatsTotalBonusBudget,
@@ -500,10 +510,9 @@ export class ClientData {
     await walk(child(root, 'passiveApplicators'), []);
   }
 
-  // Пассивные эффекты таланта, от которых зависит дальность автоатаки (считает attackRange.js):
-  // прибавки к стату Range и переменные для их условий. null — талант дальность не меняет.
-  static async rangeEffects(root) {
-    let found = false;
+  // Пассивные эффекты таланта, от которых зависят дальность автоатаки и пробивание (считает attackRange.js):
+  // прибавки к стату Range и переменные. null — таких эффектов у таланта нет.
+  static async passiveEffects(root) {
     const walk = async (list) => {
       const result = [];
       for (const item of list) {
@@ -516,7 +525,6 @@ export class ClientData {
           const modifier = child(applicator, 'modifier');
           const [stat, variable] = [textAt(modifier, 'stat'), textAt(modifier, 'variable')];
           if (!variable && stat !== 'Range') continue;
-          if (!variable) found = true;
           result.push({ permanent, enabled, start, stat, variable, add: formulaOf(child(modifier, 'addValue')), mult: formulaOf(child(modifier, 'multValue')) });
         } else if (applicator.tag === 'StatusApplicator') {
           result.push({ enabled, start, effects: await walk(items(applicator, 'applicators')) });
@@ -528,7 +536,7 @@ export class ClientData {
       return result;
     };
     const effects = await walk(items(root, 'passiveApplicators'));
-    return found ? effects : null;
+    return effects.length ? effects : null;
   }
 
   static async loadTalent(webId) {
@@ -597,7 +605,7 @@ export class ClientData {
       texts,
       variants,
       variantBy: variants.length ? { variable: ClientData.variantVariable(root), count: variants.length } : null,
-      rangeEffects: await ClientData.rangeEffects(root),
+      passiveEffects: await ClientData.passiveEffects(root),
     };
   }
 

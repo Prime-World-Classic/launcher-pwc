@@ -739,6 +739,7 @@ export const ru = {
     will: 'Воля',
     damage: 'Урон',
     attackRangeTooltip: 'Дальность атаки: {range} м',
+    penetrationTooltip: 'Пробивание атак: {attack}\nПробивание талантов: {talents}',
     criticalHit: 'Шанс крита',
     attacksPerSecond: 'Скорость атаки',
     penetration: 'Пробивание',

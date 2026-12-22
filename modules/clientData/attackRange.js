@@ -1,5 +1,5 @@
-// Дальность автоатаки героя с пассивными эффектами талантов (в том числе сетов) — из данных игры.
-// Эффекты разобраны ClientData.rangeEffects; здесь они применяются в том же порядке, что и в бою:
+// Дальность автоатаки и пробивание героя с пассивными эффектами талантов (в том числе сетов) — из данных игры.
+// Эффекты разобраны ClientData.passiveEffects; здесь они применяются в том же порядке, что и в бою:
 // постоянные — по одному при изучении таланта, остальные действуют, пока выполнено их условие.
 // Ничего не знает о конкретных героях, талантах и сетах.
 
@@ -9,9 +9,21 @@ const UNIT = {};
 
 // talents — изученные таланты из ClientData, variantIndex — выбранный вариант таланта (стихия и т. п.),
 // globals — общие константы, nativeTerrain — галочка «родная земля»
-export function attackRange(hero, talents = [], { variantIndex = 0, globals = null, nativeTerrain = true } = {}) {
-  const src = hero?.stats?.Range?.value?.src;
-  if (!src) return null;
+export function attackRange(hero, talents = [], options = {}) {
+  return hero?.stats?.Range?.value?.src ? simulate(hero, talents, options).range : null;
+}
+
+// Прибавки к общему пробиванию (доли): отдельно для автоатак и для талантов. Какие переменные их хранят,
+// сказано в формулах производных статов игры (globals.pierceVariables). null — в данных такого деления нет
+export function pierceBonus(hero, talents = [], options = {}) {
+  const names = options.globals?.pierceVariables;
+  if (!names || !hero?.stats?.Range?.value?.src) return null;
+  const { vars } = simulate(hero, talents, options);
+  return { attack: vars.get(names.attack) ?? 0, talents: vars.get(names.talents) ?? 0 };
+}
+
+function simulate(hero, talents, { variantIndex = 0, globals = null, nativeTerrain = true } = {}) {
+  const src = hero.stats.Range.value.src;
   const pids = new Set(talents.map((talent) => talent.pid));
   const permanent = new Map(); // счётчики, которые таланты пишут при изучении
   let vars = permanent;
@@ -62,7 +74,7 @@ export function attackRange(hero, talents = [], { variantIndex = 0, globals = nu
         }
       }
     };
-    walk(talent.rangeEffects || [], []);
+    walk(talent.passiveEffects || [], []);
   }
 
   const works = ({ ctx, conditions }) => conditions.every((formula) => !formula?.src || runFormula(formula.src, ctx, 'bool'));
@@ -80,5 +92,5 @@ export function attackRange(hero, talents = [], { variantIndex = 0, globals = nu
     sum += runFormula(item.effect.add?.src || '0', item.ctx);
     mult *= runFormula(item.effect.mult?.src || '1', item.ctx);
   }
-  return base * mult + sum;
+  return { range: base * mult + sum, vars: current };
 }

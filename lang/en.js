@@ -734,6 +734,7 @@ export const en = {
     will: 'Will',
     damage: 'Damage',
     attackRangeTooltip: 'Attack range: {range} m',
+    penetrationTooltip: 'Attack penetration: {attack}\nTalent penetration: {talents}',
     criticalHit: 'Critical Hit',
     attacksPerSecond: 'Attacks per second',
     penetration: 'Penetration',
