@@ -561,6 +561,8 @@ export class ClientData {
     // Talent.variants: иконка и тексты по индексу варианта (пустой текст — свой текст таланта)
     const variants = [];
     for (const item of items(root, 'variants')) {
+      // без цели — вариант повторного нажатия, он бывает только в бою: в списке вариантов замка его нет
+      if (textAt(item, 'noTarget') === 'true') continue;
       const variantTexts = {};
       for (const lang of LANGS) {
         variantTexts[lang] = {};

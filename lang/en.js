@@ -5060,7 +5060,7 @@ export const en = {
     htalent_875_name: 'Crushing Onslaught',
     htalent_875_description: 'Enhances Elemental Onslaught in each form.',
     htalent_876_name: 'Double Power',
-    htalent_876_description: 'The boulder stuns, tentacles pull enemies in and the lash deals damage when it snaps.',
+    htalent_876_description: 'The boulder stuns, tentacles pull enemies in, the wave silences and the lash deals damage when it snaps.',
     htalent_877_name: 'Elemental Mantle',
     htalent_877_description: 'Protects the hero with stone slabs, a water sphere, mist or retaliatory lightning.',
     htalent_878_name: 'Elemental Ultimates',
