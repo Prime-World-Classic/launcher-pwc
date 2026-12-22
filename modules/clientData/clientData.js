@@ -474,19 +474,14 @@ export class ClientData {
     return { physical: native === 'Material', statByType };
   }
 
-  // Дальность автоатаки (стат Range): своя у героя из HROB, mod — прибавка варианта { add, mult }
-  static attackRange(hero, mod = null) {
-    const src = hero?.stats?.Range?.value?.src;
-    if (!src) return null;
-    const ctx = { variable: () => 0, constant: (name) => runFormula(ClientData.globals?.consts?.[name]?.src || '0', ctx) };
-    return runFormula(src, ctx) * (mod?.mult ?? 1) + (mod?.add ?? 0);
+  // Варианты могут менять автоатаку (ChangeBaseAttackApplicator в пассивной части таланта):
+  // проверяем условия при каждом значении variantIndex. attack остаётся null у варианта со своей атакой героя.
+  static variantVariable(root) {
+    return /\bv([A-Z]\w*)/.exec(textAt(child(root, 'variantIndex'), 'sString'))?.[1];
   }
 
-  // Варианты могут менять автоатаку (ChangeBaseAttackApplicator в пассивной части таланта) и её дальность
-  // (StatModApplicator со статом Range): проверяем условия при каждом значении variantIndex.
-  // attack и range остаются null у варианта со своей атакой героя.
   static async variantAttacks(root, variants) {
-    const variable = /\bv([A-Z]\w*)/.exec(textAt(child(root, 'variantIndex'), 'sString'))?.[1];
+    const variable = ClientData.variantVariable(root);
     if (!variable || !variants.length) return;
     const walk = async (field, conditions) => {
       for (const item of items(field)) {
@@ -494,19 +489,46 @@ export class ClientData {
         if (!applicator) continue;
         const enabled = [...conditions, formulaOf(child(applicator, 'enabled'))].filter((f) => f?.src);
         if (applicator.tag === 'StatusApplicator') await walk(child(applicator, 'applicators'), enabled);
-        const change = {};
-        if (applicator.tag === 'ChangeBaseAttackApplicator') change.attack = await ClientData.attackInfo(child(applicator, 'attackAbility'), null);
-        else if (applicator.tag === 'StatModApplicator' && textAt(child(applicator, 'modifier'), 'stat') === 'Range') {
-          const value = (tag) => runFormula(formulaOf(child(child(applicator, 'modifier'), tag))?.src || '0', { variable: () => 0, constant: () => 0 });
-          change.range = { add: value('addValue'), mult: value('multValue') };
-        } else continue;
+        if (applicator.tag !== 'ChangeBaseAttackApplicator') continue;
+        const attack = await ClientData.attackInfo(child(applicator, 'attackAbility'), null);
         variants.forEach((variant, index) => {
           const ctx = { object: () => ({}), unit: () => ({}), variable: (_, name) => (name === variable ? index : 0) };
-          if (enabled.every((f) => runFormula(f.src, ctx, 'bool'))) Object.assign(variant, change);
+          if (enabled.every((f) => runFormula(f.src, ctx, 'bool'))) variant.attack = attack;
         });
       }
     };
     await walk(child(root, 'passiveApplicators'), []);
+  }
+
+  // Пассивные эффекты таланта, от которых зависит дальность автоатаки (считает attackRange.js):
+  // прибавки к стату Range и переменные для их условий. null — талант дальность не меняет.
+  static async rangeEffects(root) {
+    let found = false;
+    const walk = async (list) => {
+      const result = [];
+      for (const item of list) {
+        const applicator = await ClientData.resolve(item);
+        if (!applicator) continue;
+        const enabled = formulaOf(child(applicator, 'enabled'));
+        const start = formulaOf(child(applicator, 'startCondition'));
+        const permanent = applicator.tag === 'PermanentStatModApplicator';
+        if (permanent || applicator.tag === 'StatModApplicator') {
+          const modifier = child(applicator, 'modifier');
+          const [stat, variable] = [textAt(modifier, 'stat'), textAt(modifier, 'variable')];
+          if (!variable && stat !== 'Range') continue;
+          if (!variable) found = true;
+          result.push({ permanent, enabled, start, stat, variable, add: formulaOf(child(modifier, 'addValue')), mult: formulaOf(child(modifier, 'multValue')) });
+        } else if (applicator.tag === 'StatusApplicator') {
+          result.push({ enabled, start, effects: await walk(items(applicator, 'applicators')) });
+        } else if (applicator.tag === 'ProgramApplicator') {
+          const steps = items(applicator, 'applicators').map((step) => child(step, 'applicator')).filter(Boolean);
+          result.push({ program: true, enabled, start, effects: await walk(steps) });
+        }
+      }
+      return result;
+    };
+    const effects = await walk(items(root, 'passiveApplicators'));
+    return found ? effects : null;
   }
 
   static async loadTalent(webId) {
@@ -536,7 +558,7 @@ export class ClientData {
         variantTexts[lang] = {};
         for (const tag of ['name', 'commonDescription']) variantTexts[lang][tag] = await ClientData.textref(child(item, tag)?.attrs?.textref, lang);
       }
-      variants.push({ image: child(item, 'image')?.attrs?.href || '', texts: variantTexts, attack: null, range: null });
+      variants.push({ image: child(item, 'image')?.attrs?.href || '', texts: variantTexts, attack: null });
     }
     await ClientData.variantAttacks(root, variants);
     const statMods = [];
@@ -574,6 +596,8 @@ export class ClientData {
       statMods,
       texts,
       variants,
+      variantBy: variants.length ? { variable: ClientData.variantVariable(root), count: variants.length } : null,
+      rangeEffects: await ClientData.rangeEffects(root),
     };
   }
 

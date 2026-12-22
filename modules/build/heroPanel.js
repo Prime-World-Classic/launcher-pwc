@@ -14,7 +14,8 @@ import { HeroFrame } from '../heroFrame.js';
 import { PreloadImages } from '../preloadImages.js';
 import { domAudioPresets } from '../domAudioPresets.js';
 import { ClientData } from '../clientData/clientData.js';
-import { variantAttack, variantRange } from './variants.js';
+import { attackRange } from '../clientData/attackRange.js';
+import { variantAttack } from './variants.js';
 import { TALENT_COOLDOWN_PCT_MAX } from './stats.js';
 
 // строки панели статов: ключ — подпись; passive — считается формулой, без фильтра
@@ -185,6 +186,10 @@ export class HeroPanel {
       item.classList.add('build-cooldown-stat');
       setTooltip(item, Lang.text('buildCooldownTooltip'));
       this.cooldownItem = item;
+    }
+    if (key === 'range') setTooltip(item, Lang.text('attackRangeTooltip'));
+    // подсказка строки — под самой строкой (main.css: .build-hero-stats-item[data-tooltip])
+    if (item.dataset.tooltip) {
       const place = () => {
         const rect = item.getBoundingClientRect();
         item.style.setProperty('--build-stats-tip-left', `${Math.round(rect.left)}px`);
@@ -193,7 +198,6 @@ export class HeroPanel {
       item.addEventListener('mouseenter', place);
       item.addEventListener('focus', place);
     }
-    if (key === 'range') setTooltip(item, Lang.text('attackRangeTooltip'));
     const line = DOM({ style: 'build-hero-stats-line' });
     // дальность есть только в данных игры — без них строка скрыта
     if (key === 'range') {
@@ -338,7 +342,7 @@ export class HeroPanel {
     return button;
   }
 
-  // Дальность автоатаки: героя читаем один раз, дальше меняется только вариант (стихия и т. п.)
+  // Дальность автоатаки: героя читаем один раз, дальше меняются таланты и вариант (стихия и т. п.)
   async loadRange() {
     if (!(await ClientData.init().catch(() => false))) return;
     this.clientHero = await ClientData.hero(this.ed.heroId);
@@ -346,7 +350,14 @@ export class HeroPanel {
   }
 
   updateRange() {
-    const range = this.clientHero && ClientData.attackRange(this.clientHero, variantRange(this.ed));
+    if (!this.clientHero) return;
+    const ids = this.ed.effectiveBody().filter((talent) => talent && ClientData.hasTalent(talent.id)).map((talent) => Number(talent.id));
+    // недочитанные таланты: пересчитать, когда загрузятся
+    const missing = ids.filter((id) => !ClientData.loaded.has(id) && !ClientData.done.has(id));
+    if (missing.length) Promise.all(missing.map((id) => ClientData.talent(id))).then(() => this.ed.alive !== false && this.updateRange());
+    const range = attackRange(this.clientHero, ids.map((id) => ClientData.loaded.get(id)).filter(Boolean), {
+      variantIndex: this.ed.variantIndex || 0, globals: ClientData.globals, nativeTerrain: this.ed.engine.flags.rz,
+    });
     this.rangeLine.style.display = range > 0 ? '' : 'none';
     if (range > 0) this.rows.range.innerText = String(Math.round(range * 10) / 10);
   }
