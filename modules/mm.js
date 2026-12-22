@@ -56,6 +56,7 @@ export class MM {
   static preview = false;
 
   static lobbySkinRequestId = 0;
+  static lobbyBuildRequestId = 0;
 
   // Номер текущей отрисовки тамбура: MM.lobby() асинхронный, и пока он ждёт
   // ответов бэкенда, лобби могут закрыть или уже запустить бой (MMEnd).
@@ -277,6 +278,7 @@ export class MM {
     MM.lanePositionQueue?.dispose();
     MM.lobbyRunId++;
     MM.lobbySkinRequestId++;
+    MM.lobbyBuildRequestId++;
     // окно выбора рамки, открытое из тамбура, висит в body — закрываем вместе с тамбуром
     if (HeroFrameSelect.lobbyFrameButton?.classList.contains('hero-frame-select--open')) HeroFrameSelect.closePicker();
     HeroFrameSelect.lobbyFrameButton = null;
@@ -654,6 +656,10 @@ export class MM {
   }
 
   static async lobbyBuildView(heroId) {
+    // Вызовы накладываются (быстрая смена героя, повторный вход в тамбур): вкладки рисует только последний,
+    // иначе каждый ответ сервера добавил бы свой ряд билдов и «Случайный билд».
+    const requestId = ++MM.lobbyBuildRequestId;
+    const isCurrent = () => requestId === MM.lobbyBuildRequestId;
     MM.lobbySkinView(heroId);
     HeroFrameSelect.refreshLobby();
     MM.lobbyTabObserver?.disconnect();
@@ -697,6 +703,7 @@ export class MM {
     }
 
     let builds = await App.api.request('build', 'my', { hero: heroId });
+    if (!isCurrent()) return;
 
     let target = 0;
 
@@ -716,6 +723,7 @@ export class MM {
             'click',
             async () => {
               await App.api.request('build', 'target', { id: build.id });
+              if (!isCurrent()) return;
 
               target = build.id;
 
@@ -768,6 +776,7 @@ export class MM {
               let build = await App.api.request('build', 'rebuild', {
                 id: target,
               });
+              if (!isCurrent()) return;
 
               notify = true;
 
@@ -1976,9 +1985,14 @@ export class MM {
       text = text.replace(/^\s*(?:Квест|Задание|Quest|Task|Заданне)\s*:\s*/iu, '');
       text = text.replace(/\p{L}/u, (letter) => letter.toLocaleUpperCase());
     }
+    // Бэкенд шлёт одну и ту же системную фразу повторно (командир и баланс команд — через 1,5 и 5 с,
+    // для тех, у кого тамбур открылся не сразу): уже показанную в этом тамбуре второй раз не пишем.
+    const systemKey = isSystem && kind !== 'yieldLane' ? `${kind}:${text}` : '';
+    if (systemKey && [...MM.chatBody.children].some((child) => child.dataset.systemMessage === systemKey)) return;
     let message = DOM(text);
 
     let item = DOM({ style: 'mm-lobby-middle-chat-body-item' });
+    if (systemKey) item.dataset.systemMessage = systemKey;
     item.classList.toggle('mm-lobby-chat-message--system', isSystem);
     item.classList.toggle('mm-lobby-chat-message--quest', kind === 'quest');
 
