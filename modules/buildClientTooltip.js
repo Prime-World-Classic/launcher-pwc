@@ -4,7 +4,6 @@
 // — таланты, стоящие в билде. Нет данных игры — Build показывает прежние тексты lang.
 
 import { ClientData, RARITY_INDEX } from './clientData/clientData.js';
-import { avatarText, colorElementHeadings } from './build/avatar.js';
 import { TalentTooltip } from './clientData/talentTooltip.js';
 import { ConsumableTooltip } from './clientData/consumableTooltip.js';
 import { runFormula } from './clientData/formula.js';
@@ -261,7 +260,8 @@ export class BuildClientTooltip {
 
   // HTML подсказки таланта (рамка, шрифт и стили игры) или null, если данных игры нет.
   // frame: false — без рамки, для вставки в другую панель (описание сета)
-  static async render(Build, talent, { frame = true, element = null } = {}) {
+  // variant: вариант таланта (Talent.variants) — его непустые имя и описание вместо своих, как в игре
+  static async render(Build, talent, { frame = true, variant = null } = {}) {
     if (!BuildClientTooltip.available(talent?.id)) return null;
     await TalentTooltip.installStyles();
     const state = {
@@ -272,29 +272,19 @@ export class BuildClientTooltip {
     };
     const tooltip = await TalentTooltip.create(talent.id, BuildClientTooltip.heroModel(Build), state, BuildClientTooltip.lang());
     if (!tooltip) return null;
-    const isCycle = Number(talent.id) === -872;
-    if (element || isCycle) {
-      const id = Number(talent.id);
+    if (variant) {
       const lang = tooltip.lang;
-      const stance = await avatarText(id, element, lang, tooltip.hero, ClientData.globals?.scaling, ClientData.textref);
-      if (stance || isCycle) {
-        const base = tooltip.talent;
-        const texts = base.texts[lang] || base.texts.ru;
-        const preview = { ...texts };
-        if (isCycle) {
-          const hint = stance ? `<style:${stance.style}>${stance.label}</style>${stance.hint}<br>` : '';
-          preview.commonDescription = hint + colorElementHeadings(texts.commonDescription || '', lang);
-        } else {
-          Object.assign(preview, stance);
-        }
-        // Не менять общий кэш данных игры. Фиксированный откат как в AvatarText23.
-        const fixed = id === -878 ? 90 : id === -873 && element === 'Fire' ? 6 : null;
-        tooltip.talent = { ...base, texts: { ...base.texts, [lang]: preview } };
-        if (fixed) tooltip.talent.cooldown = { src: String(fixed) };
-      }
+      const base = tooltip.talent;
+      const own = variant.texts?.[lang] || variant.texts?.ru || {};
+      const texts = { ...(base.texts[lang] || base.texts.ru) };
+      for (const tag of ['name', 'commonDescription']) if (own[tag]) texts[tag] = own[tag];
+      const hint = `<style:TT_MARK>${Lang.text('buildVariantHint')}</style><br>`;
+      texts.commonDescription = hint + (texts.commonDescription || '');
+      // не менять общий кэш данных игры
+      tooltip.talent = { ...base, texts: { ...base.texts, [lang]: texts } };
     }
     const html = await tooltip.html();
-    const cycle = isCycle ? ' pw-tt-element-cycle' : '';
+    const cycle = variant ? ' pw-tt-element-cycle' : '';
     return `<div class="pw-tt${cycle}${frame ? ' pw-tt-frame' : ''}">${html}</div>`;
   }
 

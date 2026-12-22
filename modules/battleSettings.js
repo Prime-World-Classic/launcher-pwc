@@ -540,20 +540,20 @@ function settingsFolderButton() {
 }
 
 // «Сбросить» в «Клавишах»: все клавиши — по умолчанию. Второе нажатие в течение 4 с подтверждает.
-function resetKeysButton(onReset) {
+function resetKeysButton(onReset, labelKey = 'bsKeysReset', confirmKey = 'bsKeysResetConfirm') {
   let armed = null;
-  const el = button(Lang.text('bsKeysReset'), async () => {
+  const el = button(Lang.text(labelKey), async () => {
     if (!armed) {
-      el.textContent = Lang.text('bsKeysResetConfirm');
+      el.textContent = Lang.text(confirmKey);
       armed = setTimeout(() => {
         armed = null;
-        el.textContent = Lang.text('bsKeysReset');
+        el.textContent = Lang.text(labelKey);
       }, 4000);
       return;
     }
     clearTimeout(armed);
     armed = null;
-    el.textContent = Lang.text('bsKeysReset');
+    el.textContent = Lang.text(labelKey);
     await onReset();
   });
   return el;
@@ -1785,14 +1785,19 @@ export function castleSettings({ onBack, onModesWings, onSoundTest, onLanguage }
     content.replaceChildren(buildCastlePage(CASTLE_PAGES[id], ctx));
     content.scrollTop = 0;
     footer.replaceChildren(button(Lang.text('back'), () => (onBack ? onBack() : root.requestClose?.()), true));
-    // «Сбросить» у Астры — та же кнопка, что в «Клавишах»: второе нажатие в течение 4 с подтверждает (тестер 17.12)
+    // Сброс настроек Астры — та же кнопка, что в «Клавишах», но со своей подписью: настроек тут много,
+    // поэтому «Сбросить все настройки», а не просто «Сбросить» (тестер 17.12). Второе нажатие в течение 4 с подтверждает.
     if (id === 'astra')
       footer.prepend(
-        resetKeysButton(() => {
-          AstraCompanion.resetSettings();
-          App.notify(Lang.text('astraResetDone'));
-          show('astra');
-        }),
+        resetKeysButton(
+          () => {
+            AstraCompanion.resetSettings();
+            App.notify(Lang.text('astraResetDone'));
+            show('astra');
+          },
+          'bsAstraReset',
+          'bsAstraResetConfirm',
+        ),
       );
   };
 

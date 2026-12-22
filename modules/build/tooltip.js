@@ -2,7 +2,7 @@
 // нет — прежняя из lang/talent_data с подстановкой чисел от статов героя. В обеих откат
 // (<cd>) пересчитывается по снижению отката героя и бонусам сетов.
 
-import { avatarText } from './avatar.js';
+import { variantOf } from './variants.js';
 import { Lang } from '../lang.js';
 import { BuildClientTooltip } from '../buildClientTooltip.js';
 import { uiIcon } from '../uiIcon.js';
@@ -113,7 +113,7 @@ export class Tooltip {
     this.pinnedSet = null;
     if (BuildClientTooltip.available(talent.id)) {
       const initToken = this.ed.token;
-      BuildClientTooltip.render(this.ed.clientHost, talent, { element: this.ed.avatarElement })
+      BuildClientTooltip.render(this.ed.clientHost, talent, { variant: variantOf(this.ed, talent.id) })
         .catch((error) => {
           console.warn(`Подсказка таланта ${talent.id} из данных игры не построена`, error);
           return null;
@@ -162,20 +162,8 @@ export class Tooltip {
     const prefix = talent.id < 0 ? 'htalent_' : 'talent_';
     const nameKey = `${prefix}${Math.abs(talent.id)}_name`;
     const descriptionKey = `${prefix}${Math.abs(talent.id)}_description`;
-    const stance = this.ed.avatarElement && avatarText(talent.id, this.ed.avatarElement,
-      BuildClientTooltip.lang(), BuildClientTooltip.heroModel(this.ed.clientHost), { damageScaleStatRight: 258 });
-    const name = stance?.name || Lang.text(nameKey);
-    let description = stance?.hint ? `<strong class="pw-tt-s-${stance.style}">${stance.label}</strong>${stance.hint}<br>` + Lang.text(descriptionKey)
-      : stance?.commonDescription || Lang.text(descriptionKey);
-    if (stance?.commonDescription) {
-      description = description
-        .replace(/\$\(TTline\)/g, '<hr class="avatar-state-rule">')
-        .replace(/<style:TT_AvatarState>(.*)<\/style>$/s, '<strong class="avatar-state-legacy">$1</strong>')
-        .replace(/<style:TT_MARK>/g, '<b>').replace(/<\/style>/g, '</b>')
-        .replace(/<\/?atom>|<image:[^>]*>/g, '');
-    } else if (Number(talent.id) === -881 && description !== descriptionKey) {
-      description = '<strong class="avatar-state-legacy">' + description + '</strong>';
-    }
+    const name = Lang.text(nameKey);
+    const description = Lang.text(descriptionKey);
     if (name === nameKey || description === descriptionKey) {
       return `<b>Талант #${talent.id}</b><div>Информация отсутствует. Сообщите пожалуйста об этом в отдельную тему Telegram сообщества Prime World Classic.</div><span>+1000 Уважение</span>`;
     }

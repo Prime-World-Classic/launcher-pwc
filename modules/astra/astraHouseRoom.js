@@ -80,7 +80,9 @@ const PHRASES = {
 // цвет образа: три заметно разных варианта (тестер 17.12: «Лазурное» и «Полночное» были 1 в 1).
 // Старые сохранённые id (azure, gold…) в render() сами откатываются к первому.
 const DRESSES = [
-  { id: 'violet', name: { ru: 'Фиолетовый', en: 'Violet' }, filter: '' },
+  // «Убрать цвет» — образ как нарисован, без тонировки (дефолт). id 'violet' сохранён для совместимости
+  // со старыми сохранёнками. Тестер 17.12: нужен явный сброс только цвета — зачёркнутый круг в начале.
+  { id: 'violet', name: { ru: 'Убрать цвет', en: 'No tint' }, filter: '', clear: true },
   { id: 'teal', name: { ru: 'Бирюзовый', en: 'Turquoise' }, filter: 'url(#astra-dress-teal)' },
   { id: 'snow', name: { ru: 'Снежный', en: 'Snow' }, filter: 'url(#astra-dress-snow)' },
 ];
@@ -96,17 +98,34 @@ const DRESS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" 
 function ensureDressFilters() {
   if (!document.getElementById('astra-dress-teal')) document.body.insertAdjacentHTML('beforeend', DRESS_SVG);
 }
+// Тонировки работают не на всех образах: фильтр красит только «фиолетовые» пиксели, а итог должен читаться
+// как заявленный цвет. Тестер 17.12: на тёмном «Вечернем платье» «Снежный» остаётся тёмным, на юкате/страннице
+// «Бирюзовый» не даёт бирюзы (проверено симуляцией фильтров по кадру full/idle, tools/astra-outfit). Для таких
+// образов прячем неподходящую тонировку, оставляя «Убрать цвет» и те, что реально меняют цвет.
+// Ключ — id образа (astraOutfit.js), значение — какие тонировки (кроме «Убрать цвет») показывать. Нет ключа — все.
+const OUTFIT_TINTS = {
+  evening: ['teal'],   // тёмное платье: «Снежный» не белит
+  sakura: ['snow'],    // юката бело-синяя: «Бирюзовый» почти не меняет
+  wanderer: ['snow'],  // землистые тона: hue-rotate не даёт бирюзу
+};
+// id цветов образа, доступных для образа: «Убрать цвет» всегда + разрешённые тонировки (или все)
+function allowedDressIds(outfitId) {
+  const tints = OUTFIT_TINTS[outfitId];
+  return DRESSES.filter((d) => d.clear || !tints || tints.includes(d.id)).map((d) => d.id);
+}
 // «Цветовая гамма комнаты» (тестер 17.12: главный цвет игры — бирюзовый, а комната вся фиолетовая).
 // Комната — один рисунок с нарисованным фиолетовым, поэтому перекрашиваются только фиолетовые пиксели
 // (оттенок около PURPLE): дерево, огонь, небо и сама Астра не меняются. hue — куда повернуть фиолетовый
 // (null — оставить), sat/val — множители насыщенности и яркости, accent — свет кристаллов и свечений (rgb).
+// swatch — цвет кружка-образца в выборе (по умолчанию = accent). У «Чёрной» accent светлый (кристаллы светятся
+// белым), поэтому образец задаём отдельно тёмным — иначе кнопка «Чёрная» выглядит белой (тестер 17.12).
 const PURPLE = 280;
 // первая — по умолчанию: синяя (владелец 17.12)
 const ROOM_THEMES = [
   { id: 'blue', name: { ru: 'Синяя', en: 'Blue' }, hue: 218, sat: 1, val: 1, accent: '125, 175, 255' },
   { id: 'teal', name: { ru: 'Бирюзовая', en: 'Turquoise' }, hue: 178, sat: 0.95, val: 1, accent: '90, 230, 220' },
   { id: 'violet', name: { ru: 'Фиолетовая', en: 'Violet' }, hue: null, sat: 1, val: 1, accent: '200, 160, 255' },
-  { id: 'black', name: { ru: 'Чёрная', en: 'Black' }, hue: null, sat: 0.1, val: 0.55, accent: '225, 228, 235' },
+  { id: 'black', name: { ru: 'Чёрная', en: 'Black' }, hue: null, sat: 0.1, val: 0.55, accent: '225, 228, 235', swatch: '45, 48, 56' },
   { id: 'orange', name: { ru: 'Оранжевая', en: 'Orange' }, hue: 26, sat: 1, val: 1.05, accent: '255, 175, 95' },
   { id: 'green', name: { ru: 'Зелёная', en: 'Green' }, hue: 142, sat: 0.85, val: 0.95, accent: '125, 230, 150' },
 ];
@@ -295,7 +314,10 @@ export class AstraHouseRoom {
       b.type = 'button';
       b.className = 'astra-room__item astra-room__item--dress';
       b.dataset.id = d.id;
-      b.innerHTML = `<span class="astra-room__swatch" style="filter:${d.filter || 'none'}"></span><span>${AstraHouseRoom.nm(d)}</span>`;
+      const swatchStyle = d.clear
+        ? "background:linear-gradient(135deg, transparent 43%, #d9676f 43%, #d9676f 57%, transparent 57%), rgba(255,255,255,.06)"
+        : `filter:${d.filter || 'none'}`;
+      b.innerHTML = `<span class="astra-room__swatch" style="${swatchStyle}"></span><span>${AstraHouseRoom.nm(d)}</span>`;
       b.addEventListener('click', () => AstraHouseRoom.tryDress(d.id));
       dressGrid.append(b);
     }
@@ -305,7 +327,8 @@ export class AstraHouseRoom {
       b.type = 'button';
       b.className = 'astra-room__item astra-room__item--room';
       b.dataset.id = th.id;
-      b.innerHTML = `<span class="astra-room__swatch" style="background:radial-gradient(circle at 35% 35%, rgb(${th.accent}), rgba(${th.accent}, .35))"></span><span>${AstraHouseRoom.nm(th)}</span>`;
+      const swatch = th.swatch || th.accent; // кружок-образец: у «Чёрной» отдельный тёмный цвет (accent у неё светлый)
+      b.innerHTML = `<span class="astra-room__swatch" style="background:radial-gradient(circle at 35% 35%, rgb(${swatch}), rgba(${swatch}, .35))"></span><span>${AstraHouseRoom.nm(th)}</span>`;
       b.addEventListener('click', () => AstraHouseRoom.setRoom(th.id));
       roomGrid.append(b);
     }
@@ -385,7 +408,11 @@ export class AstraHouseRoom {
     const el = AstraHouseRoom.el;
     if (!el) return;
     const look = AstraHouseRoom.look;
-    const d = DRESSES.find((x) => x.id === look.dress) || DRESSES[0];
+    // доступные цвета зависят от образа; если выбранная тонировка образу не подходит, показываем
+    // «Убрать цвет», НЕ затирая выбор игрока — он вернётся, когда образ снова её поддерживает
+    const allowed = new Set(allowedDressIds(AstraOutfit.id));
+    const dressId = allowed.has(look.dress) ? look.dress : 'violet';
+    const d = DRESSES.find((x) => x.id === dressId) || DRESSES[0];
     el.querySelector('.astra-room__fig img').style.filter = d.filter || '';
     el.querySelector('.astra-room__mirror-glass')?.style.setProperty('--dress', d.filter || 'none');
     const acc = el.querySelector('.astra-room__acc');
@@ -401,7 +428,10 @@ export class AstraHouseRoom {
       s.style.fontSize = `calc(var(--fig-h) * ${a.s})`;
       acc.append(s);
     }
-    for (const b of el.querySelectorAll('.astra-room__item--dress')) b.classList.toggle('is-on', b.dataset.id === look.dress);
+    for (const b of el.querySelectorAll('.astra-room__item--dress')) {
+      b.hidden = !allowed.has(b.dataset.id); // прячем тонировки, не подходящие образу
+      b.classList.toggle('is-on', b.dataset.id === dressId);
+    }
     for (const b of el.querySelectorAll('.astra-room__item--outfit')) b.classList.toggle('is-on', b.dataset.id === AstraOutfit.id);
     const img = el.querySelector('.astra-room__fig img');
     if (AstraHouseRoom.cur) img.src = AstraOutfit.src('full/' + AstraHouseRoom.cur);

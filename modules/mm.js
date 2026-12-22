@@ -24,6 +24,7 @@ import { LanePositionQueue } from './lanePositionQueue.js';
 import { HeroFrameSelect } from './heroFrameSelect.js';
 import { TamburBuild } from './tamburBuild.js';
 import { TrainingBots } from './trainingBots.js';
+import { AstraTambour } from './astra/astraTambour.js';
 
 export class MM {
   static id = '';
@@ -68,6 +69,8 @@ export class MM {
 
   static gameRunEvent() {
     MM.isInBattle = true;
+    // Астра полностью замолкает и перестаёт тратить ресурсы ПК на время боя (astraCompanion.js).
+    window.dispatchEvent(new Event('pw:game-run'));
     App.api?.setGameRunning(true);
     Castle.toggleRender(Castle.RENDER_LAYER_GAME, false);
     Castle.toggleMusic(Castle.MUSIC_LAYER_GAME, false);
@@ -80,6 +83,7 @@ export class MM {
 
   static gameStopEvent() {
     MM.isInBattle = false;
+    window.dispatchEvent(new Event('pw:game-stop'));
     App.api?.setGameRunning(false);
     if (NativeAPI.exitRequested) return;
     VoiceGameBridge.stop();
@@ -1132,6 +1136,7 @@ export class MM {
       DOM({ style: 'mm-lobby-section-title' }, Lang.text('mmHeroBuild')),
       MM.lobbyBuildField,
       MM.lobbyBuildTab,
+      AstraTambour.node(),
       skinTooltip,
     );
 
@@ -1742,6 +1747,7 @@ export class MM {
       MM.lobbyUsers[data.userId].select = true;
     }
     MM.refreshLobbyHeroAvailability();
+    AstraTambour.update(MM.lobbyUsers, MM.lobbyUserId);
     MM.lobbyPlayerAnimate?.cancel();
     MM.lobbyPlayerAnimate = null;
     MM.setLobbySelection(data.target);

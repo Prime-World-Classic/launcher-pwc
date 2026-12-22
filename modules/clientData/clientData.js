@@ -12,6 +12,7 @@
 // ClientData.ready === false, и лаунчер показывает прежние тексты из lang / talent_data.
 
 import { PileFs, HttpDataFs, normalizeKey } from './pileFs.js';
+import { runFormula } from './formula.js';
 import { parseXml, child, at, textAt, items, refOf, dbidToKey, textrefToKey, decodeText } from './xdb.js';
 
 export const LANGS = ['ru', 'en'];
@@ -459,6 +460,42 @@ export class ClientData {
     return key ? ClientData.loadTalentFile(key, null) : Promise.resolve(null);
   }
 
+  // Автоатака (PFBaseAttackData): physical — тип урона из её DamageApplicator, Native — свой тип героя;
+  // statByType — урон от стата по этому типу (Сила / Разум), а не от стата героя
+  static async attackInfo(field, native) {
+    const attack = await ClientData.resolve(field);
+    const statByType = textAt(attack, 'statByDamageType') === 'true';
+    for (const item of items(attack, 'applicators')) {
+      const applicator = await ClientData.resolve(item);
+      if (applicator?.tag !== 'DamageApplicator') continue;
+      const type = textAt(applicator, 'damageType', 'Material');
+      return { physical: (type === 'Native' ? native : type) === 'Material', statByType };
+    }
+    return { physical: native === 'Material', statByType };
+  }
+
+  // Варианты могут менять автоатаку (ChangeBaseAttackApplicator в пассивной части таланта):
+  // проверяем условия при каждом значении variantIndex. attack остаётся null у варианта со своей атакой героя.
+  static async variantAttacks(root, variants) {
+    const variable = /\bv([A-Z]\w*)/.exec(textAt(child(root, 'variantIndex'), 'sString'))?.[1];
+    if (!variable || !variants.length) return;
+    const walk = async (field, conditions) => {
+      for (const item of items(field)) {
+        const applicator = await ClientData.resolve(item);
+        if (!applicator) continue;
+        const enabled = [...conditions, formulaOf(child(applicator, 'enabled'))].filter((f) => f?.src);
+        if (applicator.tag === 'StatusApplicator') await walk(child(applicator, 'applicators'), enabled);
+        if (applicator.tag !== 'ChangeBaseAttackApplicator') continue;
+        const attack = await ClientData.attackInfo(child(applicator, 'attackAbility'), null);
+        variants.forEach((variant, index) => {
+          const ctx = { object: () => ({}), unit: () => ({}), variable: (_, name) => (name === variable ? index : 0) };
+          if (enabled.every((f) => runFormula(f.src, ctx, 'bool'))) variant.attack = attack;
+        });
+      }
+    };
+    await walk(child(root, 'passiveApplicators'), []);
+  }
+
   static async loadTalent(webId) {
     const pid = ClientData.pidOf(webId);
     const key = pid && ClientData.talentIndex.get(pid);
@@ -478,6 +515,17 @@ export class ClientData {
       texts[lang] = {};
       for (const [tag, textref] of Object.entries(textrefs)) texts[lang][tag] = await ClientData.textref(textref, lang);
     }
+    // Talent.variants: иконка и тексты по индексу варианта (пустой текст — свой текст таланта)
+    const variants = [];
+    for (const item of items(root, 'variants')) {
+      const variantTexts = {};
+      for (const lang of LANGS) {
+        variantTexts[lang] = {};
+        for (const tag of ['name', 'commonDescription']) variantTexts[lang][tag] = await ClientData.textref(child(item, tag)?.attrs?.textref, lang);
+      }
+      variants.push({ image: child(item, 'image')?.attrs?.href || '', texts: variantTexts, attack: null });
+    }
+    await ClientData.variantAttacks(root, variants);
     const statMods = [];
     for (const item of items(root, 'passiveApplicators')) {
       const applicator = await ClientData.resolve(item);
@@ -512,6 +560,7 @@ export class ClientData {
       image: child(root, 'image')?.attrs?.href || '',
       statMods,
       texts,
+      variants,
     };
   }
 
@@ -577,6 +626,7 @@ export class ClientData {
       };
     }
     const recommended = items(root, 'recommendedStats').map((item) => item.text.trim());
-    return { webId: Number(webId), pid, key, stats, names, recommended };
+    const attack = await ClientData.attackInfo(child(root, 'attackAbility'), textAt(root, 'nativeAttack', 'Material'));
+    return { webId: Number(webId), pid, key, stats, names, recommended, attack };
   }
 }

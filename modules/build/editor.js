@@ -2,7 +2,7 @@
 // Любое действие строит новое поле/панель и проходит через commit(): перерисовка из состояния,
 // анимация перелёта, отправка итога на сервер (BuildSync). Интерфейс — в соседних модулях.
 
-import { avatarIcon } from './avatar.js';
+import { applyVariantIcons, loadVariants, variantIcon, variantOf } from './variants.js';
 import { App } from '../app.js';
 import { View } from '../view.js';
 import { Window } from '../window.js';
@@ -46,7 +46,8 @@ export class BuildEditor {
     this.token = ++initCounter;
     this.destroyed = false;
     this.heroId = Number(heroId);
-    this.avatarElement = this.heroId === 69 ? 'Earth' : null;
+    this.variants = new Map(); // id -> Talent.variants из данных игры
+    this.variantIndex = 0;
     this.targetId = targetId;
     this.isWindow = isWindow;
     this.preview = preview; // данные DEV-превью (?previewBuild=1) — без сервера и правок
@@ -199,7 +200,7 @@ export class BuildEditor {
     this.heroPanel.build(data);
     this.actions.build(data.build);
     this.render();
-    this.library.load();
+    this.library.load().then(() => this.alive && loadVariants(this));
 
     if (!this.preview) {
       if (cached) this.confirmCached(cached.json);
@@ -371,7 +372,7 @@ export class BuildEditor {
       node = DOM({ domaudio: domAudioPresets.talent, style: 'build-talent-item' });
       node.dataset.id = id;
       node.dataset.active = talent.active;
-      const stanceIcon = avatarIcon(id, this.avatarElement);
+      const stanceIcon = variantIcon(variantOf(this, id)?.image);
       node.dataset.url = stanceIcon || iconUrl(id);
       // нет своей иконки (новый талант) — иконка из данных игры
       node.dataset.fallback = 'clientTalentIcon';
@@ -380,7 +381,7 @@ export class BuildEditor {
       if (talent.level == 0) node.style.display = 'none';
       node.ondragstart = () => false;
       this.nodes.set(id, node);
-      // Смена стихии может произойти раньше окончания загрузки предыдущей иконки.
+      // Смена варианта может произойти раньше окончания загрузки предыдущей иконки.
       if (stanceIcon) Object.assign(node.style, { backgroundImage: 'url("' + stanceIcon + '")', opacity: 1 });
       else new PreloadImages().add(node, document.createDocumentFragment());
     }

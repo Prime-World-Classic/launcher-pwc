@@ -150,7 +150,9 @@ export function compose(data, ids, { main = -1, info = () => ({}) } = {}) {
   for (const row of data.rows || []) {
     const level = Number(row.level);
     const slots = rowSlots(level).filter((s) => s !== main);
-    const cands = (row.talents || []).map((t) => Number(t.id)).filter((id) => info(id) && !out.includes(id));
+    // классовые таланты героя, что уже стоят в этом ряду, остаются (их может не быть в статистике сайта)
+    const own = slots.map((s) => Number(ids[s]) || 0).filter((id) => id < 0);
+    const cands = [...own, ...(row.talents || []).map((t) => Number(t.id))].filter((id, i, all) => info(id) && !out.includes(id) && all.indexOf(id) === i);
     for (const id of cands) {
       const slot = slots.find((s) => !out[s]);
       if (slot === undefined) break;
@@ -163,7 +165,10 @@ export function compose(data, ids, { main = -1, info = () => ({}) } = {}) {
 // Данных о сильных игроках мало — собирает сама (владелец 03.12: «нужно, чтобы она сама принимала решение»):
 // в каждом ряду — лучшие таланты из библиотеки игрока: по редкости (мощь таланта) и по статам героя
 // (score — совпадение с галочками профиля), без конфликтов; что уже стоит — чуть в плюсе; главный — на месте.
+// Классовые таланты героя (id < 0) — его собственные умения: ставятся первыми в свой ряд, библиотека
+// добирает свободные клетки (иначе по «мощи» редкости их вытесняли оранжевые и билд оставался без умений героя).
 const POWER = { 4: 53, 3: 47, 2: 43, 1: 36, 0: 45 }; // мощь первой заточки по редкости (build/talents.js)
+const CLASS_FIRST = 1000;
 export function composeSelf(pool, ids, { main = -1, info = () => ({}), score = () => 0 } = {}) {
   const out = Array(ROWS * ROWS).fill(0);
   if (main >= 0) out[main] = ids[main];
@@ -171,7 +176,7 @@ export function composeSelf(pool, ids, { main = -1, info = () => ({}), score = (
     const slots = rowSlots(level).filter((s) => s !== main);
     const cands = pool
       .filter((tal) => tal && Number(tal.level) === level && !out.includes(Number(tal.id)))
-      .map((tal) => ({ id: Number(tal.id), v: score(tal) * 3 + (POWER[Number(tal.rarity) || 0] ?? 40) + (ids.includes(Number(tal.id)) ? 2 : 0) }))
+      .map((tal) => ({ id: Number(tal.id), v: (Number(tal.id) < 0 ? CLASS_FIRST : 0) + score(tal) * 3 + (POWER[Number(tal.rarity) || 0] ?? 40) + (ids.includes(Number(tal.id)) ? 2 : 0) }))
       .sort((a, b) => b.v - a.v || a.id - b.id);
     for (const c of cands) {
       const slot = slots.find((x) => !out[x]);
@@ -500,11 +505,11 @@ export class AstraBuildTips {
     }
     return best;
   }
+  // Игрок сам попросил собрать билд — это согласие на эту правку; галочка «Разрешить Астре менять билд»
+  // нужна только для правок по её собственной инициативе (nextStep). Иначе с умолчанием false (13.12)
+  // она обещала собрать и молча ничего не делала.
   static async buildFor(A, text) {
-    if (!AstraBuildTips.editOn()) {
-      A.say(Lang.target === 'en' ? 'Allow build changes in Astra settings first.' : 'Сначала разреши менять билд в настройках Astra.', 'thinking', [], 0, true);
-      return false;
-    }
+    if (!AstraBuildTips.on()) return false;
     AstraBuildTips.A = A;
     const hero = AstraBuildTips.heroByName(text);
     const shownId = Number(document.querySelector('#wbuild[data-build-hero]')?.dataset.buildHero) || 0;
@@ -541,8 +546,9 @@ export class AstraBuildTips {
     } catch (e) { console.warn('astra self build', e); return null; }
   }
 
+  // Только по просьбе игрока (кнопка «Собери», меню, голос) — поэтому on(), а не editOn().
   static composeAll(ed, data) {
-    if (!AstraBuildTips.editOn()) return;
+    if (!AstraBuildTips.on()) return;
     if (ed !== AstraBuildTips.Editor?.shown) return;
     const main = AstraBuildTips.mainSlot(ed);
     const own = !data || data.state !== 'ok';
@@ -553,7 +559,7 @@ export class AstraBuildTips {
     let active = ed.followActive(body);
     for (const talent of body) if (talent?.active) active = ed.withAutoActive(body, active, talent);
     const finish = () => {
-      if (!AstraBuildTips.editOn() || ed !== AstraBuildTips.Editor?.shown) return;
+      if (!AstraBuildTips.on() || ed !== AstraBuildTips.Editor?.shown) return;
       AstraBuildTips.mine = true;
       ed.commit(body, active);
       AstraBuildTips.offerUndo(ed, snap, t(own ? 'doneSelf' : 'doneAll'));
