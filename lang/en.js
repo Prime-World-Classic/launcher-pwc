@@ -578,7 +578,7 @@ export const en = {
     gm4_hover:
       'ARAM\\AFast-paced {team} combat on a single wide lane with no jungle and accelerated hero leveling. Unique features include no health or mana regeneration at the fountain, reduced healing and mana restoration from abilities, and increased team Prime income.',
     gm5_hover:
-      'Trial\\AA team of {players} must defend their starting area from waves of Chud’—AI-controlled monsters—on a specially designed map. Gold difficulty: the Chud’ are 1.65 times stronger than on red. Monsters spawn from four designated points. After each wave, players must destroy one of these points by activating a special switch.',
+      'Trial\\AA team of {players} must defend their starting area from waves of Chud’—AI-controlled monsters—on a specially designed map. Gold difficulty: the Chud’ are 1.5 times stronger than on red. Monsters spawn from four designated points. After each wave, players must destroy one of these points by activating a special switch.',
     gm6_hover: 'Duel\\AA {team} PvP battle mode featuring objectives that allow victory to be achieved in multiple ways.',
     gm7_hover:
       'Training\\AA solo battle on the training map — starts right away, no queue and no rating, without the party or bots. You play the hero chosen in your party slot. Click Training again to turn the mode off. Training with bots — the «+» helmets next to the mode circle.',
