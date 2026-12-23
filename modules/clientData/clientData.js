@@ -594,6 +594,12 @@ export class ClientData {
       type: textAt(root, 'type', 'Passive'),
       flags: Number(textAt(root, 'flags', '0')),
       isUltimate: textAt(root, 'isUltimateTalent') === 'true',
+      // Только DBID внешнего таланта, не имя и не вложенный объект. Пустая
+      // или неоднозначная зависимость не выбирается редактором билда.
+      prerequisiteKeys: items(root, 'prerequisiteTalents').map((item) => {
+        const { node, href } = refOf(item);
+        return node || item.attrs.id || href.includes(':') ? '' : normalizeKey(dbidToKey(href));
+      }),
       devPoints: Number(textAt(root, 'devPoints', '0')),
       budget: Number(textAt(root, 'budget', '-1')), // < 0 — мощь по редкости и заточке (PFTalent::CalcBudget)
       minLevel: Number(textAt(root, 'minLevel', '0')),

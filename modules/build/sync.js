@@ -105,8 +105,8 @@ export class BuildSync {
   }
 
   // новый итог билда; ответ — когда сервер принял всё, что было до этого вызова
-  push(body, active) {
-    this.target = { body: ids(body), active: actives(active) };
+  push(body, active, { atomic = false } = {}) {
+    this.target = { body: ids(body), active: actives(active), atomic: atomic || !!this.target?.atomic };
     return this.flush();
   }
 
@@ -155,6 +155,8 @@ export class BuildSync {
   }
 
   async sendSteps(target) {
+    // Старый API не должен применить только часть удаления/замены пары.
+    if (target.atomic) return this.accept({ ok: false, reason: 'talentAnomalyUnknown', rollback: this.server }, target);
     for (const op of diff(this.server, target)) {
       const result = await this.request('build', op.method, { buildId: this.buildId, ...op.data });
       if (!this.accept(result, simulate(this.server, op))) return false;

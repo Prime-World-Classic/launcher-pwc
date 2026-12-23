@@ -22,6 +22,7 @@ import { Combat } from './combat.js';
 import { Sets } from './sets.js';
 import { sortSetsIntoColumns, mirrorOrGather } from './arrange.js';
 import { BuildSync } from './sync.js';
+import { detachUltimateUpgrades, replaceUltimateUpgrades } from './ultimateUpgrades.js';
 import { BuildStore } from './store.js';
 import { capture, play, animateVanish } from './anim.js';
 import { Tooltip } from './tooltip.js';
@@ -297,7 +298,7 @@ export class BuildEditor {
 
   // --- Применение правок --------------------------------------------------------------------
 
-  commit(body, active, { drop = null } = {}) {
+  commit(body, active, { drop = null, atomic = false } = {}) {
     const before = capture(this.animatedNodes());
     this.body = body;
     this.active = active;
@@ -309,7 +310,7 @@ export class BuildEditor {
       if (key?.[0] === 't' && !after.has(key)) after.set(key, this.nodes.get(Number(key.slice(1))));
     }
     play(before, after, drop ? new Map([[drop.key, drop.rect]]) : new Map());
-    this.sync?.push(this.body, this.active);
+    this.sync?.push(this.body, this.active, { atomic });
     this.afterChange();
   }
 
@@ -465,16 +466,27 @@ export class BuildEditor {
       this.notifyLocked();
       return false;
     }
-    // конфликт разрешён, только если конфликтует сам заменяемый талант
-    const conflicts = conflictSlots(talent, this.body).filter((s) => !(replaced && s === slot));
-    if (conflicts.length) {
+    const body = this.body.slice();
+    body[slot] = talent;
+    const detached = replaced && Number(replaced.id) !== Number(talent.id)
+      ? detachUltimateUpgrades(body, [replaced], this.heroId)
+      : [];
+    // Проверяем будущее поле. Ап старой ульты уже снят, но чужие
+    // конфликтующие таланты остаются и по-прежнему блокируют установку.
+    const blocked = conflictSlots(talent, body).some((other) => other !== slot) ||
+      (detached.length > 0 && body.some((other, index) => other && index !== slot && conflictSlots(other, [talent]).length));
+    if (blocked) {
       App.notify(Lang.text('talentConflict'));
       return false;
     }
-    const body = this.body.slice();
-    body[slot] = talent;
+    const upgrades = replaceUltimateUpgrades(body, detached, talent, this.talents, this.heroId);
     if (replaced) this.library.putFirst(replaced.id, talent.id);
-    this.commit(body, this.withAutoActive(body, this.followActive(body), talent), { drop });
+    for (const old of detached) {
+      this.library.putFirst(old.talent.id, upgrades.find((item) => item.slot === old.slot)?.talent.id ?? null);
+    }
+    const active = this.withAutoActive(body, this.followActive(body), talent);
+    for (const upgrade of upgrades) this.withAutoActive(body, active, upgrade.talent);
+    this.commit(body, active, { drop, atomic: detached.length > 0 });
     return true;
   }
 
@@ -494,8 +506,10 @@ export class BuildEditor {
     }
     const body = this.body.slice();
     body[slot] = null;
+    const detached = detachUltimateUpgrades(body, [talent], this.heroId);
+    for (const item of detached) this.library.putFirst(item.talent.id);
     this.library.putFirst(talent.id);
-    this.commit(body, this.followActive(body), { drop });
+    this.commit(body, this.followActive(body), { drop, atomic: detached.length > 0 });
     return true;
   }
 
@@ -586,8 +600,10 @@ export class BuildEditor {
   removeSet(set) {
     const ids = new Set(set.ids);
     const body = this.body.map((talent) => (talent && ids.has(Number(talent.id)) && !isMainTalent(this.heroId, talent) ? null : talent));
+    const removed = this.body.filter((talent) => talent && !body.includes(talent));
+    const detached = detachUltimateUpgrades(body, removed, this.heroId);
     for (const talent of this.body) if (talent && !body.includes(talent)) this.library.putFirst(talent.id);
-    this.commit(body, this.followActive(body));
+    this.commit(body, this.followActive(body), { atomic: detached.length > 0 });
   }
 
   // --- Перестановки поля целиком ----------------------------------------------------------
