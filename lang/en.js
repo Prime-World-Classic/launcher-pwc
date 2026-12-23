@@ -7085,7 +7085,7 @@ export const en = {
       'Talent penetration increases by <num>7%</num> talent retention <tn>A good moment</tn> is being restored.<br> <br> <gray>Set</gray> <orange-d>"A good moment"</orange-d>',
     talent_749_name: 'Eye of the Oracle<white> <CD>60</CD></white>',
     talent_749_description:
-      '<num>Tactical</num><br><br>For <num>10</num> seconds, it opens an area in the specified location where enemies cannot become invisible and lose <num>1%</num> Maximum Health per second.<br>Cannot be installed in conjunction with talent <tn>Occultation</tn>.',
+      '<num>Tactical</num><br><br>For <num>10</num> seconds, it opens an area in the specified location where enemies cannot become invisible and lose <num>1%</num> of maximum Health per second (up to <num>800</num>).<br>Cannot be installed in conjunction with talent <tn>Occultation</tn>.',
     talent_750_name: 'Frisky maneuver<white> <CD>120</CD></white>',
     talent_750_description:
       '<num>Protective</num><br><br>When using talent <tn>The horseshoe of speed</tn> increases the hero\'s Evasion by <num>90%</num> by <num>5</num> seconds, but only by <num>1</num> autoattack. <br>In order to gain <num>90%</num> evasion chance again, the hero must take damage from an Auto Attack. <br>Base Speed Gain from Talent <tn>The horseshoe of speed</tn> increases by <num>1</num>.<br> <br> <gray>Set</gray> <orange-d>"Horseshoe of speed"</orange-d>',
