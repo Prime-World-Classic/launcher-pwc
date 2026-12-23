@@ -232,7 +232,7 @@ async function init() {
     words = (await import(`/content/lang/${lang}.js`))[lang].word;
   }
   applyStaticTexts();
-  const response = await fetch('content/heroes-preview.json?v=20261223-avatar-lore-1');
+  const response = await fetch('content/heroes-preview.json?v=20261223-avatar-lore-2');
   if (!response.ok) throw new Error(t('heroesLoadError'));
   heroes = (await response.json()).filter(({ id }) => id <= 67 || !host || host.canViewHero(id));
   // Display-only alias: retain skin 7 in game/account data, show its identical art once.
