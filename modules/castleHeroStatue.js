@@ -19,6 +19,7 @@ import { MM } from './mm.js';
 import { CastleFarm } from './castleFarm.js';
 import { domAudioPresets } from './domAudioPresets.js';
 import { Castle } from './castle.js';
+import { CastleLighting } from './castleLighting.js';
 import { SkinIdlePlayer, redrawShadowRect, skinShadowRects } from './castleSkin.js';
 import { VERTEX_BYTES, loadHeroModel, partBones } from './clientData/heroModel.js';
 
@@ -44,12 +45,23 @@ const PROFILE = [
 ];
 const TOP = 7.6;
 const SIDES = 32;
+// Сияние постамента: полосы [r0, y0, v0, r1, y1, v1], v — поперёк свечения (0.5 — самое яркое).
+// У верхнего края и у нижней ступени — кольцо и отсвет от него на горизонтальной плоскости.
+const GLOW_BANDS = [
+  [14.5, 4.6, 0, 14.5, 8.8, 1],
+  [10.5, 7.7, 0, 14.5, 7.7, 0.45],
+  [16.7, -0.4, 0, 16.7, 3.4, 1],
+  [13.7, 2.3, 0.1, 16.2, 2.3, 0.45],
+];
+const GLOW_COLOR = { doct: [0.3, 0.68, 1], ad: [1, 0.66, 0.24] }; // в тон замку: голубой и золотой
+const GLOW_PULSE = 5; // сек, медленное «дыхание»
 // Герой: обычный масштаб, но не выше и не шире постамента с полями — у героев разный рост и размах
 const HERO_SCALE = 7; // единиц замка на единицу игры
 const HERO_MIN_HEIGHT = 22;
 const HERO_MAX_HEIGHT = 33;
 const HERO_MAX_RADIUS = 18; // размах от оси за все idle: не выходит за участок
 const YAW = Math.PI;
+const TURN_SECONDS = 45; // полный оборот постамента с героем
 
 export class CastleHeroStatue {
   static NAME = NAME;
@@ -264,7 +276,7 @@ export class CastleHeroStatue {
     if (!building) return;
     let s = CastleHeroStatue.states.get(building);
     if (!s) {
-      s = { look: '', pending: '', pedestal: createPedestal(), solid: [], blended: [], textures: [], player: null, last: -1, shadowDirty: false, shown: '', top: pedestalTop() };
+      s = { look: '', pending: '', pedestal: createPedestal(), glow: createGlow(), solid: [], blended: [], textures: [], player: null, last: -1, shadowDirty: false, shown: '', top: pedestalTop() };
       CastleHeroStatue.states.set(building, s);
     }
     const look = CastleHeroStatue.look();
@@ -275,12 +287,18 @@ export class CastleHeroStatue {
     if (s.shown !== shown) {
       s.shown = shown;
       building.objects = [...(pedestal ? s.pedestal : []), ...s.solid];
-      building.transparentObjects = [...s.blended];
+      building.transparentObjects = [...(pedestal ? s.glow : []), ...s.blended];
       Castle.isStaticSMCached = false;
     }
+    if (CastleLighting.templates) CastleLighting.templates[NAME] = pedestal ? glowLights() : [];
+    const breath = 0.85 + 0.15 * Math.sin((Castle.currentTime / GLOW_PULSE) * Math.PI * 2);
+    const pulse = breath * (0.85 + 0.75 * CastleLighting.nightLevel); // ночью сцена темнее — сияние ярче
+    for (const obj of s.glow) obj.tintColor = [pulse, pulse, pulse, 1];
     if (!s.player) return;
     const time = Castle.currentTime;
     s.player.update(time);
+    const angle = ((time % TURN_SECONDS) / TURN_SECONDS) * Math.PI * 2;
+    for (const obj of [...s.pedestal, ...s.glow, ...s.solid, ...s.blended]) spin(obj, angle);
     for (const obj of [...s.solid, ...s.blended]) partBones(obj.part, s.player.skel, s.player.pose, obj.bones);
     if (s.last < 0 || time < s.last || time - s.last >= SHADOW_STEP) {
       s.last = time;
@@ -395,6 +413,17 @@ function clearHero(s) {
   Object.assign(s, { solid: [], blended: [], textures: [], player: null, last: -1, shadowDirty: false, top: pedestalTop() });
 }
 
+// Поворот объекта вокруг оси постамента; матрица построчная, исходная хранится в rest
+export function spin(obj, angle) {
+  const rest = (obj.rest ||= [...obj.transform]);
+  const c = Math.cos(angle);
+  const n = Math.sin(angle);
+  for (let k = 0; k < 4; k++) {
+    obj.transform[k] = c * rest[k] + n * rest[8 + k];
+    obj.transform[8 + k] = c * rest[8 + k] - n * rest[k];
+  }
+}
+
 // Насколько опустить летающего (единицы модели): низ — не выше 15% роста над постаментом
 export function statueDrop(box) {
   return Math.max(0, box[0][2] - (box[1][2] - box[0][2]) * 0.15);
@@ -436,7 +465,12 @@ function attachHero(s, model) {
     });
     (part.blend ? s.blended : s.solid).push(obj);
   }
-  s.box = box;
+  // тень стирается и рисуется заново в одном участке: он вмещает героя при любом повороте
+  const reach = Math.hypot(...[0, 1].map((axis) => Math.max(-box[0][axis], box[1][axis])));
+  s.box = [
+    [-reach, -reach, box[0][2]],
+    [reach, reach, box[1][2]],
+  ];
   const nodes = model.idles.map((anim, i) => ({ anim, p: i === 0 ? MAIN_IDLE_P : 1 }));
   s.player = new SkinIdlePlayer(model.skeleton, nodes, BLEND);
 }
@@ -507,4 +541,58 @@ function createPedestal() {
   const texture = createTexture(stoneTexture(Castle.currentSceneName === 'ad' ? [158, 132, 100] : [128, 132, 138]));
   const transform = [1, 0, 0, 0, 0, 1, 0, GROUND[Castle.currentSceneName], 0, 0, 1, 0, 0, 0, 0, 1];
   return [createObject('hero_statue/pedestal', 'shader_pos_norm_uv', texture, transform, mesh, 32, box)];
+}
+
+// Полосы сияния вокруг постамента
+export function glowMesh() {
+  const out = [];
+  for (const [r0, y0, v0, r1, y1, v1] of GLOW_BANDS) {
+    for (let j = 0; j < SIDES; j++) {
+      const point = (r, y, v, k) => {
+        const t = (k / SIDES) * Math.PI * 2;
+        return [Math.cos(t) * r, y, Math.sin(t) * r, 0, 1, 0, (k / SIDES) * 2, v];
+      };
+      const [p00, p10, p01, p11] = [point(r0, y0, v0, j), point(r0, y0, v0, j + 1), point(r1, y1, v1, j), point(r1, y1, v1, j + 1)];
+      out.push(...p00, ...p11, ...p10, ...p00, ...p01, ...p11);
+    }
+  }
+  return new Float32Array(out);
+}
+
+// Поперёк — яркая жилка и мягкий ореол, к краям ноль; вдоль — лёгкие переливы
+export function glowTexture(color) {
+  const size = 64;
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const d = Math.abs((y + 0.5) / size - 0.5) * 2;
+    const halo = (1 - d) ** 2 * 0.45;
+    const core = Math.exp(-((d / 0.16) ** 2)) * 0.6;
+    for (let x = 0; x < size; x++) {
+      const wave = 0.88 + 0.12 * Math.sin((x / size) * Math.PI * 4);
+      const edge = y === 0 || y === size - 1 ? 0 : 1; // текстура повторяется: край не должен светиться
+      data.set([...color.map((c) => 255 * edge * wave * (halo * c + core * (c * 0.75 + 0.25))), 255], (y * size + x) * 4);
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+function createGlow() {
+  const box = [
+    [-16.7, -0.4, -16.7],
+    [16.7, 8.8, 16.7],
+  ];
+  const texture = createTexture(glowTexture(GLOW_COLOR[Castle.currentSceneName]));
+  const transform = [1, 0, 0, 0, 0, 1, 0, GROUND[Castle.currentSceneName], 0, 0, 1, 0, 0, 0, 0, 1];
+  // свет солнца и тени на сияние не влияют: нижняя граница равна самому яркому свету
+  return [createObject('hero_statue/glow', 'shader_pos_norm_uv', texture, transform, glowMesh(), 32, box, { blend: ['ONE', 'ONE'], minLight: 1.6 })];
+}
+
+// Ночью сияние освещает героя и землю вокруг (огни зданий, CastleLighting)
+function glowLights() {
+  const y = GROUND[Castle.currentSceneName] + 11;
+  const color = GLOW_COLOR[Castle.currentSceneName];
+  return [0, 1, 2, 3].map((i) => {
+    const t = (i + 0.5) * (Math.PI / 2);
+    return { pos: [Math.cos(t) * 17, y, Math.sin(t) * 17], color, radius: 36, intensity: 2.6, flicker: 0 };
+  });
 }
