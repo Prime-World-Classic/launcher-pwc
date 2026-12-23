@@ -905,6 +905,9 @@ export const ru = {
     resetTalentsTitle: 'Сбросить таланты в этом билде?',
     reset: 'Сбросить',
     renameBuild: 'Переименовать',
+    deleteBuild: 'Удалить билд',
+    deleteBuildTitle: 'Удалить билд «{name}»?',
+    deleteBuildConfirm: 'Удалить',
     native: 'Родная',
     enemy: 'Вражеская',
     gradualTalentsTitle:
@@ -1855,7 +1858,7 @@ export const ru = {
     titleCreateANewBuildTab: 'Создать новую вкладку билда',
     titleDuplicateTheCurrentBuild: 'Дублировать текущий билд',
     titleGenerateARandomBuild: 'Сгенерировать случайный билд',
-    titleResetTalentsInThisBuild: 'Сбросить таланты в этом билде',
+    titleResetTalentsInThisBuild: 'Сбросить таланты или удалить билд',
     titleSortSetsIntoColumn: 'ЛКМ - сортировка талантов в билде',
     sortSetsRmbMirrorBuild: 'ПКМ - Отзеркалить билд + сортировка',
     titleActiveTalents: 'Активные таланты',

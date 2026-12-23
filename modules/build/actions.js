@@ -1,4 +1,4 @@
-// Вкладки билдов героя (ЛКМ — открыть, ПКМ — переименовать) и кнопки над полем: боевой режим,
+// Вкладки билдов героя (ЛКМ — открыть, ПКМ — переименовать или удалить) и кнопки над полем: боевой режим,
 // новый билд, копия, случайный, сброс, раскладка сетов по колонкам (ПКМ — зеркало).
 
 import { App } from '../app.js';
@@ -49,7 +49,7 @@ export class BuildActions {
       );
       tab.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        this.nameModal('rename', Lang.text('renameBuild'), { id: build.id });
+        this.nameModal('rename', Lang.text('renameBuild'), { id: build.id }, null, this.deleteButton(build));
       });
       tabs.push(tab);
       this.listView.append(DOM({ tag: 'div', style: 'button-build--wrapper' }, tab));
@@ -137,7 +137,7 @@ export class BuildActions {
   // --- Окна ---------------------------------------------------------------------------------
 
   // Название билда: новый (create) или переименование (rename)
-  nameModal(method, buttonText, data, after = null) {
+  nameModal(method, buttonText, data, after = null, extra = null) {
     const name = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: Lang.text('buildNamePlaceholder') });
     const rename = method === 'rename';
     const button = DOM(
@@ -155,8 +155,42 @@ export class BuildActions {
       buttonText,
     );
     const template = document.createDocumentFragment();
-    template.append(DOM({ style: 'splash-modal-scope-build-action' }), modalTitle(), name, button, closeButton());
+    template.append(DOM({ style: 'splash-modal-scope-build-action' }), modalTitle(), name, button, ...(extra ? [extra] : []), closeButton());
     Splash.show(template);
+  }
+
+  // «Удалить билд» — в окне вкладки (ПКМ) и сброса талантов; единственный билд удалить нельзя (null)
+  deleteButton(build) {
+    if (!build || this.builds.length < 2) return null;
+    return DOM({
+      tag: 'button', domaudio: domAudioPresets.bigButton, style: ['build-replace-btn', 'build-replace-btn--red', 'btn-hover'],
+      event: ['click', () => {
+        Splash.hide();
+        this.deleteModal(build);
+      }],
+    }, Lang.text('deleteBuild'));
+  }
+
+  // Сервер билд скрывает, а не стирает: его займёт следующий новый билд героя (pw-api build.hide)
+  deleteModal(build) {
+    const ed = this.ed;
+    const fragment = document.createDocumentFragment();
+    fragment.append(
+      DOM({ style: 'splash-modal-scope-build-action' }),
+      DOM({ style: 'splash-text' }, Lang.text('deleteBuildTitle').replace('{name}', () => build.name)),
+      modalTitle(),
+      DOM({
+        tag: 'button', domaudio: domAudioPresets.bigButton, style: ['build-replace-btn', 'build-replace-btn--red', 'build-replace-btn--compact', 'btn-hover'],
+        event: ['click', async () => {
+          await ed.sync?.idle();
+          await App.api.request('build', 'hide', { id: build.id });
+          Splash.hide();
+          ed.reopen(0);
+        }],
+      }, Lang.text('deleteBuildConfirm')),
+      closeButton(),
+    );
+    Splash.show(fragment);
   }
 
   // Копия билда: поверх другого билда героя или в новый
@@ -195,6 +229,7 @@ export class BuildActions {
 
   resetModal() {
     const ed = this.ed;
+    const remove = this.deleteButton(this.builds.find((build) => build.id === ed.buildId));
     const fragment = document.createDocumentFragment();
     fragment.append(
       DOM({ style: 'splash-modal-scope-build-action' }),
@@ -208,6 +243,7 @@ export class BuildActions {
           ed.reopen(0);
         }],
       }, Lang.text('reset')),
+      ...(remove ? [remove] : []),
       closeButton(),
     );
     Splash.show(fragment);

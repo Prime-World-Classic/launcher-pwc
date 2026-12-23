@@ -899,6 +899,9 @@ export const en = {
     resetTalentsTitle: 'Reset talents in this build?',
     reset: 'Reset',
     renameBuild: 'Rename',
+    deleteBuild: 'Delete build',
+    deleteBuildTitle: 'Delete build "{name}"?',
+    deleteBuildConfirm: 'Delete',
     native: 'Native',
     enemy: 'Enemy',
     gradualTalentsTitle:
@@ -1860,7 +1863,7 @@ export const en = {
     titleCreateANewBuildTab: 'Create a new build tab',
     titleDuplicateTheCurrentBuild: 'Duplicate the current build',
     titleGenerateARandomBuild: 'Generate a random build',
-    titleResetTalentsInThisBuild: 'Reset talents in this build',
+    titleResetTalentsInThisBuild: 'Reset talents or delete the build',
     titleSortSetsIntoColumn: 'LMB - Sort talents in build',
     sortSetsRmbMirrorBuild: 'RMB - Mirror build + sort',
     titleActiveTalents: 'Active talents',
