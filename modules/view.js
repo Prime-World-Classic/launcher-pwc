@@ -41,6 +41,7 @@ import { HeroStar } from './heroStar.js';
 import { CastleHeroDrag } from './castleHeroDrag.js';
 import { Stats } from './stats.js';
 import { CastleFarm } from './castleFarm.js';
+import { CastleHeroStatue } from './castleHeroStatue.js';
 import { TrainingBots } from './trainingBots.js';
 import { AstraCompanion } from './astra/astraCompanion.js';
 import { renderSeasonsTab } from './seasons.js';
@@ -1023,7 +1024,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261213-astra-merge-1';
+    const cssVersion = '20261223-hero-statue-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -1610,6 +1611,7 @@ export class View {
     Castle.renderPendingTray();
     // кошелёк и фермы: при каждом возврате в замок (после боя — ресурсы за бой)
     CastleFarm.load();
+    CastleHeroStatue.refresh();
     // Astra — компаньон в замке (Настройки → Интерфейс → «Astra на главном экране»)
     AstraCompanion.mount(body);
 
@@ -3383,6 +3385,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
   }
 
   static bodyCastleBuildings() {
+    CastleHeroStatue.refresh();
     View.castleActiveTab = 'buildings';
     View.updateCastlePanelMenuActiveState();
     View.castleHeroDeleteConfirmListId = 0;
@@ -3466,6 +3469,7 @@ ${Lang.text('castleBuildCategoryUnavailable')}` },
       }
       // ферма: цена постройки или «поставить бесплатно» (уже куплена)
       CastleFarm.decoratePanelItem(building, item);
+      CastleHeroStatue.decoratePanelItem(building, item);
 
       building.addEventListener('click', async () => {
         // Сначала удаляем класс selectedBuild со всех зданий

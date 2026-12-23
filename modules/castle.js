@@ -23,6 +23,7 @@ import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { EaselCastleFx } from './easel/easelCastleFx.js';
 import { redrawShadowRect, rotatingShadowRect } from './castleSkin.js';
 import { CastlePets } from './castlePets.js';
+import { CastleHeroStatue } from './castleHeroStatue.js';
 import { CastleAstraHouse } from './astra/castleAstraHouse.js';
 import { CastleLighting } from './castleLighting.js';
 import { CastleFireflies } from './castleFireflies.js';
@@ -296,6 +297,8 @@ export class Castle {
     // Домик Астры (владелец 10.11; castleAstraHouse.js, astraHouse.js). Только в конец: по номеру в этом
     // массиве хранится расстановка замка — вставка в середину сдвинула бы все здания после неё
     'astra_house',
+    // «Статуя героя»: герой, на котором игрок — лучший по рейтингу (castleHeroStatue.js)
+    'hero_statue',
   ];
 
   static defaultPlacedBuildings = [
@@ -525,6 +528,7 @@ export class Castle {
     ['easel_ad', 'easel_doct'],
     ['pine_tree_ad', 'pine_tree_doct'],
     ['astra_house_ad', 'astra_house_doct'],
+    ['hero_statue_ad', 'hero_statue_doct'],
   ];
 
   // Категории в панели построек (View.renderCastleBuildingTypesToolbar) — вкладки оригинального замка
@@ -540,6 +544,7 @@ export class Castle {
     intelligence: 'heroes',
     strength: 'heroes',
     tavern: 'heroes',
+    hero_statue: 'heroes',
 
     crystal_farm: 'production',
     food_farm: 'production',
@@ -607,6 +612,7 @@ export class Castle {
         delete item.dataset.tooltip;
       }
       CastleFarm.decoratePanelItem(item, Castle.buildings[item.dataset.buildingId]);
+      CastleHeroStatue.decoratePanelItem(item, Castle.buildings[item.dataset.buildingId]);
     });
   }
 
@@ -802,7 +808,8 @@ export class Castle {
       return false;
     }
     // ферму, на которую не хватает ресурсов, не выбрать (цена — на карточке)
-    const farmError = CastleFarm.selectionError(Castle.buildings[id]);
+    // статуя героя — только тому, кому она досталась
+    const farmError = CastleFarm.selectionError(Castle.buildings[id]) || CastleHeroStatue.selectionError(Castle.buildings[id]);
     if (farmError) {
       App.error(farmError);
       return false;
@@ -1294,6 +1301,24 @@ export class Castle {
 
   static LEGACY_CASTLE_FILE = 'castle.cfg';
 
+  // Статуя героя — отдельно от общей расстановки: castle-farm.cfg читают и клиенты, в которых этого
+  // здания ещё нет (основа рядом с тестом), а незнакомый номер здания роняет у них отрисовку замка.
+  static STATUE_FILE = 'castle-statue.cfg';
+
+  static async readStatue() {
+    try {
+      const file = Castle.GetLauncherFilePath(Castle.STATUE_FILE);
+      const statue = JSON.parse(await NativeAPI.fileSystem.promises.readFile(file, 'utf-8'));
+      const id = Castle.buildings.indexOf(CastleHeroStatue.NAME);
+      if (!statue || !['posX', 'posY', 'rot'].every((key) => Number.isInteger(statue[key]))) return;
+      if (Castle.placedBuildings.some((b) => b.id == id)) return;
+      // место могли застроить из другого клиента — тогда статую ставят заново
+      if (Castle.isAreaFreeFor(statue.posX, statue.posY, Castle.getBuildingSize(id))) {
+        Castle.placedBuildings.push({ id, posX: statue.posX, posY: statue.posY, rot: statue.rot });
+      }
+    } catch (e) {} // файла нет — статую не ставили
+  }
+
   static async ensureCastleFile() {
     const homeDir = NativeAPI.os.homedir();
     let pwcLauncherDir = NativeAPI.path.join(homeDir, 'Prime World Classic');
@@ -1337,6 +1362,7 @@ export class Castle {
     } catch (e) {
       Castle.placedBuildings = Castle.defaultPlacedBuildings;
     }
+    await Castle.readStatue();
     Castle.UpdateAllowedToBuildGrid();
   }
 
@@ -1350,8 +1376,12 @@ export class Castle {
     }
 
     let castleFilePath = Castle.GetLauncherFilePath(Castle.CASTLE_FILE);
+    const isStatue = (b) => Castle.buildings[b.id] === CastleHeroStatue.NAME;
     try {
-      await NativeAPI.fileSystem.promises.writeFile(castleFilePath, JSON.stringify(Castle.placedBuildings, null, 2), 'utf-8');
+      const common = Castle.placedBuildings.filter((b) => !isStatue(b));
+      const statue = Castle.placedBuildings.find(isStatue) || null;
+      await NativeAPI.fileSystem.promises.writeFile(castleFilePath, JSON.stringify(common, null, 2), 'utf-8');
+      await NativeAPI.fileSystem.promises.writeFile(Castle.GetLauncherFilePath(Castle.STATUE_FILE), JSON.stringify(statue), 'utf-8');
     } catch (e) {
       App.error(e);
     }
@@ -2252,6 +2282,8 @@ export class Castle {
 
     const budget = new FrameBudget(budgetMs);
     await Castle.loadResources(scene, shaderNames, texNames, budget, animShaderNames);
+    // статуя героя: в scenes.json её нет, модель читается из pile, когда здание стоит в замке
+    scene.sceneBuildings[CastleHeroStatue.NAME] = CastleHeroStatue.building();
     // карта высот рельефа для светлячков — до подмены сцены, порциями
     await CastleFireflies.buildHeightField(scene, () => budget.slice());
 
@@ -3169,6 +3201,7 @@ export class Castle {
 
     // питомцы в домиках (и в домике-фантоме при постройке) — после того, как фантом попал в список
     CastlePets.update(Castle, buildingsToDraw);
+    CastleHeroStatue.update(buildingsToDraw);
     CastleAstraHouse.update(Castle, buildingsToDraw);
 
     if (Castle.isSMEnabled && !Castle.isStaticSMCached && Castle.sceneObjects && Castle.isBuildingsLoaded) {
@@ -3203,6 +3236,7 @@ export class Castle {
     }
     if (Castle.isSMEnabled && Castle.isStaticSMCached) {
       CastlePets.updateShadow(Castle, buildingsToDraw);
+      CastleHeroStatue.updateShadow(buildingsToDraw);
       CastleAstraHouse.updateShadow(Castle, buildingsToDraw);
     }
 
@@ -3750,7 +3784,9 @@ export class Castle {
     if (!isSMPass) {
       const glowFloor =
         blend && blend[1] === 'ONE' && Settings.settings?.buildingLights !== false ? CastleLighting.nightLevel * Castle.glowNightFloor : 0;
-      gl.uniform1f(l.emissive, glowFloor);
+      // у статуи героя своя нижняя граница света, к ночи она гаснет
+      const minLight = (Castle.currentDrawObject?.minLight || 0) * (Castle.dayNightActive ? Castle.daylight : 1);
+      gl.uniform1f(l.emissive, Math.max(glowFloor, minLight));
     }
 
     // Programmable vertex animation (time — общий для кадра, в setupMainCam/setupSMCam)
@@ -4009,9 +4045,8 @@ export class Castle {
   }
 
   // Точка над крышей здания на экране (CSS px).
-  static buildingTopScreenPoint(building) {
+  static buildingTopScreenPoint(building, bounds = Castle.buildingBounds(Castle.buildings[building.id])) {
     const name = Castle.buildings[building.id];
-    const bounds = Castle.buildingBounds(name);
     if (!bounds) return [-1000, -1000];
     // как в MainLoop: translation здания + модель, повёрнутая вокруг Y; верх модели — max по y.
     // (Модели стоят на высоте сетки, ~26 единиц: точка на земле у угла клетки лишь
@@ -4087,5 +4122,6 @@ export class Castle {
       }
     }
     CastleFarm.updateScene();
+    CastleHeroStatue.updateBubble();
   }
 }

@@ -463,6 +463,11 @@ export class App {
     const winterParam = params.get('previewWinter');
     // динамический импорт: статический из app.js меняет порядок модулей в цикле app ↔ settings
     if (winterParam !== null) (await import('./castleWinter.js')).CastleWinter.override = winterParam !== '0';
+    // ?previewStatue=<id героя> — статуя героя без бэкенда (0 — не досталась)
+    const statueParam = params.get('previewStatue');
+    if (statueParam !== null) {
+      (await import('./castleHeroStatue.js')).CastleHeroStatue.apply({ hero: statueParam, skinId: params.get('previewStatueSkin'), choose: true });
+    }
     // DEV-хук только для ?previewCastle=1 (localhost): камерой нужно позировать со стороны
     // стенда/консоли — модули ES-скоупа странице иначе недоступны.
     window.__castlePreview = Castle;

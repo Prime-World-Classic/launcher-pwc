@@ -16,7 +16,7 @@ import { runFormula } from './formula.js';
 import { parseXml, child, at, textAt, items, refOf, dbidToKey, textrefToKey, decodeText } from './xdb.js';
 
 export const LANGS = ['ru', 'en'];
-const INDEX_CACHE_KEY = 'clientData.index.v1';
+const INDEX_CACHE_KEY = 'clientData.index.v2';
 
 // Типы талантов (EAbilityType) -> mAbilityType
 export const ABILITY_TYPES = { Simple: 0, Active: 1, MultiActive: 2, Passive: 3, AutoCastable: 4, Switchable: 5, Channelling: 6 };
@@ -390,7 +390,9 @@ export class ClientData {
       const part = keys.slice(i, i + batch);
       const bodies = await Promise.all(part.map((key) => ClientData.fs.read(key)));
       part.forEach((key, n) => {
-        const match = bodies[n] && /<persistentId>([^<]+)<\/persistentId>/.exec(decoder.decode(bodies[n]));
+        const text = bodies[n] ? decoder.decode(bodies[n]) : '';
+        // id самого ресурса — с одним отступом: выше в файле может стоять id вложенного скина (Подрывница)
+        const match = /^\t<persistentId>([^<]+)<\/persistentId>/m.exec(text) || /<persistentId>([^<]+)<\/persistentId>/.exec(text);
         const pid = match?.[1]?.trim();
         if (pid && !index.has(pid)) index.set(pid, key);
       });
