@@ -290,7 +290,8 @@ export class Tooltip {
   }
 
   // <cd>N</cd> -> «N ⟶ M», M — с учётом снижения отката героя и бонусов сетов (в скобках — без сетов).
-  // Считается всегда: вне боевого режима — по всему билду, в боевом — по изученным талантам
+  // Считается всегда: вне боевого режима — по всему билду, в боевом — по изученным талантам.
+  // <cd data-base="12">9</cd> -> «12 ⟶ 9»: откат уже сокращён улучшением таланта из билда
   applyCooldown(talent) {
     const nodes = this.view.querySelectorAll('cd');
     if (!nodes.length) return;
@@ -298,7 +299,6 @@ export class Tooltip {
     // cdProtected (sets.list.js): «−% КД талантов» на откат не действует, как в игре (флаг способности CooldownProtected)
     const pct = Number.isFinite(Number(talent?.id)) && Sets.isCooldownProtected(talent.id) ? 0
       : Math.max(0, Math.min(TALENT_COOLDOWN_PCT_MAX, Number(this.ed.engine.total('speedtal')) || 0));
-    if (pct <= 0 && delta === 0) return;
     const format = (value) => {
       const rounded = Math.round(Number(value) * 10) / 10;
       return Number.isFinite(rounded) ? String(rounded) : null;
@@ -317,9 +317,11 @@ export class Tooltip {
         }
       }
       if (!(base > 0)) continue;
+      const own = Number(node.dataset?.base) || base; // без улучшений из билда
+      if (pct <= 0 && delta === 0 && own === base) continue;
       const plain = format(base * (1 - pct / 100));
       const withSets = format(Math.max(0, base + delta) * (1 - pct / 100));
-      const baseText = format(base);
+      const baseText = format(own);
       if (!plain || !withSets || !baseText) continue;
       const right = withSets !== plain && plain !== baseText ? `${withSets}(${plain})` : withSets;
       node.replaceChildren(`${baseText} `, uiIcon('send'), ` ${right}`);

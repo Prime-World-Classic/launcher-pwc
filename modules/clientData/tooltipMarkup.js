@@ -299,7 +299,8 @@ class Output {
       }
       case 'cd':
         // откат таланта: число внутри пересчитывает лаунчер (сеты, «Откат талантов»)
-        this.raw('<cd>');
+        // <cd:12> — откат без улучшений из билда, его показываем слева от стрелки
+        this.raw(Number(value) > 0 ? `<cd data-base="${Number(value)}">` : '<cd>');
         return;
       case 'br': {
         if (this.hideDepth) return;

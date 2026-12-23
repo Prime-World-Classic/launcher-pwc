@@ -231,6 +231,14 @@ export class TalentTooltip {
     }
   }
 
+  // <cd>9</cd>; если улучшение из билда меняет откат, а текст показан без улучшений — <cd:12>9</cd>
+  cooldownMarkup(format) {
+    const { talent, state } = this;
+    const value = formatValue(this.cooldown(talent, state.refineRate), format);
+    const base = formatValue(this.evaluate(talent, state.refineRate, talent.cooldown), format);
+    return base === value ? `<cd>${value}</cd>` : `<cd:${base}>${value}</cd>`;
+  }
+
   // Откат: формула видит таланты hero.cooldownHero, даже когда остальной текст — без улучшений
   cooldown(talent, refineRate) {
     if (!this.hero.cooldownHero) return this.evaluate(talent, refineRate, talent.cooldown);
@@ -344,7 +352,7 @@ export class TalentTooltip {
     switch (path) {
       case 'talent.cooldown':
         // <cd> — лаунчер пересчитывает откат с бонусами билда
-        return `<cd>${formatValue(this.cooldown(t, this.state.refineRate), params?.format)}</cd>`;
+        return this.cooldownMarkup(params?.format);
       case 'talent.manaCost':
         return this.evaluate(t, this.state.refineRate, t.manaCost);
       case 'talent.refineRate':
