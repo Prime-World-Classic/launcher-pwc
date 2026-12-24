@@ -5757,16 +5757,9 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   display: none !important;
 }
 
-/* Войс в тамбуре — на портретах союзников (Voice.decorateLobbyPlayer): свечение портрета по
-   --voice-level (0..1), кнопка мута (у себя — микрофона) в правом верхнем углу. Внутри портрета
-   cqw — доля его ширины (container-type: size). */
-.mm-lobby-header-team-player.mm-voice .mm-lobby-header-team-player-hero {
-  box-shadow: 0 0 2cqw rgba(0, 0, 0, 0.5),
-    0 0 0 calc(var(--lobby-avatar-size) * 0.05 * var(--voice-level, 0)) rgba(102, 226, 170, calc(var(--voice-level, 0) * 0.7)),
-    0 0 calc(var(--lobby-avatar-size) * 0.35 * var(--voice-level, 0)) rgba(102, 226, 170, calc(var(--voice-level, 0) * 0.9));
-  transition: box-shadow 0.12s linear;
-}
-
+/* Войс в тамбуре — кнопка на портрете союзника (Voice.decorateLobbyPlayer): мут, у себя —
+   микрофон; пока игрок говорит, кнопка светится зелёным. Внутри портрета cqw — доля его
+   ширины (container-type: size). */
 .mm-voice-btn {
   position: absolute;
   top: -6cqw;
@@ -5784,7 +5777,16 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
   box-shadow: 0 0.3vh 0.8vh rgba(0, 0, 0, 0.55);
   color: #8fe3c0;
   font-size: 19cqw;
+  transition: background 0.2s, box-shadow 0.2s, border-color 0.2s, color 0.2s;
   cursor: pointer;
+}
+
+.mm-voice--speaking:not(.mm-voice--muted) .mm-voice-btn {
+  border-color: #b9ffdf;
+  background: radial-gradient(circle at 35% 30%, #6dffb8, #0fd07c 75%);
+  box-shadow: 0 0 0 5cqw rgba(60, 255, 160, 0.8), 0 0 18cqw 9cqw rgba(60, 255, 160, 0.95);
+  color: #04352a;
+  transition-duration: 0.08s;
 }
 
 .mm-voice-btn:hover {
@@ -5813,7 +5815,7 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 }
 
 .mm-voice-btn--ring {
-  transition: --voice-volume 0.15s ease-out;
+  transition: --voice-volume 0.15s ease-out, background 0.2s, box-shadow 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .mm-voice-btn--ring::before {

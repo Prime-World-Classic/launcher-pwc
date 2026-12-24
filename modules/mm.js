@@ -1567,22 +1567,22 @@ export class MM {
       // Только картинка: без звонков и доступа к микрофону. Войс в тамбуре — на портретах союзников
       // (Voice.syncLobbyVoice); здесь все его состояния: свой микрофон, говорит, заглушён, подключается.
       const looks = [
-        { icon: 'sound-on', level: 0.9 },
+        { icon: 'sound-on', speaking: true },
         { icon: 'sound-off', muted: true },
-        { icon: 'sound-on', level: 0.35 },
+        { icon: 'sound-on' },
         { icon: 'sound-on', connecting: true },
       ];
       let index = 0;
       for (const key of data.map.filter((key) => data.users[key].team === ownTeam)) {
         const player = body.querySelector(`#PLAYER${key}`);
-        const look = key == data.target ? { icon: 'mic', level: 0.6 } : looks[index++ % looks.length];
+        const look = key == data.target ? { icon: 'mic', speaking: true } : looks[index++ % looks.length];
         Voice.decorateLobbyPlayer(player, {
           ...look,
           tip: key == data.target
             ? Lang.text('voiceLobbyMicTip').replace('{hotkey}', 'Ctrl+Z')
             : Lang.text('voiceLobbyPeerTip').replace('{percent}', '50'),
         });
-        player?.style.setProperty('--voice-level', String(look.level || 0));
+        player?.classList.toggle('mm-voice--speaking', Boolean(look.speaking));
       }
     }
 

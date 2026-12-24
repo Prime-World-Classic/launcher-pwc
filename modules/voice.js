@@ -1459,8 +1459,13 @@ export class Voice {
       const bufferLength = analyser.frequencyBinCount;
       const dataArray = new Uint8Array(bufferLength);
 
-      processor.onaudioprocess = () => {
+      processor.onaudioprocess = (event) => {
         if (stopped) return;
+        const samples = event.inputBuffer.getChannelData(0);
+        let energy = 0;
+        for (let i = 0; i < samples.length; i++) {
+          energy += samples[i] * samples[i];
+        }
         analyser.getByteFrequencyData(dataArray);
 
         let sum = 0;
@@ -1474,7 +1479,7 @@ export class Voice {
         }
 
         if (callback) {
-          callback(average);
+          callback(average, Math.sqrt(energy / samples.length));
         }
       };
     } catch (error) {
@@ -1554,17 +1559,16 @@ export class Voice {
       level.classList.remove('voice-info-panel-body-item-bar-level-muted');
       bar.classList.remove('voice-info-panel-body-item-nostream');
       const selfId = App.storage.data.id;
-      const stopMeter = Voice.indication(Voice.userMedia, (percent) => {
+      const stopMeter = Voice.indication(Voice.userMedia, (percent, rms) => {
         level.style.width = `${percent}%`;
         selfItem.style.setProperty('--voice-level', String(percent / 100));
-        Voice.setLobbyVoiceLevel(selfId, percent);
+        Voice.markLobbySpeaking(selfId, rms);
       });
       Voice.panelMeterStops.add(stopMeter);
     } else {
       level.style.width = '0%';
       bar.classList.remove('voice-info-panel-body-item-nostream');
       level.classList.add('voice-info-panel-body-item-bar-level-muted');
-      Voice.setLobbyVoiceLevel(App.storage.data.id, 0);
     }
 
     panelBody.append(selfItem);
@@ -1786,10 +1790,10 @@ export class Voice {
         currentStopMeter = null;
       }
       if (Voice.manager[id].peer.connectionState == 'connected' && Voice.manager[id].stream) {
-        const stopMeter = Voice.indication(Voice.manager[id].stream, (percent) => {
+        const stopMeter = Voice.indication(Voice.manager[id].stream, (percent, rms) => {
           level.style.width = `${percent}%`;
           row.style.setProperty('--voice-level', String(percent / 100));
-          Voice.setLobbyVoiceLevel(id, percent);
+          Voice.markLobbySpeaking(id, rms);
         });
         currentStopMeter = stopMeter;
         Voice.panelMeterStops.add(stopMeter);
@@ -2325,7 +2329,7 @@ export class Voice {
     panel.style.top = `${rect.top}px`;
   }
 
-  // Войс на портрете союзника в шапке тамбура: свечение по громкости (--voice-level) и кнопка
+  // Войс на портрете союзника в шапке тамбура: кнопка
   // мута, у себя — микрофона. Колёсико над кнопкой — громкость игрока.
   static decorateLobbyPlayer(player, state) {
     const hero = player?.querySelector('.mm-lobby-header-team-player-hero');
@@ -2337,7 +2341,7 @@ export class Voice {
 
     if (!state) {
       button?.remove();
-      player.style.removeProperty('--voice-level');
+      player.classList.remove('mm-voice--speaking');
       return;
     }
 
@@ -2421,8 +2425,18 @@ export class Voice {
     }
   }
 
-  static setLobbyVoiceLevel(id, percent) {
-    document.getElementById(`PLAYER${id}`)?.style.setProperty('--voice-level', String(percent / 100));
+  // Игрок говорит — его кнопка голоса в тамбуре светится. Порог громкости и задержка — как у подсветки
+  // портрета в бою (VoiceGameBridge.isSpeaking): в коротких паузах между словами не мигает.
+  static LOBBY_SPEAK_RMS = 0.012;
+  static LOBBY_SPEAK_HOLD_MS = 300;
+
+  static markLobbySpeaking(id, rms) {
+    if (!(rms >= Voice.LOBBY_SPEAK_RMS)) return;
+    const player = document.getElementById(`PLAYER${id}`);
+    if (!player) return;
+    player.classList.add('mm-voice--speaking');
+    clearTimeout(player.voiceSpeakTimer);
+    player.voiceSpeakTimer = setTimeout(() => player.classList.remove('mm-voice--speaking'), Voice.LOBBY_SPEAK_HOLD_MS);
   }
 
   static async association(i, users, key) {
