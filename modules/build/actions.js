@@ -18,6 +18,15 @@ function closeButton() {
 
 const modalTitle = () => DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, Lang.text('assembly')));
 
+// Кнопка окна — как в меню друга (View): все одной ширины и шрифта; red — необратимое действие
+function modalButton(text, onClick, { red = false, audio = domAudioPresets.bigButton } = {}) {
+  return DOM({
+    tag: 'button', domaudio: audio,
+    style: ['splash-content-button', ...(red ? ['splash-content-button-red'] : []), 'splash-nickname-sized-button', 'friend-action-button'],
+    event: ['click', onClick],
+  }, text);
+}
+
 export class BuildActions {
   constructor(ed) {
     this.ed = ed;
@@ -49,7 +58,7 @@ export class BuildActions {
       );
       tab.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        this.nameModal('rename', Lang.text('renameBuild'), { id: build.id }, null, this.deleteButton(build));
+        this.nameModal('rename', Lang.text('renameBuild'), { id: build.id }, { value: build.name, extra: this.deleteButton(build) });
       });
       tabs.push(tab);
       this.listView.append(DOM({ tag: 'div', style: 'button-build--wrapper' }, tab));
@@ -137,23 +146,15 @@ export class BuildActions {
   // --- Окна ---------------------------------------------------------------------------------
 
   // Название билда: новый (create) или переименование (rename)
-  nameModal(method, buttonText, data, after = null, extra = null) {
-    const name = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: Lang.text('buildNamePlaceholder') });
-    const rename = method === 'rename';
-    const button = DOM(
-      {
-        style: ['splash-content-button-modal', ...(rename ? ['splash-nickname-sized-button', 'build-rename-button'] : [])],
-        domaudio: domAudioPresets.bigButton,
-        event: ['click', async () => {
-          if (!name.value) return Splash.hide();
-          const result = await App.api.request('build', method, { ...data, name: name.value });
-          if (after) await after(result);
-          Splash.hide();
-          this.ed.reopen(0);
-        }],
-      },
-      buttonText,
-    );
+  nameModal(method, buttonText, data, { value = '', after = null, extra = null } = {}) {
+    const name = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: Lang.text('buildNamePlaceholder'), value });
+    const button = modalButton(buttonText, async () => {
+      if (!name.value || name.value === value) return Splash.hide();
+      const result = await App.api.request('build', method, { ...data, name: name.value });
+      if (after) await after(result);
+      Splash.hide();
+      this.ed.reopen(0);
+    });
     const template = document.createDocumentFragment();
     template.append(DOM({ style: 'splash-modal-scope-build-action' }), modalTitle(), name, button, ...(extra ? [extra] : []), closeButton());
     Splash.show(template);
@@ -162,13 +163,10 @@ export class BuildActions {
   // «Удалить билд» — в окне вкладки (ПКМ) и сброса талантов; единственный билд удалить нельзя (null)
   deleteButton(build) {
     if (!build || this.builds.length < 2) return null;
-    return DOM({
-      tag: 'button', domaudio: domAudioPresets.bigButton, style: ['build-replace-btn', 'build-replace-btn--red', 'btn-hover'],
-      event: ['click', () => {
-        Splash.hide();
-        this.deleteModal(build);
-      }],
-    }, Lang.text('deleteBuild'));
+    return modalButton(Lang.text('deleteBuild'), () => {
+      Splash.hide();
+      this.deleteModal(build);
+    }, { red: true });
   }
 
   // Сервер билд скрывает, а не стирает: его займёт следующий новый билд героя (pw-api build.hide)
@@ -179,15 +177,13 @@ export class BuildActions {
       DOM({ style: 'splash-modal-scope-build-action' }),
       DOM({ style: 'splash-text' }, Lang.text('deleteBuildTitle').replace('{name}', () => build.name)),
       modalTitle(),
-      DOM({
-        tag: 'button', domaudio: domAudioPresets.bigButton, style: ['build-replace-btn', 'build-replace-btn--red', 'build-replace-btn--compact', 'btn-hover'],
-        event: ['click', async () => {
-          await ed.sync?.idle();
-          await App.api.request('build', 'hide', { id: build.id });
-          Splash.hide();
-          ed.reopen(0);
-        }],
-      }, Lang.text('deleteBuildConfirm')),
+      modalButton(Lang.text('deleteBuildConfirm'), async () => {
+        await ed.sync?.idle();
+        await App.api.request('build', 'hide', { id: build.id });
+        Splash.hide();
+        ed.reopen(0);
+      }, { red: true }),
+      modalButton(Lang.text('windowShopCancel'), () => Splash.hide(), { audio: domAudioPresets.closeButton }),
       closeButton(),
     );
     Splash.show(fragment);
@@ -218,8 +214,9 @@ export class BuildActions {
         tag: 'button', domaudio: domAudioPresets.defaultButton, style: ['build-replace-btn', 'btn-hover', 'color-1'],
         event: ['click', () => {
           Splash.hide();
-          this.nameModal('create', Lang.text('createAndDuplicate'), { heroId: ed.heroId }, (created) =>
-            App.api.request('build', 'duplicate', { id: current, target: created }));
+          this.nameModal('create', Lang.text('createAndDuplicate'), { heroId: ed.heroId }, {
+            after: (created) => App.api.request('build', 'duplicate', { id: current, target: created }),
+          });
         }],
       }, Lang.text('duplicateToNewBuild')));
     }
@@ -235,14 +232,11 @@ export class BuildActions {
       DOM({ style: 'splash-modal-scope-build-action' }),
       DOM({ style: 'splash-text', id: 'resetBuildText' }, Lang.text('resetTalentsTitle')),
       modalTitle(),
-      DOM({
-        tag: 'button', domaudio: domAudioPresets.bigButton, style: ['build-replace-btn', 'build-replace-btn--red', 'build-replace-btn--compact', 'btn-hover'],
-        event: ['click', async () => {
-          await App.api.request('build', 'clear', { id: ed.buildId });
-          Splash.hide();
-          ed.reopen(0);
-        }],
-      }, Lang.text('reset')),
+      modalButton(Lang.text('reset'), async () => {
+        await App.api.request('build', 'clear', { id: ed.buildId });
+        Splash.hide();
+        ed.reopen(0);
+      }, { red: true }),
       ...(remove ? [remove] : []),
       closeButton(),
     );
