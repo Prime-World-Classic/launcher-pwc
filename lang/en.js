@@ -5104,6 +5104,12 @@ export const en = {
     htalent_880_description: 'Increases ultimate damage for every element.',
     htalent_881_name: 'Avatar State',
     htalent_881_description: 'Hitting enemy heroes with talents of three different elements empowers abilities and grants all elemental bonuses.',
+    htalent_882_name: 'Duel <mana>200</mana> <CD>90</CD>',
+    htalent_882_description:
+      'The hero challenges an enemy hero to a duel: for <num>3</num> sec. both can only attack each other, and their attacks deal <num>30%</num> more damage. Both take <num>30%</num> less damage from everyone else. If the opponent is far away, both are teleported toward each other.<br>Does not work on heroes immune to control effects.',
+    htalent_883_name: 'Matter of Honor',
+    htalent_883_description:
+      "The Duel talent lasts <num>1</num> sec. longer, and the damage of the opponent's attacks is reduced by <num>20%</num> during the duel.",
 
     //Таланты
     talent_1_name: 'Focus',
