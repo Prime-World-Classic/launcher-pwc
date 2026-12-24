@@ -3370,7 +3370,7 @@ export const en = {
     htalent_246_name: 'Enchanted Blades',
     htalent_246_description:
       "Each hero's attack additionally deals <mag>%s</mag> damage (from the highest of Will and Stamina) and steals <num>%s</num> Enemy's health (from Strength).<br>\n<rz>In the native land, the theft of Health is additionally increased by <num>%s</num> (at Most).</rz>",
-    htalent_247_name: 'Hypnotic challenge <mana>200</mana> <CD>30</CD>',
+    htalent_247_name: 'Hypnotic challenge <mana>200</mana> <CD>25</CD>',
     htalent_247_description:
       'Forces all enemies next to the hero to attack him for <num>2</num> seconds.<br>\n<rz>When used from the native land, the range of hypnosis increases.</rz>',
     htalent_248_name: 'Snake Venom',
@@ -4298,7 +4298,7 @@ export const en = {
     htalent_579_description: 'Forces the specified target to attack the nearest allied hero or to panic for <num>3</num> seconds.',
     htalent_580_name: 'A look through',
     htalent_580_description:
-      "When using talent, the hero increases his chance of evasion by <num>30%</num> for <num>3</num> seconds, and the target's damage by <num>50%</num>.",
+      "When using talent, the hero increases his chance of evasion by <num>30%</num> for <num>3</num> seconds, and the target's damage by <num>50%</num>. The Agility of the hero and the target is increased (from Strength).",
     htalent_581_name: 'One Flesh <mana>80</mana> <CD>120</CD>',
     htalent_581_description:
       'For <num>9</num> seconds, the hero merges with the panther, adding its maximum Health to his own. Fully restores Health when used.',
