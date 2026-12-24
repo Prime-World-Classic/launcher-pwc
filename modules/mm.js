@@ -1,5 +1,6 @@
 import { DOM } from './dom.js';
 import { Lang } from './lang.js';
+import { BuildShare } from './build/share.js';
 import { CastleNAVBAR } from './castleNavBar.js';
 import { View } from './view.js';
 import { Winrate } from './winrate.js';
@@ -1989,7 +1990,7 @@ export class MM {
     // для тех, у кого тамбур открылся не сразу): уже показанную в этом тамбуре второй раз не пишем.
     const systemKey = isSystem && kind !== 'yieldLane' ? `${kind}:${text}` : '';
     if (systemKey && [...MM.chatBody.children].some((child) => child.dataset.systemMessage === systemKey)) return;
-    let message = DOM(text);
+    let message = isSystem ? DOM(text) : DOM({}, ...BuildShare.nodes(text, (plain) => plain));
 
     let item = DOM({ style: 'mm-lobby-middle-chat-body-item' });
     if (systemKey) item.dataset.systemMessage = systemKey;

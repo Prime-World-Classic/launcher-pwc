@@ -2874,6 +2874,48 @@ export class Window {
     );
   }
 
+  // Билд по коду из чата (build/share.js): посмотреть и забрать новой вкладкой или поверх своего
+  static async sharedBuild({ code, heroId, nickname, body: talents }) {
+    let pending = false;
+    const take = async (replace) => {
+      if (pending) return;
+      pending = true;
+      try {
+        const name = Lang.text('buildCodeName').replace('{name}', () => nickname);
+        const { id } = await App.api.request('build', 'sharedTake', { code, replace, name });
+        if (Window.windows.playerBuild === body) Window.close('playerBuild');
+        if (!MM.isInTambur) {
+          await Window.show('main', 'build', heroId, id, true);
+        } else if (Number(MM.targetHeroId) === Number(heroId)) {
+          await MM.lobbyBuildView(heroId);
+        } else {
+          App.notify(Lang.text('buildCodeTaken'), 1500);
+        }
+      } catch (error) {
+        App.error(error);
+      } finally {
+        pending = false;
+      }
+    };
+    const button = (text, onClick) => DOM({
+      tag: 'button', type: 'button', style: 'splash-content-button-modal', domaudio: domAudioPresets.bigButton, event: ['click', onClick],
+    }, text);
+    let confirmed = false;
+    const replace = button(Lang.text('buildCodeReplace'), () => {
+      if (confirmed) return take(true);
+      confirmed = true;
+      replace.textContent = Lang.text('overwriteBuild');
+    });
+    const title = Lang.text('playerBuildTitle');
+    const body = DOM({ id: 'wplayer-build', style: ['splash-content', 'splash-content--titled'], role: 'dialog', ariaLabel: title },
+      DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, title)),
+      DOM({ style: 'mm-ally-build-nickname' }, `${Lang.text(`hero_${heroId}_name`)} — ${nickname}`),
+      DOM({ style: 'mm-ally-build-grid' }, Build.viewModel(talents, false, false)),
+      button(Lang.text('buildCodeTakeNew'), () => take(false)),
+      replace);
+    return body;
+  }
+
   static async playerBuild(value) {
     return Window.allyBuild({ ...value, lobby: false });
   }

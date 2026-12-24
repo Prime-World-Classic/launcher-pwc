@@ -1,5 +1,5 @@
 // Вкладки билдов героя (ЛКМ — открыть, ПКМ — переименовать или удалить) и кнопки над полем: боевой режим,
-// новый билд, копия, случайный, сброс, раскладка сетов по колонкам (ПКМ — зеркало).
+// случайный билд, раскладка сетов по колонкам (ПКМ — зеркало), «⋯» — список остальных действий.
 
 import { App } from '../app.js';
 import { DOM } from '../dom.js';
@@ -7,6 +7,10 @@ import { Lang } from '../lang.js';
 import { Splash } from '../splash.js';
 import { domAudioPresets } from '../domAudioPresets.js';
 import { setTooltip } from './heroPanel.js';
+import { BuildMenu } from './menu.js';
+import { BuildShare } from './share.js';
+import { findBuildCode } from './code.js';
+import { Chat } from '../chat.js';
 
 const MAX_BUILDS = 6;
 
@@ -97,7 +101,6 @@ export class BuildActions {
 
   buildButtons(builds) {
     const ed = this.ed;
-    const canCreate = builds.length < MAX_BUILDS;
 
     // боевой режим: прокачка билда по шагам; в кружке — уровень героя
     const combat = this.button(['btn-combat-mode', 'build-action-item-background'], '', () => ed.setCombat(!ed.combat), null, ['build-action-item-combat-mode']);
@@ -105,16 +108,10 @@ export class BuildActions {
     combat.inner.append(this.combatCount, DOM({ tag: 'span', style: 'btn-combat-mode-glass' }));
     this.combatButton = combat.button;
 
-    if (canCreate) {
-      this.button(['btn-create', 'build-action-item-background'], Lang.text('titleCreateANewBuildTab'), () =>
-        this.nameModal('create', Lang.text('createBuild'), { heroId: ed.heroId }), 'create.png');
-    }
-    this.button('btn-duplicate', Lang.text('titleDuplicateTheCurrentBuild'), () => this.duplicateModal(), 'copy.png');
     this.button(['btn-random', 'build-action-item-background'], Lang.text('titleGenerateARandomBuild'), async () => {
       await App.api.request('build', 'random', { id: ed.buildId });
       ed.reopen(0);
     }, 'random.png');
-    this.button(['btn-trash', 'build-action-item-background'], Lang.text('titleResetTalentsInThisBuild'), () => this.resetModal(), 'remove.png');
 
     // ЛКМ — таланты сетов по колонкам, ПКМ — зеркало
     const sort = this.button(['btn-combat-mode', 'build-action-item-background'], '', () => ed.sortSets(), null, ['build-action-item-multiline-tooltip']);
@@ -125,7 +122,37 @@ export class BuildActions {
       ed.mirror();
     });
     this.sortButton = sort.button;
+
+    const menu = this.button(['btn-build-menu', 'build-action-item-background'], Lang.text('buildMenuTitle'), () => BuildMenu.toggle(menu.button, this.menuGroups()), 'build-menu.svg');
+    menu.button.setAttribute('aria-haspopup', 'menu');
+    menu.button.setAttribute('aria-expanded', 'false');
+    ed.cleanups.push(() => BuildMenu.close());
     this.sync();
+  }
+
+  menuGroups() {
+    const ed = this.ed;
+    const current = this.builds.find((build) => build.id === ed.buildId);
+    const full = this.builds.length >= MAX_BUILDS;
+    const single = this.builds.length < 2;
+    return [
+      [
+        { icon: 'plus', text: Lang.text('buildMenuCreate'), disabled: full, title: full ? Lang.text('buildMenuLimit') : '',
+          onClick: () => this.nameModal('create', Lang.text('createBuild'), { heroId: ed.heroId }) },
+        { icon: 'copy', text: Lang.text('buildMenuDuplicate'), onClick: () => this.duplicateModal() },
+        ...(current ? [{ icon: 'pencil', text: Lang.text('renameBuild'),
+          onClick: () => this.nameModal('rename', Lang.text('renameBuild'), { id: current.id }, { value: current.name }) }] : []),
+      ],
+      [
+        { icon: 'share', text: Lang.text('buildMenuShare'), onClick: () => this.shareModal() },
+        { icon: 'download', text: Lang.text('buildMenuOpenCode'), onClick: () => this.codeModal() },
+      ],
+      [
+        { icon: 'reset', text: Lang.text('buildMenuReset'), onClick: () => this.resetModal() },
+        ...(current ? [{ icon: 'trash', text: Lang.text('deleteBuild'), red: true, disabled: single,
+          title: single ? Lang.text('buildMenuSingle') : '', onClick: () => this.deleteModal(current) }] : []),
+      ],
+    ];
   }
 
   // состояние кнопок боевого режима и сортировки
@@ -160,7 +187,57 @@ export class BuildActions {
     Splash.show(template);
   }
 
-  // «Удалить билд» — в окне вкладки (ПКМ) и сброса талантов; единственный билд удалить нельзя (null)
+  // Код билда для чата: снимок, поэтому сначала дожидаемся сохранения последних правок
+  async shareModal() {
+    const ed = this.ed;
+    try {
+      await ed.sync?.idle();
+      const { code, text } = await BuildShare.create(ed.buildId);
+      if (!ed.alive) return;
+      const copy = modalButton(Lang.text('buildCodeCopy'), async () => {
+        await Chat.copyText(text);
+        copy.textContent = Lang.text('buildCodeCopied');
+      });
+      const fragment = document.createDocumentFragment();
+      fragment.append(
+        DOM({ style: 'splash-modal-scope-build-action' }),
+        modalTitle(),
+        DOM({ style: 'splash-text' }, Lang.text('buildCodeHint')),
+        DOM({ style: 'build-code-value' }, code),
+        copy,
+        closeButton(),
+      );
+      Splash.show(fragment);
+    } catch (error) {
+      App.error(error);
+    }
+  }
+
+  // Открыть билд по коду: годится и всё сообщение из чата целиком
+  codeModal() {
+    const input = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: 'PW-XXXXXXXX' });
+    const open = async () => {
+      const code = findBuildCode(input.value);
+      if (!code) return App.error(Lang.text('buildCodeInvalid'));
+      if (await BuildShare.open(code)) Splash.hide();
+    };
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') open();
+    });
+    const fragment = document.createDocumentFragment();
+    fragment.append(
+      DOM({ style: 'splash-modal-scope-build-action' }),
+      modalTitle(),
+      DOM({ style: 'splash-text' }, Lang.text('buildCodeEnter')),
+      input,
+      modalButton(Lang.text('buildCodeOpen'), open),
+      closeButton(),
+    );
+    Splash.show(fragment);
+    input.focus();
+  }
+
+  // «Удалить билд» — в окне вкладки (ПКМ) и в списке «⋯»; единственный билд удалить нельзя (null)
   deleteButton(build) {
     if (!build || this.builds.length < 2) return null;
     return modalButton(Lang.text('deleteBuild'), () => {
@@ -226,7 +303,6 @@ export class BuildActions {
 
   resetModal() {
     const ed = this.ed;
-    const remove = this.deleteButton(this.builds.find((build) => build.id === ed.buildId));
     const fragment = document.createDocumentFragment();
     fragment.append(
       DOM({ style: 'splash-modal-scope-build-action' }),
@@ -237,7 +313,6 @@ export class BuildActions {
         Splash.hide();
         ed.reopen(0);
       }, { red: true }),
-      ...(remove ? [remove] : []),
       closeButton(),
     );
     Splash.show(fragment);

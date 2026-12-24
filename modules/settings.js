@@ -150,8 +150,7 @@ export class Settings {
 
     try {
       if (await this.ensureSettingsFile()) {
-        const data = await NativeAPI.fileSystem.promises.readFile(this.settingsFilePath, 'utf-8');
-        this.settings = { ...this.defaultSettings, ...JSON.parse(data) };
+        this.settings = { ...this.defaultSettings, ...(await this.loadSettingsFile()) };
         // Legacy-настройка из 2.15.x («Приоритет RadminVPN»): radmin-зеркало убрано
         // из pool-протокола, настройка не должна ничего влиять — значение из
         // старого launcher.cfg принудительно выключаем.
@@ -180,6 +179,47 @@ export class Settings {
     }
   }
 
+  static parseSettings(text) {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('launcher.cfg: not an object');
+    return data;
+  }
+
+  // launcher.cfg; если он повреждён — копия с прошлого удачного чтения (launcher.cfg.bak)
+  static async loadSettingsFile() {
+    const fs = NativeAPI.fileSystem.promises;
+    const backup = `${this.settingsFilePath}.bak`;
+    try {
+      const text = await fs.readFile(this.settingsFilePath, 'utf-8');
+      const data = this.parseSettings(text);
+      await fs.writeFile(backup, text, 'utf-8').catch(() => {});
+      return data;
+    } catch (error) {
+      try {
+        const data = this.parseSettings(await fs.readFile(backup, 'utf-8'));
+        console.warn('launcher.cfg не читается, настройки взяты из копии', error);
+        return data;
+      } catch {
+        throw error;
+      }
+    }
+  }
+
+  // Пишем рядом и подменяем файл целиком: оборванная запись не портит launcher.cfg.
+  // Синхронно — чтобы сохранения не обгоняли друг друга и успевали при закрытии окна.
+  static saveSettingsFile() {
+    const fs = NativeAPI.fileSystem;
+    const text = JSON.stringify(this.settings, null, 2);
+    const temp = `${this.settingsFilePath}.tmp`;
+    try {
+      fs.writeFileSync(temp, text, 'utf-8');
+      fs.renameSync(temp, this.settingsFilePath);
+    } catch {
+      // файл занят (антивирус, второй лаунчер) — пишем напрямую, как раньше
+      fs.writeFileSync(this.settingsFilePath, text, 'utf-8');
+    }
+  }
+
   static async WriteSettings() {
     if (!this.settingsFilePath || !NativeAPI.status) {
       App.error(Lang.text('settingsSaveError'));
@@ -187,7 +227,7 @@ export class Settings {
     }
 
     try {
-      await NativeAPI.fileSystem.promises.writeFile(this.settingsFilePath, JSON.stringify(this.settings, null, 2), 'utf-8');
+      this.saveSettingsFile();
     } catch (e) {
       App.error(Lang.text('settingsSaveFailed') + e);
     }
@@ -198,7 +238,7 @@ export class Settings {
       return;
     }
     try {
-      NativeAPI.fileSystem.writeFileSync(this.settingsFilePath, JSON.stringify(this.settings, null, 2), 'utf-8');
+      this.saveSettingsFile();
     } catch {}
   }
   

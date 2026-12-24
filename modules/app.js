@@ -765,6 +765,9 @@ export class App {
 
   static ShowCurrentView() {
     console.log('ShowCurrentView');
+    // Сокет переподключился раньше, чем App.init загрузил хранилище: экран покажет Api.init
+    // в конце старта, когда данные входа уже есть.
+    if (!App.storage?.data) return;
     if (App.storage.data.login && !App.isAuthPulseActiveSync()) {
       View.show('castle');
     } else {
@@ -1649,7 +1652,7 @@ export class App {
     );
     if (item.banner_url) {
       const toastOverlay =
-        type === 'report'
+        App.getNotificationVisualType(item) === 'report'
           ? 'linear-gradient(90deg, rgba(77, 8, 18, 0.92), rgba(100, 24, 22, 0.66))'
           : 'linear-gradient(90deg, rgba(1, 24, 30, 0.92), rgba(1, 24, 30, 0.68))';
       toast.style.backgroundImage = `${toastOverlay}, url("${item.banner_url}")`;

@@ -8,6 +8,7 @@ import { uiIcon } from './uiIcon.js';
 import { CastleFarm } from './castleFarm.js';
 import { ChatImages } from './chatImages.js';
 import { ChatFilter } from './chatFilter.js';
+import { BuildShare } from './build/share.js';
 
 // Общий чат замка.
 // У сообщения один id — chat_message.id из БД: его несут и живая рассылка
@@ -1063,13 +1064,13 @@ export class Chat {
           });
           text.append(link);
         } else {
-          text.append(ChatFilter.node(part));
+          text.append(...BuildShare.nodes(part, (plain) => ChatFilter.node(plain)));
         }
       }
       return text;
     }
     // мат-фильтр (игровая настройка use_badwords_filter): закрывается только показ, message.text не меняется
-    text.append(ChatFilter.node(message.text));
+    text.append(...BuildShare.nodes(message.text, (plain) => ChatFilter.node(plain)));
     return text;
   }
 

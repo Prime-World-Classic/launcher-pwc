@@ -11,6 +11,7 @@ const key = (heroId, buildId) => `${Number(heroId)}:${Number(buildId)}`;
 const READ_METHODS = new Set([
   'data', 'peek', 'inventory', 'get', 'my', 'target', 'sets', 'setsPopularity', 'addSetPopularity',
   'favouriteSet', 'heroData', 'heroAll', 'talentAll', 'talentHeroAll', 'heroAdminAll', 'battleConsumables',
+  'share', 'shared',
 ]);
 // правки поля, панели или галочек одного билда (buildId или id в данных)
 const BODY_METHODS = new Set([

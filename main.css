@@ -486,6 +486,141 @@ cdicon {
 .ui-icon-gear { -webkit-mask-image: url('icons/ui/gear.svg'); mask-image: url('icons/ui/gear.svg'); }
 .ui-icon-copy { -webkit-mask-image: url('icons/ui/copy.svg'); mask-image: url('icons/ui/copy.svg'); }
 
+/* Список действий с билдом под кнопкой меню (modules/build/menu.js) */
+.build-menu {
+  position: fixed;
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2vh;
+  box-sizing: border-box;
+  min-width: 29vh;
+  padding: 0.8vh;
+  border: 0.24vh solid rgb(208, 180, 96);
+  border-radius: 1.3vh;
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(30, 140, 156, 0.34), rgba(30, 140, 156, 0) 100%),
+    linear-gradient(180deg, rgba(9, 58, 68, 0.97), rgba(5, 34, 43, 0.98));
+  box-shadow:
+    0 0.9vh 2.6vh rgba(0, 0, 0, 0.58),
+    inset 0 0 0.9vh rgba(138, 194, 188, 0.16);
+  transform-origin: 50% 0;
+  animation: build-menu-in 0.14s ease-out;
+}
+
+@keyframes build-menu-in {
+  from { opacity: 0; transform: translateY(-0.7vh) scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-menu { animation: none; }
+}
+
+.build-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 1.2vh;
+  width: 100%;
+  min-height: 3.9vh;
+  margin: 0;
+  padding: 0.5vh 1.3vh;
+  border: 0;
+  border-radius: 0.8vh;
+  background: transparent;
+  color: rgb(252, 229, 188);
+  font: 1.72vh / 1.2 'DejaVuSans', sans-serif;
+  text-align: left;
+  text-shadow: 0 0.14vh 0.2vh rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  outline: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.build-menu-item:not(:disabled):is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, rgba(38, 146, 156, 0.62), rgba(38, 146, 156, 0.16));
+  color: rgb(255, 246, 222);
+}
+
+.build-menu-item:not(:disabled):active {
+  background: rgba(38, 146, 156, 0.75);
+}
+
+.build-menu-item:disabled {
+  opacity: 0.42;
+}
+
+.build-menu-item--red {
+  color: rgb(255, 158, 138);
+}
+
+.build-menu-item--red:not(:disabled):is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, rgba(150, 38, 26, 0.72), rgba(150, 38, 26, 0.18));
+  color: rgb(255, 214, 202);
+}
+
+.build-menu-icon {
+  flex: 0 0 2.1vh;
+  width: 2.1vh;
+  height: 2.1vh;
+  background: rgb(226, 184, 92);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+
+.build-menu-item--red .build-menu-icon {
+  background: currentColor;
+}
+
+.build-menu-icon--plus { -webkit-mask-image: url('icons/ui/plus.svg'); mask-image: url('icons/ui/plus.svg'); }
+.build-menu-icon--copy { -webkit-mask-image: url('icons/ui/copy.svg'); mask-image: url('icons/ui/copy.svg'); }
+.build-menu-icon--pencil { -webkit-mask-image: url('icons/ui/pencil.svg'); mask-image: url('icons/ui/pencil.svg'); }
+.build-menu-icon--share { -webkit-mask-image: url('icons/ui/share.svg'); mask-image: url('icons/ui/share.svg'); }
+.build-menu-icon--download { -webkit-mask-image: url('icons/ui/download.svg'); mask-image: url('icons/ui/download.svg'); }
+.build-menu-icon--reset { -webkit-mask-image: url('icons/ui/refresh.svg'); mask-image: url('icons/ui/refresh.svg'); }
+.build-menu-icon--trash { -webkit-mask-image: url('icons/ui/trash.svg'); mask-image: url('icons/ui/trash.svg'); }
+
+.build-menu-line {
+  height: 0.12vh;
+  margin: 0.45vh 1vh;
+  background: linear-gradient(90deg, rgba(208, 180, 96, 0), rgba(208, 180, 96, 0.55), rgba(208, 180, 96, 0));
+}
+
+/* список открыт — подсказка кнопки его не закрывает */
+.build-actions-view .build-action-item[aria-expanded='true'][data-tooltip]:hover::after {
+  display: none;
+}
+
+.build-code-value {
+  align-self: center;
+  padding: 0.9cqh 2.2cqh;
+  border: 0.14cqh solid rgba(208, 180, 96, 0.6);
+  border-radius: 0.9cqh;
+  background: rgba(3, 26, 33, 0.72);
+  color: rgb(255, 226, 150);
+  font: 700 2.5cqh / 1.2 'DejaVuSans', sans-serif;
+  letter-spacing: 0.16cqh;
+  user-select: text;
+}
+
+.build-code-link {
+  display: inline;
+  margin: 0;
+  padding: 0 0.45em;
+  border: 0;
+  border-radius: 0.4em;
+  background: rgba(208, 180, 96, 0.2);
+  box-shadow: inset 0 0 0 0.08em rgba(208, 180, 96, 0.62);
+  color: rgb(255, 226, 150);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.build-code-link:is(:hover, :focus-visible) {
+  background: rgba(208, 180, 96, 0.38);
+  color: rgb(255, 243, 208);
+  outline: none;
+}
+
 Shadow {
   color: #e967f5;
 }

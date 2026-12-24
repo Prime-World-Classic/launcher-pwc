@@ -1024,7 +1024,7 @@ export class View {
   static castleTotalCrystal = DOM({ tag: 'div', style: ['question-icon'] }, DOM({ style: 'quest-counter' }, ''));
 
   static setCss(name = 'content/style.css') {
-    const cssVersion = '20261223-hero-statue-1';
+    const cssVersion = '20261224-build-menu-1';
     const separator = name.includes('?') ? '&' : '?';
     const href = `${name}${separator}v=${cssVersion}`;
     // Каждый показ замка звал setCss заново и плодил одинаковые <link>: после
@@ -2089,7 +2089,7 @@ export class View {
                                 
                                 await App.api.request(App.CURRENT_MM,'inviteParty',{id:item.id,mode:CastleNAVBAR.mode});
                                 
-                                App.notify(`Приглашение отправлено игроку ${item.nickname}`,1000);
+                                App.notify(Lang.text('partyInviteSent').replace('{name}', () => item.nickname), 1000);
                                 
                                 // Splash.hide();
                                 
