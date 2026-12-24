@@ -9,6 +9,7 @@ import { CastleFarm } from './castleFarm.js';
 import { ChatImages } from './chatImages.js';
 import { ChatFilter } from './chatFilter.js';
 import { BuildShare } from './build/share.js';
+import { onlyBuildCode } from './build/code.js';
 
 // Общий чат замка.
 // У сообщения один id — chat_message.id из БД: его несут и живая рассылка
@@ -1184,7 +1185,10 @@ export class Chat {
           'click',
           (event) => {
             if (event.target.closest('a, button')) return;
-            Chat.startReply(message.id);
+            // сообщение — один код билда: клик в любом месте открывает билд (ответить — через «⋯»)
+            const code = onlyBuildCode(message.text);
+            if (code) BuildShare.open(code);
+            else Chat.startReply(message.id);
           },
         ],
       },
@@ -1731,6 +1735,24 @@ export class Chat {
       }
     } catch (error) {
       Chat.showError(error);
+    } finally {
+      Chat.sending = false;
+    }
+  }
+
+  // Отправить готовый текст (код билда), не трогая то, что игрок уже набрал
+  static async sendText(text, tab = 'all') {
+    if (Chat.sending) throw Lang.text('chatPending');
+    const { reply } = Chat;
+    const draft = Chat.field.value;
+    Chat.sending = true;
+    try {
+      Chat.reply = null;
+      const sent = tab === 'team' ? Chat.submitTeam(text, '') : Chat.submitNew(text, '');
+      Chat.reply = reply;
+      Chat.field.value = draft;
+      Chat.updateCompose();
+      await sent;
     } finally {
       Chat.sending = false;
     }

@@ -192,11 +192,25 @@ export class BuildActions {
     const ed = this.ed;
     try {
       await ed.sync?.idle();
-      const { code, text } = await BuildShare.create(ed.buildId);
+      const code = await BuildShare.create(ed.buildId);
       if (!ed.alive) return;
       const copy = modalButton(Lang.text('buildCodeCopy'), async () => {
-        await Chat.copyText(text);
+        await Chat.copyText(code);
         copy.textContent = Lang.text('buildCodeCopied');
+      });
+      const target = BuildShare.chatTarget;
+      const send = modalButton(Lang.text({ all: 'buildCodeSendAll', team: 'buildCodeSendTeam', lobby: 'buildCodeSendLobby' }[target]), async () => {
+        if (send.disabled) return;
+        send.disabled = true;
+        try {
+          await BuildShare.send(code, target);
+          if (send.isConnected) Splash.hide();
+          App.notify(Lang.text('buildCodeSent'), 1500);
+        } catch (error) {
+          App.error(error);
+        } finally {
+          send.disabled = false;
+        }
       });
       const fragment = document.createDocumentFragment();
       fragment.append(
@@ -204,6 +218,7 @@ export class BuildActions {
         modalTitle(),
         DOM({ style: 'splash-text' }, Lang.text('buildCodeHint')),
         DOM({ style: 'build-code-value' }, code),
+        send,
         copy,
         closeButton(),
       );
@@ -215,7 +230,7 @@ export class BuildActions {
 
   // Открыть билд по коду: годится и всё сообщение из чата целиком
   codeModal() {
-    const input = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: 'PW-XXXXXXXX' });
+    const input = DOM({ id: 'build-create-input', domaudio: domAudioPresets.defaultInput, tag: 'input', placeholder: 'PW-…' });
     const open = async () => {
       const code = findBuildCode(input.value);
       if (!code) return App.error(Lang.text('buildCodeInvalid'));

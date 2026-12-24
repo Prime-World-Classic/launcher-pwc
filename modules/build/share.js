@@ -4,17 +4,28 @@ import { App } from '../app.js';
 import { DOM } from '../dom.js';
 import { Lang } from '../lang.js';
 import { Window } from '../window.js';
-import { splitBuildCodes } from './code.js';
+import { Chat } from '../chat.js';
+import { MM } from '../mm.js';
+import { buildCodeWithHero, sameHeroName, splitBuildCodes } from './code.js';
 
 export class BuildShare {
   static opening = false;
 
-  // { code: 'PW-…', text: 'Герой, билд PW-…' } — text копируется целиком: в чате видно, чей это герой
+  // 'PW-Герой-XXXXXXXX'
   static async create(buildId) {
     const { code, heroId } = await App.api.request('build', 'share', { id: buildId });
-    const full = `PW-${code}`;
-    const hero = Lang.text(`hero_${heroId}_name`);
-    return { code: full, text: Lang.text('buildCodeMessage').replace('{hero}', () => hero).replace('{code}', () => full) };
+    return buildCodeWithHero(`PW-${code}`, Lang.text(`hero_${heroId}_name`));
+  }
+
+  // Куда уйдёт код: чат тамбура, а в замке — открытая вкладка чата
+  static get chatTarget() {
+    if (MM.isInTambur) return 'lobby';
+    return Chat.tab === 'team' ? 'team' : 'all';
+  }
+
+  static async send(code, target) {
+    if (target === 'lobby') return App.api.request(App.CURRENT_MM, 'chat', { id: MM.id, message: code });
+    return Chat.sendText(code, target);
   }
 
   // true — окно билда открыто
@@ -33,17 +44,29 @@ export class BuildShare {
     }
   }
 
-  static link(code) {
+  // Имя из кода — на языке игрока. Не герой (вписали руками что угодно) — '': в чат мимо мат-фильтра не попадёт
+  static heroName(name) {
+    if (!name) return '';
+    for (const { word } of Object.values(Lang.list)) {
+      for (const key in word) {
+        if (/^hero_\d+_name$/.test(key) && sameHeroName(word[key], name)) return Lang.text(key);
+      }
+    }
+    return '';
+  }
+
+  static link(code, hero = '') {
     const open = (event) => {
       event.preventDefault();
       event.stopPropagation();
       BuildShare.open(code);
     };
-    return DOM({ tag: 'button', type: 'button', style: 'build-code-link', title: Lang.text('buildCodeOpenTip'), event: ['click', open] }, code);
+    return DOM({ tag: 'button', type: 'button', style: 'build-code-link', title: Lang.text('buildCodeOpenTip'), event: ['click', open] },
+      buildCodeWithHero(code, BuildShare.heroName(hero)));
   }
 
   // Узлы для сообщения чата: коды — кнопками, остальной текст — через plain
   static nodes(text, plain) {
-    return splitBuildCodes(text).map((part) => (part.code ? BuildShare.link(part.code) : plain(part.text)));
+    return splitBuildCodes(text).map((part) => (part.code ? BuildShare.link(part.code, part.hero) : plain(part.text)));
   }
 }

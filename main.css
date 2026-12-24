@@ -597,8 +597,11 @@ cdicon {
   border-radius: 0.9cqh;
   background: rgba(3, 26, 33, 0.72);
   color: rgb(255, 226, 150);
-  font: 700 2.5cqh / 1.2 'DejaVuSans', sans-serif;
-  letter-spacing: 0.16cqh;
+  font: 700 2cqh / 1.25 'DejaVuSans', sans-serif;
+  letter-spacing: 0.06cqh;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   user-select: text;
 }
 
