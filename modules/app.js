@@ -820,10 +820,6 @@ export class App {
     return App.isAuthPulseActive(App.readAuthPulseFromStorage());
   }
 
-  static buildAuthPulseMessage(pulse) {
-    return SessionPulse.buildMessage(pulse, (key) => Lang.text(key));
-  }
-
   static parseSignalMinutes(text) {
     return SessionPulse.parseSignalMinutes(text);
   }
@@ -3044,19 +3040,7 @@ export class App {
       App.passwordLoginPending = false;
     }
 
-    const activePulse = await App.syncAuthPulse();
-    if (App.isAuthPulseActive(activePulse)) {
-      const ownerLogin = `${activePulse?.ownerLogin || ''}`.trim().toLowerCase();
-      const ownerId = Number(activePulse?.ownerId || 0);
-      const hasOwnerMeta = !!ownerLogin || ownerId > 0;
-      const enteredLogin = `${login.value || ''}`.trim().toLowerCase();
-      if (!hasOwnerMeta || (ownerLogin && enteredLogin && ownerLogin === enteredLogin)) {
-        await App.writeAuthPulse(null);
-      } else {
-        return App.error(App.buildAuthPulseMessage(activePulse));
-      }
-    }
-
+    // Сервер вход разрешил — локальная запись о блокировке устарела, чья бы она ни была.
     await App.writeAuthPulse(null);
 
     if (pcConsent) PcConsent.remember(login.value); // сервер принял вход с согласием
