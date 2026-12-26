@@ -1349,7 +1349,7 @@ const CASTLE_PAGES = {
     // выкл — нет ни слоя осадков, ни затемнения света/усиления ветра под погодой
     { type: 'setting', id: 'weather', label: 'weather', get: () => S().weather !== false, set: (on) => (S().weather = on) },
     { type: 'note', label: 'advNoteWeather' },
-    // зиму включает админ для всех (CastleWinter.server), здесь игрок выключает её у себя
+    // сезоны меняются по календарю, зиму включает админ (CastleWinter); здесь игрок выключает их у себя
     {
       type: 'setting',
       id: 'castleWinter',

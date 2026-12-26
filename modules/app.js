@@ -460,10 +460,12 @@ export class App {
     // Castle.weather.setMode('rain'), вернуть расписание — Castle.weather.clearOverride()
     const weatherParam = params.get('previewWeather');
     if (weatherParam) Castle.weather.setMode(weatherParam);
-    // ?previewWinter=1|0 — зима в замке (CastleWinter) без флага админа
+    // ?previewWinter=1|0 — зима в замке (CastleWinter) без флага админа;
+    // ?previewSeason=spring|summer|autumn|winter|off — любой сезон
     const winterParam = params.get('previewWinter');
+    const seasonParam = params.get('previewSeason') ?? (winterParam === null ? null : winterParam !== '0' ? 'winter' : 'off');
     // динамический импорт: статический из app.js меняет порядок модулей в цикле app ↔ settings
-    if (winterParam !== null) (await import('./castleWinter.js')).CastleWinter.override = winterParam !== '0';
+    if (seasonParam !== null) (await import('./castleWinter.js')).CastleWinter.override = seasonParam === 'off' ? '' : seasonParam;
     // ?previewStatue=<id героя> — статуя героя без бэкенда (0 — не досталась)
     const statueParam = params.get('previewStatue');
     if (statueParam !== null) {
@@ -577,7 +579,7 @@ export class App {
     available[0].enabled = false;
     available[12].enabled = false;
     const requestedTab = new URLSearchParams(window.location.search).get('previewFairTab');
-    const previewTab = ['frame', 'skin', 'flag', 'loadscreen'].includes(requestedTab) ? requestedTab : 'all';
+    const previewTab = ['frame', 'skin', 'flag', 'loadscreen', 'pet', 'collection'].includes(requestedTab) ? requestedTab : 'all';
     await Window.show('previewFair', 'shop', previewTab, {
       available, purchased, topHero: { heroId: 1, skinId: 1, frameId: 1 },
     });

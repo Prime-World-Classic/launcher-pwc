@@ -31,13 +31,17 @@ import { AstraOutfit } from './astra/astraOutfit.js';
 //   В бой уходит только номер: user.cfg `setvar praise_id = <номер>` -> CmdPraise (amount), а текст каждый клиент
 //   берёт из praises.txt («<номер>\t<текст>», пишет syncFairGameFiles) — PW_Game AdventureScreen::OnPraise.
 // - Стили интерфейса (6) — следующим шагом.
+// - Питомцы (8) — бесплатны, в базе товаров их нет: список PETS здесь, выбор — поле pet в fairSelected / fairSelect.
+//   Питомца в бой передаёт бэкенд (pw-api battlePet.js), файлы игры для него не пишутся. Бэкенд без поля pet — раздел скрыт.
 // Выбор экрана и похвалы хранится на аккаунте (pw-api shop.fairSelected / shop.fairSelect, таблица
 // user_fair_select): раньше он жил только в localStorage профиля лаунчера, и в другом лаунчере (Steam,
 // другой ПК) игра получала стандартные экран и похвалу. localStorage (fair_local_v2) — зеркало на случай
 // старого бэкенда или сбоя сети; выбор, сделанный до переноса, уходит на сервер при первом чтении.
 
 // 7 — «Отдел Астры» (наряды компаньона; купить = подарить, astraGift.js), externalId = номер образа (n в astraOutfit.js)
-const CAT = { flag: 1, frame: 2, skin: 3, loadscreen: 4, praise: 5, astra: 7 };
+const CAT = { flag: 1, frame: 2, skin: 3, loadscreen: 4, praise: 5, astra: 7, pet: 8 };
+// persistentId питомцев в данных игры (Items/Consumables/Pet_*.ARCT.xdb), картинки — content/img/fair/pets
+const PETS = ['Pet_Cat', 'Pet_Dog', 'Pet_Duck', 'Pet_Horse', 'Pet_Pig', 'Pet_Tiger'];
 // с какого числа побед на герое показывается каждый из 4 вариантов рамки (бэкенд: mm.model.js getFrameTypeFromVictoryCount, «>= 25» и т. д.)
 const FRAME_WINS = [25, 50, 75, 100];
 
@@ -55,12 +59,13 @@ const CATEGORIES = [
     notes: ['fairNoteLoadscreenPreview', 'fairNoteLoadscreenRotation'],
   },
   { id: 'praise', categoryId: CAT.praise, label: 'fairCatPraises', single: 'fairItemPraise', hint: 'fairHintPraises' },
+  { id: 'pet', categoryId: CAT.pet, label: 'fairCatPets', single: 'fairItemPet', hint: 'fairHintPets' },
   // «Бот Астра» — последним, перед «Коллекцией» (тестер 17.12)
   { id: 'astra', categoryId: CAT.astra, label: 'fairCatAstra', single: 'fairItemAstra', hint: 'fairHintAstra' },
 ];
 
 // категории, выбор в которых хранит лаунчер
-const LOCAL_CATEGORIES = [CAT.loadscreen, CAT.praise];
+const LOCAL_CATEGORIES = [CAT.loadscreen, CAT.praise, CAT.pet];
 
 // Что этот лончер умеет рисовать — ЕДИНСТВЕННЫЙ рубильник категории: вкладка
 // категории в CATEGORIES (или LOCAL_CATEGORIES) = она открыта, убрал вкладку =
@@ -71,7 +76,7 @@ const LOCAL_CATEGORIES = [CAT.loadscreen, CAT.praise];
 // проверяет). Окна «Магазин»/«Коллекция» (window.js) список не шлют: на
 // неизвестной категории Shop.getIcon даёт App.error('Некорректный categoryId N')
 // и пустую иконку.
-const OPEN_CATEGORIES = Array.from(new Set([...CATEGORIES.map((cat) => cat.categoryId), ...LOCAL_CATEGORIES]));
+const OPEN_CATEGORIES = Array.from(new Set([...CATEGORIES.map((cat) => cat.categoryId), ...LOCAL_CATEGORIES])).filter((id) => id !== CAT.pet); // питомцев бэкенд товарами не присылает
 
 // allCategories — мост к бэкенду без поддержки categories (там «всё или LEGACY»)
 const SHOP_SCOPE = { allCategories: true, categories: OPEN_CATEGORIES };
@@ -106,7 +111,7 @@ function loadLocalState() {
       }
       saveLocalState({ selected, userId: Number(state.userId) || 0 });
     }
-    return { selected, userId: Number(state.userId) || 0 };
+    return { selected, userId: Number(state.userId) || 0, ...(state.pets ? { pets: true } : {}) };
   } catch {
     return { selected: {}, userId: 0 };
   }
@@ -145,11 +150,18 @@ export function selectionFromServer(response, userId = 0) {
   if (loadscreens.length) selected[CAT.loadscreen] = loadscreens;
   const praise = Math.trunc(Number(response?.praise) || 0);
   if (praise > 0) selected[CAT.praise] = String(praise);
-  return { selected, userId };
+  // pets — бэкенд умеет хранить питомца
+  const pets = typeof response?.pet === 'string';
+  if (pets && PETS.includes(response.pet)) selected[CAT.pet] = response.pet;
+  return { selected, userId, ...(pets ? { pets } : {}) };
 }
 
 export function selectionToServer(state) {
-  return { loadscreens: loadscreenRotation(state), praise: Math.max(0, Math.trunc(Number(state.selected[CAT.praise]) || 0)) };
+  return {
+    loadscreens: loadscreenRotation(state),
+    praise: Math.max(0, Math.trunc(Number(state.selected[CAT.praise]) || 0)),
+    ...(state.pets ? { pet: state.selected[CAT.pet] || '' } : {}),
+  };
 }
 
 const hasSelection = (state) => selectionToServer(state).loadscreens.length > 0 || selectionToServer(state).praise > 0;
@@ -185,6 +197,7 @@ async function storeSelection(state) {
       const response = await App.api.request('shop', 'fairSelect', selectionToServer(state));
       const saved = selectionFromServer(response, userId);
       state.selected = saved.selected;
+      state.pets = saved.pets;
     } catch (e) {
       if (!isUnsupported(e)) throw e;
       serverSelectionUnsupported = true;
@@ -255,6 +268,7 @@ function heroOf(item) {
 
 function itemName(item) {
   if (item.categoryId === CAT.astra) return AstraOutfit.name(AstraOutfit.fromExternal(item.externalId));
+  if (item.categoryId === CAT.pet) return Lang.text(`pet_${item.externalId}_name`);
   if (item.categoryId === CAT.loadscreen || item.categoryId === CAT.praise) {
     return Lang.text(`${item.categoryId === CAT.loadscreen ? 'loadscreen' : 'praise'}_${item.externalId}_name`);
   }
@@ -330,6 +344,12 @@ function itemPicture(item, ctx) {
       pic.style.backgroundImage = `url("${AstraOutfit.icon(AstraOutfit.fromExternal(item.externalId))}"), radial-gradient(circle at 50% 40%, rgba(183, 155, 255, .45), rgba(42, 22, 96, .6) 72%)`;
       return DOM({ style: 'fair-iconrow' }, pic);
     }
+    case CAT.pet: {
+      const pet = DOM({ style: 'fair-pet' });
+      if (item.id == 0) pet.classList.add('is-empty');
+      else pet.style.backgroundImage = `url("content/img/fair/pets/${item.externalId}.webp")`;
+      return DOM({ style: 'fair-iconrow' }, pet);
+    }
     case CAT.praise:
       return DOM({ style: 'fair-praise' }, DOM({ style: 'fair-praise-text' }, item.id == 0 ? Lang.text('fairPraiseDefaultText') : praiseText(item)));
   }
@@ -344,7 +364,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
 
   View.castleCrystalContainer?.classList.remove('crystal-container-anim');
 
-  const ctx = { topHero: { heroId: 1, skinId: 1, frameId: 0 }, available: [], purchased: [], local: { selected: {} } };
+  const ctx = { topHero: { heroId: 1, skinId: 1, frameId: 0 }, available: [], purchased: [], local: { selected: {}, ...(previewData ? { pets: true } : {}) } };
 
   const user = currentUserId();
   const [available, purchased, topHero, local] = previewData ? [previewData.available, previewData.purchased, previewData.topHero, null] : await Promise.all([
@@ -368,9 +388,12 @@ export async function fair(tab = null, { previewData = null } = {}) {
     (ready && saleOutfit(item) && !ownsOutfit(ctx.purchased, asOutfit(item))));
   if (ready && !previewData) AstraOutfit.replaceOwned(ctx.purchased);
 
+  const categories = CATEGORIES.filter((cat) => cat.id !== 'pet' || ctx.local.pets);
   for (const categoryId of LOCAL_CATEGORIES) {
-    // стандартный экран / похвала — всегда в коллекции
+    if (categoryId === CAT.pet && !ctx.local.pets) continue;
+    // стандартный экран / похвала / «без питомца» — всегда в коллекции
     ctx.purchased.push({ id: 0, categoryId, externalId: 'default', local: true });
+    if (categoryId === CAT.pet) for (const pet of PETS) ctx.purchased.push({ id: pet, categoryId, externalId: pet, local: true });
   }
 
   let initialTimeLeft = 3600000;
@@ -462,7 +485,10 @@ export async function fair(tab = null, { previewData = null } = {}) {
   const itemsOfTab = (id = shownTab) => {
     if (isCollectionTab(id)) return ctx.purchased.slice();
     const forSale = ctx.available.filter((item) => item.enabled);
-    if (id === 'all') return forSale;
+    // питомцы бесплатны и всегда в ассортименте
+    const pets = ctx.purchased.filter((item) => item.categoryId === CAT.pet);
+    if (id === 'pet') return pets;
+    if (id === 'all') return [...forSale, ...pets.filter((item) => item.id != 0)];
     const cat = CATEGORIES.find((c) => c.id === id);
     return forSale.filter((item) => item.categoryId === cat.categoryId);
   };
@@ -514,6 +540,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
   const badge = (item) => {
     if (owns(item) && isEquipped(item)) return DOM({ style: ['fair-badge', 'is-equipped'] }, Lang.text(inRotation(item) ? 'fairInRotation' : 'shop_in_use'));
     if (isCollectionTab(shownTab)) return DOM();
+    if (item.categoryId === CAT.pet) return item.id == 0 ? DOM() : DOM({ style: ['fair-badge', 'is-owned'] }, Lang.text('fairFree'));
     if (isOwned(item)) return DOM({ style: ['fair-badge', 'is-owned'] }, Lang.text('fairOwned'));
     if (item.isNew) return DOM({ style: ['fair-badge', 'is-new'] }, Lang.text('fairNew'));
     return DOM();
@@ -648,7 +675,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
 
     if (isCollectionTab(shownTab) || shownTab === 'all') {
       // Collection and full assortment retain the same category grouping.
-      for (const cat of CATEGORIES) {
+      for (const cat of categories) {
         const own = items.filter((item) => item.categoryId === cat.categoryId);
         if (sortMode === 'default') own.sort((a, b) => Number(b.id == 0) - Number(a.id == 0)); // стандартный — первым
         if (!own.length) continue;
@@ -915,15 +942,15 @@ export async function fair(tab = null, { previewData = null } = {}) {
   };
 
   const counter = (id) => {
-    if (isCollectionTab(id)) return ctx.purchased.filter((item) => item.id != 0).length;
-    return itemsOfTab(id).length;
+    if (isCollectionTab(id)) return ctx.purchased.filter((item) => item.id != 0 && !item.local).length;
+    return itemsOfTab(id).filter((item) => item.id != 0).length;
   };
 
   const refreshSidebar = () => {
     for (const [id, el] of tabButtons) el.querySelector('.fair-count').innerText = String(counter(id));
   };
 
-  for (const tabDesc of [{ id: 'all', label: 'fairCatAll' }, ...CATEGORIES, { id: 'collection', label: 'shop_collection' }]) {
+  for (const tabDesc of [{ id: 'all', label: 'fairCatAll' }, ...categories, { id: 'collection', label: 'shop_collection' }]) {
     const el = DOM(
       {
         domaudio: domAudioPresets.bigButton,
@@ -988,7 +1015,7 @@ export async function fair(tab = null, { previewData = null } = {}) {
     for (const control of root.querySelectorAll('.fair-price')) control.setAttribute('aria-disabled', 'true');
   }
 
-  show(shownTab === 'all' || shownTab === 'collection' || CATEGORIES.some((c) => c.id === shownTab) ? shownTab : 'all');
+  show(shownTab === 'all' || shownTab === 'collection' || categories.some((c) => c.id === shownTab) ? shownTab : 'all');
   return root;
 }
 

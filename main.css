@@ -17848,6 +17848,23 @@ body:has(> * > #wcastle-call)::before {
 }
 .fair-detail-pic .fair-astra, .fair-splash-item .fair-astra { width: 16cqh; height: 16cqh; }
 
+.fair-pet {
+  width: 12cqh;
+  height: 12cqh;
+  margin-bottom: 0.6cqh;
+  background: center / contain no-repeat;
+}
+.fair-pet.is-empty {
+  box-sizing: border-box;
+  width: 8.4cqh;
+  height: 8.4cqh;
+  margin-bottom: 2.4cqh;
+  margin-top: 1.8cqh;
+  border: 0.2cqh dashed rgba(158, 155, 104, 0.8);
+  border-radius: 50%;
+}
+.fair-detail-pic .fair-pet:not(.is-empty) { width: 14cqh; height: 14cqh; }
+
 .fair-praise {
   display: flex;
   align-items: center;

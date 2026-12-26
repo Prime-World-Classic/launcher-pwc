@@ -2300,7 +2300,7 @@ export class Castle {
     Castle.sceneBuildings = scene.sceneBuildings;
     Castle.sceneTextures = scene.sceneTextures;
     Castle.sceneTextureNames = scene.sceneTextureNames;
-    Castle.sceneWinter = scene.winter;
+    Castle.sceneSeason = scene.season;
     Castle.sceneTextureAvg = scene.sceneTextureAvg;
     Castle.sceneShaders = scene.sceneShaders;
     Castle.debugObjects = scene.debugObjects;
@@ -2586,9 +2586,9 @@ export class Castle {
 
     scene.sceneTextures = new Array(texNames.length);
     scene.sceneTextureAvg = new Array(texNames.length);
-    // имена — для смены зимы на лету (CastleWinter.sync); зима выбирается на всю загрузку сразу
+    // имена — для смены сезона на лету (CastleWinter.sync); сезон выбирается на всю загрузку сразу
     scene.sceneTextureNames = texNames;
-    scene.winter = CastleWinter.active();
+    scene.season = CastleWinter.season();
     scene.sceneShaders = new Array(shaderNames.length);
 
     const [vsText, fsText, ...definesTexts] = await Promise.all([
@@ -2601,7 +2601,7 @@ export class Castle {
     const shadersReady = Castle.compileSceneShaders(scene, shaderNames, definesTexts, vsText, fsText, budget, animShaderNames);
 
     const texturesReady = forEachLimited(texNames, 8, async (name, i) => {
-      let image = await PreloadImages.loadAsync(CastleWinter.url(name, scene.winter));
+      let image = await PreloadImages.loadAsync(CastleWinter.url(name, scene.season));
       // Распаковать картинку заранее, вне главного потока, — иначе её распакует texImage2D. Не image.decode():
       // он ждёт отрисовки кадра и в свёрнутом окне не завершается. Параметры — как у texImage2D по умолчанию.
       try {
