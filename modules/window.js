@@ -8,6 +8,7 @@ import { App } from './app.js';
 import { NativeAPI } from './nativeApi.js';
 import { Castle } from './castle.js';
 import { CastleCinematic } from './castleCinematic.js';
+import { CastleWinter } from './castleWinter.js';
 import { Settings } from './settings.js';
 import { Sound } from './sound.js';
 import { Splash } from './splash.js';
@@ -1822,6 +1823,26 @@ export class Window {
       );
     };
 
+    // Просмотр любого сезона только в этом лаунчере, до перезапуска: весна, лето и осень идут по
+    // календарю, а включённая зима их перекрывает — иначе до нужного месяца их не увидеть.
+    const seasonSelect = DOM(
+      {
+        tag: 'select',
+        domaudio: domAudioPresets.defaultSelect,
+        style: 'admin-news-input',
+        event: ['change', (e) => CastleWinter.setPreview(e.target.value)],
+      },
+      ...[
+        ['auto', 'как у игроков'],
+        ['spring', 'весна'],
+        ['summer', 'лето'],
+        ['autumn', 'осень'],
+        ['winter', 'зима'],
+        ['off', 'обычный замок'],
+      ].map(([value, title]) => DOM({ tag: 'option', value }, title)),
+    );
+    seasonSelect.value = CastleWinter.preview();
+
     return DOM(
       { id: 'wcastle-menu' },
       DOM({ style: 'title-modal' }, DOM({ style: 'title-modal-text' }, 'Замок')),
@@ -1829,10 +1850,12 @@ export class Window {
         { style: 'castle-menu-items' },
         makeToggle('main', 'основа'),
         makeToggle('test', 'тест'),
+        DOM({ style: 'castle-menu-text' }, 'Посмотреть сезон (только у себя, до перезапуска):'),
+        seasonSelect,
         DOM(
           { style: 'castle-menu-text' },
           loaded
-            ? 'Снег у замков Адорнии и Доктов. Основа — лаунчер игроков, тест — лаунчер тестеров. Игрок может выключить зиму у себя: настройки замка → «Зима в замке».'
+            ? 'Основа — лаунчер игроков, тест — лаунчер тестеров. Весна, лето и осень включаются сами по календарю, включённая зима их перекрывает. Игрок может выключить сезоны у себя: настройки замка → «Времена года в замке».'
             : 'Бэкенд ещё не обновлён (нет раздельной зимы для основы и теста) — нужен деплой pw-api.',
         ),
         DOM(

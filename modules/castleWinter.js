@@ -78,15 +78,16 @@ export class CastleWinter {
   // флаг админа (пуш CastleWinter); до первого пуша — выкл
   static server = false;
 
-  // стенд ?previewSeason / ?previewWinter: сезон ('' — обычный замок) поверх флага админа и календаря
+  // просмотр (админ-панель → «Замок», стенд ?previewSeason / ?previewWinter): сезон ('' — обычный
+  // замок) поверх галочки игрока, флага админа и календаря; null — нет, живёт до перезапуска
   static override = null;
 
   static reloading = false;
 
   // сезон замка: 'winter' | 'spring' | 'summer' | 'autumn' | '' (обычные текстуры)
   static season(date = new Date()) {
-    if (Settings.settings.castleWinter === false) return '';
     if (CastleWinter.override !== null) return CastleWinter.override;
+    if (Settings.settings.castleWinter === false) return '';
     if (CastleWinter.server) return 'winter';
     const season = CastleWeather.season(date);
     return season === 'winter' ? '' : season;
@@ -104,6 +105,16 @@ export class CastleWinter {
   static setServer(on) {
     CastleWinter.server = Boolean(on);
     CastleWinter.sync();
+  }
+
+  // Просмотр сезона только у себя: 'auto' — как у игроков, 'off' — обычный замок, иначе имя сезона.
+  static setPreview(value) {
+    CastleWinter.override = value === 'auto' ? null : value === 'off' ? '' : value;
+    return CastleWinter.sync();
+  }
+
+  static preview() {
+    return CastleWinter.override === null ? 'auto' : CastleWinter.override || 'off';
   }
 
   // Привести текстуры текущей сцены к нужному виду (после пуша, галочки или стенда).
