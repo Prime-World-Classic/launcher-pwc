@@ -103,6 +103,13 @@ export class BuildEditor {
       },
       // базовый стат как в бою: с постоянными прибавками талантов (sBase…/rBase… в формулах)
       baseStat: (key) => ed.engine?.base(key) ?? 0,
+      get heroLevel() {
+        return ed.engine?.level ?? 0;
+      },
+      // боевой режим: уровень героя известен — в подсказке готовое число, без «+N за уровень»
+      get levelKnown() {
+        return !!ed.combat;
+      },
       get profileStats() {
         return ed.engine?.profile || {};
       },

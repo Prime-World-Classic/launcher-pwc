@@ -9,6 +9,7 @@
 //   nativeTerrain()            «на родной земле» (переключатель лаунчера)
 //   isMale()
 //   talents()                  [{ id, refineRate }] талантов билда (переменные героя sender.vX)
+//   levelNotes                 true — величины от уровня героя: число на 1 уровне и прибавка за следующий
 //   cooldownHero               герой для формулы отката, если она видит больше талантов, чем текст
 // state — { refineRate, level (ряд таланта, 0…5), bought, inBuild (талант стоит в билде — для наборов) }
 
@@ -21,6 +22,13 @@ const ABILITYFLAGS_SPENDLIFE = 16384;
 const RARITY_INDEX = { Class: 0, class: 0, ordinary: 1, good: 2, excellent: 3, magnificent: 4, exclusive: 5, outstanding: 6 };
 const EXTRA_REFS = /\b(?:talconst|talconstNoCheck|stalconst|tal|getTalentRefineRate)\s*\(\s*"([^"]+)"/g;
 const MAX_DEPTH = 24;
+const HERO_LEVEL = /\b[sr]NaftaLevel\b/;
+// Значение константы вместе с тем, что стоит за ним до места прибавки: закрытие стиля, значок, существительное
+const LEVEL_VALUE = new RegExp(
+  '<value=talent\\.const\\.(\\w+)([^>]*)>(\\s*</style>(?:\\s*<image:[^>]*>)*(?:\\s*</atom>)?'
+  + '(?:\\s*(?:регенерации Здоровья|Здоровья|урона|Health regeneration|Health|damage)(?![а-яёa-z]))?)', 'gi');
+// такая пометка в текстах игры лишняя, когда прибавка за уровень написана числом
+const LEVEL_NOTE = /\s*\((?:от уровня героя|based on hero level)\)/gi;
 
 // Макросы UIRoot со значком «рекомендуемый стат» для статов с галочкой в лаунчере
 const RECOMMEND_MACROS = {
@@ -173,6 +181,7 @@ export class TalentTooltip {
   }
 
   heroCall(name, args) {
+    if (name === 'NaftaLevel' && this.levelOverride !== undefined) return this.levelOverride;
     switch (name) {
       case 'IsRecommended':
         return !!this.hero.isRecommended(args[0]);
@@ -273,6 +282,60 @@ export class TalentTooltip {
     return this.evaluate(talent, refineRate, formula);
   }
 
+  // TT_Castle_X — «подпорка» старого замка: та же величина, но сумма статов обрезана до 300.
+  // Статы билда в лаунчере боевые, поэтому берём константу, которую показывает бой: X_TT или X.
+  battleConstant(name) {
+    if (!name.startsWith('TT_Castle_')) return name;
+    const battle = name.slice('TT_Castle_'.length);
+    const known = (id) => !!(this.talent.consts[id] || ClientData.globals?.consts?.[id]);
+    return [`${battle}_TT`, battle].find(known) || name;
+  }
+
+  // --- Величины от уровня героя ---------------------------------------------------------
+
+  atLevel(level, formula) {
+    const previous = this.levelOverride;
+    this.levelOverride = level;
+    try {
+      return this.evaluate(this.talent, this.state.refineRate, formula);
+    } finally {
+      this.levelOverride = previous;
+    }
+  }
+
+  // Прибавка за каждый следующий уровень героя, если сама формула растёт с уровнем ровно; иначе 0
+  levelStep(formula) {
+    if (!this.hero.levelNotes || !formula || !HERO_LEVEL.test(formula.src)) return 0;
+    const first = this.atLevel(1, formula);
+    const step = this.atLevel(2, formula) - first;
+    const average = (this.atLevel(36, formula) - first) / 35;
+    return step > 0 && Math.abs(step - average) < 0.01 ? step : 0;
+  }
+
+  // «311 Здоровья (+11.1 за каждый следующий уровень героя)»: в замке уровень героя неизвестен,
+  // а бой начинается с 1-го. Обработанное значение — talent.level1.X, второй проход его не тронет.
+  markLevels(text) {
+    if (!text || !this.hero.levelNotes) return text;
+    const marked = text.replace(LEVEL_VALUE, (match, name, params, tail) => {
+      const step = this.levelStep(this.talent.consts[name]);
+      if (!step) return match;
+      const plus = `<style:TT_MARK>+${formatValue(step, '1.1')}</style>`;
+      const note = this.lang === 'ru' ? `${plus} за каждый следующий уровень героя` : `${plus} for each subsequent hero level`;
+      return `<value=talent.level1.${name}${params}>${tail} (${note})`;
+    });
+    return marked === text ? text : marked.replace(LEVEL_NOTE, '');
+  }
+
+  // цена применения стоит в шапке — прибавку пишем строкой в описании
+  manaLevelNote() {
+    const step = this.levelStep(this.talent.manaCost);
+    if (!step) return '';
+    const plus = `<style:TT_MARK>${formatValue(step, '1.1')}</style>`;
+    return this.lang === 'ru'
+      ? `<br>Расход Энергии увеличивается на ${plus} за каждый следующий уровень героя.`
+      : `<br>Energy cost increases by ${plus} for each subsequent hero level.`;
+  }
+
   condition(name) {
     const formula = this.talent.conds[name] || ClientData.globals?.conds?.[name] || FALLBACK_CONDS[name];
     if (!formula) return null;
@@ -347,14 +410,15 @@ export class TalentTooltip {
 
   value(path, params) {
     const t = this.talent;
-    if (path.startsWith('talent.const.')) return this.constant(t, this.state.refineRate, path.slice(13));
+    if (path.startsWith('talent.const.')) return this.constant(t, this.state.refineRate, this.battleConstant(path.slice(13)));
+    if (path.startsWith('talent.level1.')) return this.atLevel(1, t.consts[path.slice(14)]);
     if (path.startsWith('unit.')) return this.heroCall(path.slice(5), []);
     switch (path) {
       case 'talent.cooldown':
         // <cd> — лаунчер пересчитывает откат с бонусами билда
         return this.cooldownMarkup(params?.format);
       case 'talent.manaCost':
-        return this.evaluate(t, this.state.refineRate, t.manaCost);
+        return this.levelStep(t.manaCost) ? this.atLevel(1, t.manaCost) : this.evaluate(t, this.state.refineRate, t.manaCost);
       case 'talent.refineRate':
         return this.state.refineRate;
       case 'talent.rank':
@@ -389,7 +453,7 @@ export class TalentTooltip {
 
   macros() {
     const texts = this.talent.texts[this.lang] || this.talent.texts.ru;
-    return { ...(ClientData.ui?.macros?.[this.lang] || {}), commonDescription: this.markRecommended(texts.commonDescription || '') };
+    return { ...(ClientData.ui?.macros?.[this.lang] || {}), commonDescription: this.markLevels(this.markRecommended(texts.commonDescription || '')) + this.manaLevelNote() };
   }
 
   // Строка стата без значка рекомендации ($(TTNone) +<значение константы> Хитрости): если константа —
@@ -518,6 +582,7 @@ export class TalentTooltip {
   // «собрано ≥ N» (в бою BonusNActive — то же самое), и вид тот же, что у Опытного воина.
   castleKitMarkup(text) {
     if (!text) return text;
+    text = this.markLevels(text);
     // В счётчике улучшений пробелы по обе стороны дроби, в заголовке набора — без пробелов.
     text = text.replace(/(<value=talent\.activatedInKitWithoutSelf>)\s*\/\s*(?=<value=)/g, '$1 / ');
     if (/<castle>\s*<if=talent\.activatedInKit/.test(text) || !/talent\.if\.Bonus/i.test(text)) return text;

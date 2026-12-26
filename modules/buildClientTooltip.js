@@ -233,8 +233,21 @@ export class BuildClientTooltip {
         ? Number(Build.baseStat(key)) || 0
         : (Number(Build.initialStats?.[key]) || 0) + (Number(Build.heroStatsFromPower?.[key]) || 0);
     const model = {
+      // вне боевого режима — число на 1 уровне и прибавка за каждый следующий
+      levelNotes: !Build.levelKnown,
       stat(name) {
-        if (name === 'NaftaLevel') return 0;
+        // уровень героя, при котором посчитаны статы билда
+        if (name === 'NaftaLevel') return Number(Build.heroLevel) || 0;
+        // множитель урона атаки — стат героя, не «база стата Attack»
+        if (name === 'BaseAttack') {
+          const src = BuildClientTooltip.heroData?.stats?.BaseAttack?.value?.src;
+          return src ? runFormula(src, EMPTY_CONTEXT) : null;
+        }
+        // стат без прибавок талантов (GetCoreValue): база героя и прирост
+        if (name.startsWith('Core')) {
+          const key = STAT_KEYS[name.slice(4)];
+          return key ? (Number(Build.initialStats?.[key]) || 0) + (Number(Build.heroStatsFromPower?.[key]) || 0) : null;
+        }
         if (name.startsWith('Base')) {
           const key = STAT_KEYS[name.slice(4)];
           return key ? baseStat(key) : null;

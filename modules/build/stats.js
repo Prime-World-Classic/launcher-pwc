@@ -209,6 +209,12 @@ export class StatEngine {
     return level;
   }
 
+  // Уровень героя после изученных талантов последнего расчёта (весь билд или боевой режим) —
+  // тот же, при котором верны показанные статы; для формул подсказок с sNaftaLevel
+  get level() {
+    return this.growth ? this.heroLevel(num(this.devPointsLearned)) : 0;
+  }
+
   // Изучение таланта в слоте: доля ряда talentLevelBonusPercent на очки развития ряда,
   // прирост героя за полученные уровни и бонус бюджета от мощи (PFStatContainer::Upgrade)
   learn(talent, slot) {

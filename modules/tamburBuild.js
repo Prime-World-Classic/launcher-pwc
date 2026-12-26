@@ -82,6 +82,9 @@ class Session {
         return session.engine?.fromPower || {};
       },
       baseStat: (key) => session.engine?.base(key) ?? 0,
+      get heroLevel() {
+        return session.engine?.level ?? 0;
+      },
       get profileStats() {
         return session.engine?.profile || {};
       },
