@@ -4,7 +4,7 @@
 // Данные — сайт Astra: GET /api/astra/heroes/{id}/builds (HeroAdvisor::builds): по каждому ряду —
 // какие таланты берут игроки с 8+ матчами и 52%+ побед на этом герое и доля (share, %). Номера
 // талантов у сайта и лаунчера общие (id > 0 — обычный, id < 0 — классовый), тело билда — те же
-// 36 клеток (ряд 0 = уровень VI).
+// места подряд сверху вниз (build/grid.js).
 //
 // Astra стоит поверх окна и говорит сама, своим пузырём. Правит билд теми же методами редактора,
 // что и игрок (place/remove/commit: проверка ряда и конфликтов, анимация, сохранение на сервер):
@@ -19,14 +19,13 @@ import { Lang } from '../lang.js';
 import { Settings } from '../settings.js';
 import { Stats } from '../stats.js';
 import { CastleNAVBAR } from '../castleNavBar.js';
+import { LEVELS, SLOTS, levelOfSlot, roman, rowSlots } from '../build/grid.js';
 
 const CORE = 60; // «ядро»: берут 60%+ сильных игроков
 const RARE = 10; // «редкий выбор»: меньше 10%
 const GOOD = 40; // на что менять редкий: хотя бы 40%
-const ROWS = 6;
 const MAX_EDITS = 3;
 const QUIET_MS = 6000; // игрок не трогал билд столько — можно говорить и править
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
 const TEXT = {
   ru: {
@@ -98,8 +97,6 @@ const TEXT = {
 
 // ---------- чистая логика (тестируется без DOM) ----------
 
-const rowSlots = (level) => { const s = (ROWS - level) * ROWS; return [s, s + 1, s + 2, s + 3, s + 4, s + 5]; };
-const levelOf = (slot) => ROWS - Math.floor(slot / ROWS);
 
 // Ответ сайта → Map id → { share, level, name }.
 export function shareMap(data) {
@@ -135,7 +132,7 @@ export function nextStep(data, ids, { main = -1, avoid = new Set(), info = () =>
   for (let slot = 0; slot < ids.length; slot++) {
     const old = ids[slot];
     if (!old || slot === main || avoid.has(old) || (share.get(old)?.share ?? 0) >= RARE) continue;
-    const level = levelOf(slot);
+    const level = levelOfSlot(slot);
     const best = [...share.entries()].filter(([id, v]) => v.level === level && v.share >= GOOD && usable(id) && !conflicts(id, ids, info, slot)).sort((a, b) => b[1].share - a[1].share)[0];
     if (best) return { kind: 'swap', id: best[0], slot, old };
   }
@@ -145,7 +142,7 @@ export function nextStep(data, ids, { main = -1, avoid = new Set(), info = () =>
 // Весь билд «как у сильных»: в каждом ряду — самые частые таланты без конфликтов; главный — на месте.
 export function compose(data, ids, { main = -1, info = () => ({}) } = {}) {
   if (data?.state !== 'ok') return null;
-  const out = Array(ROWS * ROWS).fill(0);
+  const out = Array(SLOTS).fill(0);
   if (main >= 0) out[main] = ids[main];
   for (const row of data.rows || []) {
     const level = Number(row.level);
@@ -170,9 +167,9 @@ export function compose(data, ids, { main = -1, info = () => ({}) } = {}) {
 const POWER = { 4: 53, 3: 47, 2: 43, 1: 36, 0: 45 }; // мощь первой заточки по редкости (build/talents.js)
 const CLASS_FIRST = 1000;
 export function composeSelf(pool, ids, { main = -1, info = () => ({}), score = () => 0 } = {}) {
-  const out = Array(ROWS * ROWS).fill(0);
+  const out = Array(SLOTS).fill(0);
   if (main >= 0) out[main] = ids[main];
-  for (let level = 1; level <= ROWS; level++) {
+  for (let level = 1; level <= LEVELS; level++) {
     const slots = rowSlots(level).filter((s) => s !== main);
     const cands = pool
       .filter((tal) => tal && Number(tal.level) === level && !out.includes(Number(tal.id)))
@@ -200,7 +197,7 @@ export function advise(data, ids, { main = -1, name = () => '' } = {}) {
   }
   const mine = new Set(ids.filter(Boolean));
   const tips = [];
-  for (const [id, v] of core) if (!mine.has(id) && tips.length < 2) tips.push(t('missing', { t: v.name, s: Math.round(v.share), l: ROMAN[v.level] || v.level }));
+  for (const [id, v] of core) if (!mine.has(id) && tips.length < 2) tips.push(t('missing', { t: v.name, s: Math.round(v.share), l: roman(v.level) || v.level }));
   const rare = [];
   for (const [slot, id] of ids.entries()) {
     if (!id || slot === main) continue;
@@ -331,7 +328,7 @@ export class AstraBuildTips {
     // объявить свою правку и дать 8 с на «Отменить»
     const share = shareMap(data);
     const v = share.get(step.id) || {};
-    const vars = { t: v.name || AstraBuildTips.name(ed, step.id), s: Math.round(v.share || 0), l: ROMAN[v.level] || v.level, o: share.get(step.old)?.name || AstraBuildTips.name(ed, step.old) || '' };
+    const vars = { t: v.name || AstraBuildTips.name(ed, step.id), s: Math.round(v.share || 0), l: roman(v.level) || v.level, o: share.get(step.old)?.name || AstraBuildTips.name(ed, step.old) || '' };
     const what = t(step.kind === 'add' ? 'doAdd' : 'doSwap', vars);
     const why = step.kind === 'add' ? '' : (r.tips.find((s) => s.includes('«' + vars.o + '»')) || '') + ' ';
     AstraBuildTips.pending = step;

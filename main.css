@@ -2259,11 +2259,12 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 }
 
 .build-level div {
-  margin-left: calc(-100cqw / 6);
-  width: calc(100cqw / 6);
-  height: calc(100cqw / 6);
+  --build-cell: calc(100cqw / var(--build-columns, 6));
+  margin-left: calc(-1 * var(--build-cell));
+  width: var(--build-cell);
+  height: var(--build-cell);
   text-align: center;
-  line-height: calc(100cqw / 6);
+  line-height: var(--build-cell);
   background: rgba(255, 255, 255, 0.2);
   border-radius: 50%;
   transform: scale(0.7);
@@ -2272,8 +2273,9 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 
 .build-level,
 .build-field {
-  width: 70cqmin;
-  height: 70cqmin;
+  --build-side: calc(70cqmin / max(var(--build-columns, 6), var(--build-rows, 6)));
+  width: calc(var(--build-side) * var(--build-columns, 6));
+  height: calc(var(--build-side) * var(--build-rows, 6));
 }
 
 .build-field {
@@ -2286,7 +2288,7 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 
 .build-field-row {
   width: 100cqw;
-  height: calc(100cqw / 6);
+  height: calc(100cqw / var(--build-columns, 6));
   container-type: size;
   display: flex;
   flex-flow: row nowrap;
@@ -7769,12 +7771,12 @@ button.build-action-item.btn-hover.color-1 .btn-duplicate {
 .build-body-row {
   display: flex;
   flex-flow: row nowrap;
-  height: 16.66%;
+  height: calc(100% / var(--build-rows, 6));
 }
 
 .build-body-row div {
-  width: 16.66%;
-  min-width: 16.66%;
+  width: calc(100% / var(--build-columns, 6));
+  min-width: calc(100% / var(--build-columns, 6));
   height: auto;
   background-size: 90%;
   background-position: center;
@@ -14790,14 +14792,15 @@ body:has(> * > #wcastle-call)::before {
   }
 
   :is(#wbuild, #viewbuild) .build-field-container {
-    width: 75cqw;
+    /* A slot is as large as fits: the rows in the height of six, the columns with the level buttons in the panel. */
+    --build-slot: min(12.5cqw, 75cqw / var(--build-rows, 6), 96cqw / (var(--build-columns, 6) + 0.85));
+    width: calc(var(--build-slot) * var(--build-columns, 6));
     container-type: inline-size;
   }
 
   :is(#wbuild, #viewbuild) .build-field,
   :is(#wbuild, #viewbuild) .build-level {
-    width: 100cqw;
-    height: 100cqw;
+    --build-side: calc(100cqw / var(--build-columns, 6));
   }
 
   :is(#wbuild, #viewbuild) .build-field {
@@ -14810,8 +14813,8 @@ body:has(> * > #wcastle-call)::before {
        The layer spans from the first to the last cell center: one tile per cell, star at the tile center. */
     content: '';
     position: absolute;
-    inset: calc(100% / 12);
-    background: url('img/build/slot-divider.svg') center / 20% 20% repeat;
+    inset: calc(100% / var(--build-rows, 6) / 2) calc(100% / var(--build-columns, 6) / 2);
+    background: url('img/build/slot-divider.svg') center / calc(100% / (var(--build-columns, 6) - 1)) calc(100% / (var(--build-rows, 6) - 1)) repeat;
     /* Shown only while a talent is dragged (build.js showFieldDividers) and only around the cursor:
        a soft radial mask follows --divider-x/y, the layer fades in and out. */
     --divider-radius: 30cqw;
@@ -15375,7 +15378,7 @@ body:has(> * > #wcastle-call)::before {
     /* Shift via left, not transform: a transformed ancestor becomes the containing
        block for position: fixed, and dragged talents would jump away from the cursor. */
     position: relative;
-    left: 4.8cqw;
+    left: calc(var(--build-slot) * 0.384);
   }
   :is(#wbuild, #viewbuild) :is(.build-field-container, .build-right).build-drag-lift {
     /* Dragged talent must pass above the active talents bar (z-index 31). */
@@ -15528,6 +15531,8 @@ body:has(> * > #wcastle-call)::before {
     transition: opacity 0.25s ease;
   }
   :is(#wbuild, #viewbuild) .build-field-row:is(:hover, .highlight, .build-field-row--library-hover, .build-field-row--drag-source)::before,
+  :is(#wbuild, #viewbuild) .build-field-container:has(#bl8:hover) #bfr8::before,
+  :is(#wbuild, #viewbuild) .build-field-container:has(#bl7:hover) #bfr7::before,
   :is(#wbuild, #viewbuild) .build-field-container:has(#bl6:hover) #bfr6::before,
   :is(#wbuild, #viewbuild) .build-field-container:has(#bl5:hover) #bfr5::before,
   :is(#wbuild, #viewbuild) .build-field-container:has(#bl4:hover) #bfr4::before,

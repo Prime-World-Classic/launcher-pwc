@@ -7,6 +7,7 @@ import { Winrate } from './winrate.js';
 import { Rank } from './rank.js';
 import { HeroStar } from './heroStar.js';
 import { Build } from './build.js';
+import { SLOTS } from './build/grid.js';
 import { App } from './app.js';
 import { Voice } from './voice.js';
 import { VoiceGameBridge } from './voiceGameBridge.js';
@@ -704,7 +705,7 @@ export class MM {
     if (MM.preview) {
       const renderPreviewBuild = (offset) => {
         // часть слотов пустая — видно «+» досборки
-        const previewBuild = Array.from({ length: 36 }, (_, index) => ((index + offset) % 7 === 3 ? 0 : (index + offset) % 36 + 1));
+        const previewBuild = Array.from({ length: SLOTS }, (_, index) => ((index + offset) % 7 === 3 ? 0 : (index + offset) % 36 + 1));
         TamburBuild.show(MM.lobbyBuildField, { heroId, buildId: 0, body: previewBuild, preview: true });
       };
       renderPreviewBuild(0);

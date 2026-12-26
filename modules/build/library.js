@@ -4,6 +4,7 @@
 
 import { App } from '../app.js';
 import { DOM } from '../dom.js';
+import { LEVELS, roman } from './grid.js';
 import { Lang } from '../lang.js';
 import { Sound } from '../sound.js';
 import { SOUNDS_LIBRARY } from '../soundsLibrary.js';
@@ -281,13 +282,17 @@ export class Library {
 
   // --- Уровни, редкость, активные, поиск ----------------------------------------------------
 
+  // уровни сверху вниз
+  get levels() {
+    return Array.from({ length: LEVELS }, (_, i) => String(LEVELS - i));
+  }
+
   // Кнопки уровней: светлая — таланты уровня показаны в библиотеке. ЛКМ — показать/скрыть,
   // ПКМ — только этот уровень (повторный ПКМ — все)
   buildLevels() {
     const view = this.ed.levelView;
-    ['VI', 'V', 'IV', 'III', 'II', 'I'].forEach((label, i) => {
-      const id = String(6 - i);
-      const button = DOM({ id: `bl${id}`, data: { id } }, label);
+    this.levels.forEach((id) => {
+      const button = DOM({ id: `bl${id}`, data: { id } }, roman(id));
       button.addEventListener('click', () => {
         play(SOUNDS_LIBRARY.CLICK, 'ui-click');
         const shown = this.shownLevels();
@@ -304,11 +309,11 @@ export class Library {
   }
 
   shownLevels() {
-    return ['6', '5', '4', '3', '2', '1'].filter((id) => !this.rules.level || this.rules.level.includes(id));
+    return this.levels.filter((id) => !this.rules.level || this.rules.level.includes(id));
   }
 
   setLevels(levels) {
-    this.setRule('level', !levels || levels.length >= 6 ? null : levels);
+    this.setRule('level', !levels || levels.length >= LEVELS ? null : levels);
   }
 
   setRule(key, values) {
@@ -568,7 +573,7 @@ export class Library {
       const show = this.visible(talent);
       container.style.display = show ? 'block' : 'none';
       // остаток сета — ряды как на поле (VI сверху)
-      container.style.gridRow = levelRows && show ? `${talent.level > 0 ? 7 - talent.level : 1}` : '';
+      container.style.gridRow = levelRows && show ? `${talent.level > 0 ? LEVELS + 1 - talent.level : 1}` : '';
     }
     if (changed || this.orderDirty) this.renderOrder();
   }
@@ -632,7 +637,7 @@ export class Library {
     this.setView = { mode, ids };
     const level = (id) => Number(this.ed.talents.get(id)?.level) || 0;
     const leftovers = this.order.filter((id) => ids.has(id) && !this.ed.inBuild(id));
-    const byRow = [6, 5, 4, 3, 2, 1, 0].flatMap((lvl) => leftovers.filter((id) => level(id) === lvl));
+    const byRow = [...this.levels.map(Number), 0].flatMap((lvl) => leftovers.filter((id) => level(id) === lvl));
     this.setOrder([...byRow, ...this.order.filter((id) => !byRow.includes(id))]);
     this.render();
     this.list.scrollTop = scroll;

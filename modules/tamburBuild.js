@@ -14,15 +14,14 @@ import { domAudioPresets } from './domAudioPresets.js';
 import { Sound } from './sound.js';
 import { SOUNDS_LIBRARY } from './soundsLibrary.js';
 import { Castle } from './castle.js';
-import { SLOTS, ACTIVE_SLOTS, levelOfSlot } from './build/grid.js';
-import { prepareTalents, isMainTalent, conflictSlots, iconUrl, REFINE_BY_RARITY } from './build/talents.js';
+import { SLOTS, ACTIVE_SLOTS, levelOfSlot, roman } from './build/grid.js';
+import { prepareTalents, isMainTalent, canStandAt, conflictSlots, iconUrl, REFINE_BY_RARITY } from './build/talents.js';
 import { StatEngine } from './build/stats.js';
 import { Sets } from './build/sets.js';
 import { BuildStore } from './build/store.js';
 import { BuildSync } from './build/sync.js';
 import { Tooltip } from './build/tooltip.js';
 
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 // как в build/library.js
 // Приоритетные характеристики (галочки build.profile, как в панели героя окна билда):
 // ключ стата -> место в profile и подпись. Таланты с этими статами в библиотеке идут первыми.
@@ -236,6 +235,10 @@ class Session {
 
   // Талант в слот: ссылки панели активных идут за талантами, новый активный — на свободную кнопку
   place(talent, slot) {
+    if (!canStandAt(this.heroId, talent, slot)) {
+      App.notify(Lang.text('TALENT_ANOMALY_MAIN_COLUMN'));
+      return false;
+    }
     const replaced = this.body[slot];
     if (replaced && isMainTalent(this.heroId, replaced)) {
       App.notify(Lang.text('mainHeroClassTalentLocked'));
@@ -362,7 +365,7 @@ export class TamburBuild {
       cell.dataset.slot = slot;
       cell.classList.add('tambur-build-slot');
       cell.setAttribute('role', 'button');
-      cell.setAttribute('aria-label', `${Lang.text('library')} ${ROMAN[levelOfSlot(slot)]}`);
+      cell.setAttribute('aria-label', `${Lang.text('library')} ${roman(levelOfSlot(slot))}`);
       if (TamburBuild.popup?.slot === slot) cell.classList.add('tambur-build-slot--open');
       if (!view.ids[slot]) cell.append(DOM({ style: 'tambur-build-plus' }));
     });
@@ -402,7 +405,7 @@ export class TamburBuild {
     const current = TamburBuild.popup;
     if (current && current.session === session && current.root.parentNode === column) {
       current.slot = slot;
-      current.row.textContent = `${Lang.text('tamburBuildRow')} ${ROMAN[level]}`;
+      current.row.textContent = `${Lang.text('tamburBuildRow')} ${roman(level)}`;
       TamburBuild.renderField();
       if (current.ready) {
         TamburBuild.renderLibrary();
@@ -416,7 +419,7 @@ export class TamburBuild {
       { tag: 'button', type: 'button', style: ['close-button', 'tambur-library-close'], domaudio: domAudioPresets.closeButton, title: Lang.text('titleClose'), ariaLabel: Lang.text('titleClose'), event: ['click', () => TamburBuild.close()] },
       DOM({ tag: 'img', src: 'content/icons/close-cropped.svg', alt: '', style: 'close-image-style' }),
     );
-    const row = DOM({ style: 'tambur-library-row' }, `${Lang.text('tamburBuildRow')} ${ROMAN[level]}`);
+    const row = DOM({ style: 'tambur-library-row' }, `${Lang.text('tamburBuildRow')} ${roman(level)}`);
     const root = DOM(
       { style: instant ? ['tambur-library', 'tambur-library--instant'] : 'tambur-library', role: 'dialog', ariaLabel: Lang.text('library') },
       DOM({ style: 'tambur-library-title' }, DOM({ tag: 'span' }, Lang.text('library')), row),

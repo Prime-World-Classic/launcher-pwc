@@ -4,6 +4,7 @@
 import { TalentData } from '../talentData.js';
 import { BuildClientTooltip } from '../buildClientTooltip.js';
 import { getMainHeroTalentId } from '../mainHeroTalent.js';
+import { inBaseColumns } from './grid.js';
 
 // заточка талантов в билде по редкости (классовые — как красные)
 export const REFINE_BY_RARITY = { 4: 5.0, 3: 7.0, 2: 9.0, 1: 12.0 };
@@ -17,7 +18,8 @@ const POWER_BY_RARITY = Object.fromEntries(
 );
 
 // Доля ряда (снизу вверх: I..VI) в мощи; сумма по 6 слотам ряда — вес ряда
-export const LINE_WEIGHTS = [6 / 600, 9 / 600, 13 / 600, 16 / 600, 23 / 600, 33 / 600];
+const LINE_WEIGHTS = [6 / 600, 9 / 600, 13 / 600, 16 / 600, 23 / 600, 33 / 600];
+export const lineWeight = (level) => LINE_WEIGHTS[Math.max(1, Math.min(LINE_WEIGHTS.length, level)) - 1];
 
 // прибавка к стату за заточку (сверх первой)
 export const refineBonus = (rarity) => (rarity ? REFINE_BY_RARITY[rarity] - 1.0 : 4.0);
@@ -89,6 +91,12 @@ export function prepareTalents(items, initialStats) {
 export function isMainTalent(heroId, talent) {
   const main = Math.abs(Number(getMainHeroTalentId(heroId)));
   return !!main && Number(talent?.id) === -main;
+}
+
+// Главный классовый талант стоит только в первых шести столбцах: снять его нельзя, а при
+// уменьшении сетки он пропал бы из билда. Бэкенд проверяет то же (TALENT_ANOMALY_MAIN_COLUMN).
+export function canStandAt(heroId, talent, slot) {
+  return inBaseColumns(slot) || !isMainTalent(heroId, talent);
 }
 
 // Слоты поля, с которыми талант конфликтует (тот же тип таланта, id в его conflict)

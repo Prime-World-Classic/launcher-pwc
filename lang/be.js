@@ -156,6 +156,7 @@ export const be = {
     TALENT_ANOMALY_INVALID_TALENT: 'Некарэктны талент.',
     TALENT_ANOMALY_SLOT_OCCUPIED: 'Слот ужо заняты іншым талентам.',
     TALENT_ANOMALY_WRONG_LEVEL: 'Талент нельга паставіць у гэты рад.',
+    TALENT_ANOMALY_MAIN_COLUMN: 'Галоўны класавы талент Героя можна паставіць толькі ў першыя шэсць слупкоў.',
     TALENT_ANOMALY_CONFLICT: 'Талент канфліктуе з ужо ўсталяванымі талентамі.',
     TALENT_ANOMALY_INVALID_ACTIVE_SLOT: 'Некарэктны слот актыўнай панэлі.',
     TALENT_ANOMALY_INVALID_ACTIVE_POSITION: 'Некарэктная пазіцыя актыўнага талента.',

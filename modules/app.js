@@ -13,6 +13,7 @@ import { NativeAPI } from './nativeApi.js';
 import { mmMode } from './clientChannel.js';
 import { MM } from './mm.js';
 import { Build } from './build.js';
+import { SLOTS, levelOfSlot, rowSlots, setGridSize } from './build/grid.js';
 import { Splash } from './splash.js';
 import { Window } from './window.js';
 import { Castle } from './castle.js';
@@ -202,7 +203,7 @@ export class App {
       View.active = DOM({ style: 'view' });
       document.body.append(View.active);
       await Window.show('playerBuild', 'playerBuild', {
-        request: Array.from({ length: 36 }, (_, index) => index + 1),
+        request: Array.from({ length: SLOTS }, (_, index) => index + 1),
         user: 0, hero: 20, nickname: 'LantarmОченьДлинныйНикнейм', preview: true,
       });
       View.active.addEventListener('keydown', (event) => {
@@ -640,30 +641,31 @@ export class App {
     if (!options.reuseCastle) await App.showChatPreview({ buildContext: true });
     const heroIds = Build.getHeroIdsFromCastleBottomList();
     const previewParams = new URLSearchParams(window.location.search);
+    // сетка другого размера: ?previewBuild=1&buildGrid=7x6 (столбцы x ряды)
+    setGridSize(...(previewParams.get('buildGrid') || '').split('x').filter(Boolean));
     const guidePreview = previewParams.get('previewBuildGuide') === '1' && !options.heroId;
     const requestedHero = guidePreview ? 1 : Number(options.heroId || previewParams.get('hero') || 20);
     const heroId = heroIds.includes(requestedHero) ? requestedHero : 20;
     const heroesTab = options.heroesTab ?? new URLSearchParams(window.location.search).get('heroesTab') === '1';
-    const talent = (id, index) => ({
-      id, level: index % 6 + 1, rarity: index % 4 + 1,
+    const talent = (id, index, level = index % 6 + 1) => ({
+      id, level, rarity: index % 4 + 1,
       refine: 0, active: index % 5 === 0 ? 1 : 0, stats: {}, statsRefine: {},
     });
     // Display fixtures reuse the real build renderer and never load account data.
-    const body = Array.from({ length: 36 }, (_, index) => talent(index + 1, 35 - index));
+    const body = Array.from({ length: SLOTS }, (_, index) => talent(index + 1, SLOTS - 1 - index, levelOfSlot(index)));
     if (guidePreview) {
       const response = await fetch('content/talent_hero.json');
       if (!response.ok) throw new Error('Failed to load guide class talents');
       const catalogue = await response.json();
       // Fixed Duelist screenshot fixture; class talent IDs are negative in build data.
       const classIds = [1, 37, 38, 39, 40, 41, 42, 43, 44];
-      const rowSlots = new Map();
+      const placed = new Map();
       for (const id of classIds) {
         const item = catalogue.find((entry) => Number(entry.id) === id);
         if (!item) throw new Error(`Missing guide class talent ${id}`);
-        const rowStart = (6 - Number(item.level)) * 6;
-        const column = rowSlots.get(rowStart) || 0;
-        rowSlots.set(rowStart, column + 1);
-        body[rowStart + column] = { ...item, id: -id, stats: {}, statsRefine: {} };
+        const column = placed.get(item.level) || 0;
+        placed.set(item.level, column + 1);
+        body[rowSlots(item.level)[column]] = { ...item, id: -id, stats: {}, statsRefine: {} };
       }
     }
     const activePositions = guidePreview

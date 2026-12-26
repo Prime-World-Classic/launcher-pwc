@@ -5,6 +5,7 @@
 //   library.js, heroPanel.js, actions.js, settings.js, highlight.js, tooltip.js, input.js — интерфейс.
 
 import { DOM } from './dom.js';
+import { COLUMNS, SLOTS } from './build/grid.js';
 import { Lang } from './lang.js';
 import { App } from './app.js';
 import { View } from './view.js';
@@ -146,7 +147,7 @@ export class Build {
   // Билд другого игрока (окно игрока, лобби)
   static async view(user, hero, nickname = '', animate = true, { lobby = false } = {}) {
     const preview = lobby && MM.preview;
-    const request = preview ? Array.from({ length: 36 }, (_, index) => index + 1) : await App.api.request('build', 'get', { user, hero });
+    const request = preview ? Array.from({ length: SLOTS }, (_, index) => index + 1) : await App.api.request('build', 'get', { user, hero });
     if (lobby) {
       if (!MM.isInTambur) return;
       return Window.show('allyBuild', 'allyBuild', { request, user, hero, nickname, preview });
@@ -154,7 +155,7 @@ export class Build {
     return Window.show('playerBuild', 'playerBuild', { request, user, hero, nickname, preview: false });
   }
 
-  // Маленькая картинка билда (36 id: > 0 — талант, < 0 — классовый). animate — таланты
+  // Маленькая картинка билда (id по местам: > 0 — талант, < 0 — классовый). animate — таланты
   // «падают» на место: сначала классовые, потом обычные; callback — когда все упали.
   static viewModel(data, callback, animate = true) {
     const body = DOM({ style: 'build-body' });
@@ -162,7 +163,7 @@ export class Build {
     const talents = [];
     let row = null;
     data.forEach((id, index) => {
-      if (index % 6 === 0) body.append((row = DOM({ style: 'build-body-row' })));
+      if (index % COLUMNS === 0) body.append((row = DOM({ style: 'build-body-row' })));
       const talent = DOM();
       if (id != 0) {
         talent.style.backgroundImage = id > 0 ? `url(content/talents/${id}.webp)` : `url(content/htalents/${Math.abs(id)}.webp)`;

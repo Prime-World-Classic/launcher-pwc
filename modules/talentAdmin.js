@@ -92,8 +92,8 @@ const STAT_KEYS = [
   'silavz', 'razumvz', 'provorstvovz', 'hitrostvz', 'svvz', 'regenhpvz', 'regenmpvz', 'krajahpvz', 'speedtalvz',
 ];
 
-const LEVELS = [1, 2, 3, 4, 5, 6];
-const MMTEST_LEVELS = [11, 22, 33, 44, 55, 66];
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8];
+const MMTEST_LEVELS = [11, 22, 33, 44, 55, 66, 77, 88];
 const LANGS = ['ru', 'en'];
 const ROOT_STORAGE_KEY = 'tadm.launcherRoot';
 
@@ -1177,7 +1177,7 @@ export class TalentAdmin {
       this.set('db', 'level', v);
     });
     if (MMTEST_LEVELS.includes(current)) mm.value = String(current);
-    mm.title = 'Уровни 11…66 видны только в mmtest-клиенте';
+    mm.title = 'Уровни 11…88 видны только в mmtest-клиенте';
     wrap.append(mm);
 
     if (!current) wrap.append(DOM({ style: 'tadm-hint' }, 'не задан — считается 1'));

@@ -1,3 +1,4 @@
+import { encodeBuild, decodeBuild } from './build/wire.js';
 import { App } from './app.js';
 import { Lang } from './lang.js';
 
@@ -438,14 +439,15 @@ export class Api {
     Api.notifyRequestObservers('send', object, method, data);
 
     try {
-      await this.say(identify, object, method, data);
+      await this.say(identify, object, method, object === 'build' ? encodeBuild(method, data) : data);
     } catch (error) {
       Api.notifyRequestObservers('done', object, method, data);
       throw Lang.text('requestFailedConnectionError');
     }
 
     try {
-      return await this.awaitResponse(identify, object, method);
+      const response = await this.awaitResponse(identify, object, method);
+      return object === 'build' ? decodeBuild(method, response) : response;
     } finally {
       Api.notifyRequestObservers('done', object, method, data);
     }

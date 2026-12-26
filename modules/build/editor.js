@@ -15,8 +15,8 @@ import { KeybindStore } from '../keybindings/keybindings.store.js';
 import { TalentData } from '../talentData.js';
 import { BuildClientTooltip } from '../buildClientTooltip.js';
 import { domAudioPresets } from '../domAudioPresets.js';
-import { SLOTS, ACTIVE_SLOTS, emptyActive, levelOfSlot, rowSlots, firstEmptySlot, activeTarget, activeIndexOf } from './grid.js';
-import { prepareTalents, isMainTalent, conflictSlots, iconUrl, REFINE_BY_RARITY } from './talents.js';
+import { COLUMNS, LEVELS, SLOTS, ACTIVE_SLOTS, emptyActive, levelOfSlot, rowSlots, firstEmptySlot, activeTarget, activeIndexOf } from './grid.js';
+import { prepareTalents, isMainTalent, canStandAt, conflictSlots, iconUrl, REFINE_BY_RARITY } from './talents.js';
 import { StatEngine } from './stats.js';
 import { Combat } from './combat.js';
 import { Sets } from './sets.js';
@@ -67,16 +67,7 @@ export class BuildEditor {
     this.levelView = DOM({ style: 'build-level' });
     this.activeBarView = DOM({ style: 'build-active-bar' });
     this.activeBarKeybindingsView = DOM({ style: 'build-active-bar' });
-    this.cells = [];
-    for (let level = 6; level >= 1; level--) {
-      const row = DOM({ style: 'build-field-row', id: `bfr${level}`, data: { level } });
-      for (const slot of rowSlots(level)) {
-        const cell = DOM({ style: 'build-hero-grid-item', data: { position: slot } });
-        this.cells[slot] = cell;
-        row.append(cell);
-      }
-      this.fieldView.append(row);
-    }
+    this.buildField();
     this.activeSlots = Array.from({ length: ACTIVE_SLOTS }, (_, index) =>
       DOM({ domaudio: domAudioPresets.defaultButton, style: 'build-active-bar-item', data: { index, active: 0 } }),
     );
@@ -120,6 +111,22 @@ export class BuildEditor {
       },
       totalStat: (key, options) => ed.engine?.total(key, options) ?? 0,
     };
+  }
+
+  // Места поля по размеру сетки; бэкенд прислал другой размер — разметка заново
+  buildField() {
+    this.gridKey = `${COLUMNS}x${LEVELS}`;
+    this.fieldView.replaceChildren();
+    this.cells = [];
+    for (let level = LEVELS; level >= 1; level--) {
+      const row = DOM({ style: 'build-field-row', id: `bfr${level}`, data: { level } });
+      for (const slot of rowSlots(level)) {
+        const cell = DOM({ style: 'build-hero-grid-item', data: { position: slot } });
+        this.cells[slot] = cell;
+        row.append(cell);
+      }
+      this.fieldView.append(row);
+    }
   }
 
   // окно не закрыто (асинхронные ответы ещё нужны)
@@ -184,6 +191,7 @@ export class BuildEditor {
     if (!this.current || !data) return false;
     this.data = data;
     this.buildId = data.id;
+    if (this.gridKey !== `${COLUMNS}x${LEVELS}`) this.buildField();
     // базовые статы и прирост героя — из его HROB в данных игры; таланты билда должны быть
     // прочитаны, чтобы поле сразу взяло их статы из игры
     if (!BuildClientTooltip.prepareSync(data.hero, this.heroId, data.body)) {
@@ -458,9 +466,16 @@ export class BuildEditor {
     App.notify(Lang.text('mainHeroClassTalentLocked'));
   }
 
+  // главный классовый — только в первых шести столбцах
+  checkColumn(talent, slot) {
+    if (canStandAt(this.heroId, talent, slot)) return true;
+    App.notify(Lang.text('TALENT_ANOMALY_MAIN_COLUMN'));
+    return false;
+  }
+
   // Талант из библиотеки — в слот (занят — замена, вытесненный уходит в библиотеку)
   place(talent, slot, { drop } = {}) {
-    if (!talent || slot < 0 || levelOfSlot(slot) !== Number(talent.level)) return false;
+    if (!talent || slot < 0 || levelOfSlot(slot) !== Number(talent.level) || !this.checkColumn(talent, slot)) return false;
     const replaced = this.body[slot];
     if (replaced && isMainTalent(this.heroId, replaced)) {
       this.notifyLocked();
@@ -517,6 +532,7 @@ export class BuildEditor {
   move(from, to, { drop } = {}) {
     const talent = this.body[from];
     if (!talent || from === to || levelOfSlot(to) !== levelOfSlot(from)) return false;
+    if (!this.checkColumn(talent, to) || !this.checkColumn(this.body[to], from)) return false;
     const body = this.body.slice();
     body[from] = body[to];
     body[to] = talent;
@@ -618,7 +634,7 @@ export class BuildEditor {
   // ПКМ по кнопке: зеркало (классовые не на своей стороне — собрать их и разложить сеты)
   mirror() {
     if (this.combat) return;
-    const body = mirrorOrGather(this.body);
+    const body = mirrorOrGather(this.body, (talent) => isMainTalent(this.heroId, talent));
     this.commit(body, this.followActive(body));
   }
 

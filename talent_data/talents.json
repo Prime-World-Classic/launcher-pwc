@@ -7698,5 +7698,173 @@
     "statsRefine": {
       "regenmp": "0.2"
     }
+  },
+  "801": {
+    "txtNum": "",
+    "stats": {
+      "hp": "1140"
+    },
+    "statsRefine": {
+      "hp": "84"
+    }
+  },
+  "802": {
+    "txtNum": "",
+    "stats": {
+      "sila": "38"
+    },
+    "statsRefine": {
+      "sila": "2.8"
+    }
+  },
+  "803": {
+    "txtNum": "",
+    "stats": {
+      "razum": "38"
+    },
+    "statsRefine": {
+      "razum": "2.8"
+    }
+  },
+  "804": {
+    "txtNum": "",
+    "stats": {
+      "provorstvo": "38"
+    },
+    "statsRefine": {
+      "provorstvo": "2.8"
+    }
+  },
+  "805": {
+    "txtNum": "",
+    "stats": {
+      "hitrost": "38"
+    },
+    "statsRefine": {
+      "hitrost": "2.8"
+    }
+  },
+  "806": {
+    "txtNum": "",
+    "stats": {
+      "stoikost": "38"
+    },
+    "statsRefine": {
+      "stoikost": "2.8"
+    }
+  },
+  "807": {
+    "txtNum": "",
+    "stats": {
+      "volia": "38"
+    },
+    "statsRefine": {
+      "volia": "2.8"
+    }
+  },
+  "808": {
+    "txtNum": "",
+    "stats": {
+      "hp": "162",
+      "sila": "5.4",
+      "razum": "5.4",
+      "provorstvo": "5.4",
+      "hitrost": "5.4",
+      "stoikost": "5.4",
+      "volia": "5.4"
+    },
+    "statsRefine": {
+      "hp": "12",
+      "sila": "0.4",
+      "razum": "0.4",
+      "provorstvo": "0.4",
+      "hitrost": "0.4",
+      "stoikost": "0.4",
+      "volia": "0.4"
+    }
+  },
+  "809": {
+    "txtNum": "",
+    "stats": {
+      "hp": "1590"
+    },
+    "statsRefine": {
+      "hp": "120"
+    }
+  },
+  "810": {
+    "txtNum": "",
+    "stats": {
+      "sila": "53"
+    },
+    "statsRefine": {
+      "sila": "4"
+    }
+  },
+  "811": {
+    "txtNum": "",
+    "stats": {
+      "razum": "53"
+    },
+    "statsRefine": {
+      "razum": "4"
+    }
+  },
+  "812": {
+    "txtNum": "",
+    "stats": {
+      "provorstvo": "53"
+    },
+    "statsRefine": {
+      "provorstvo": "4"
+    }
+  },
+  "813": {
+    "txtNum": "",
+    "stats": {
+      "hitrost": "53"
+    },
+    "statsRefine": {
+      "hitrost": "4"
+    }
+  },
+  "814": {
+    "txtNum": "",
+    "stats": {
+      "stoikost": "53"
+    },
+    "statsRefine": {
+      "stoikost": "4"
+    }
+  },
+  "815": {
+    "txtNum": "",
+    "stats": {
+      "volia": "53"
+    },
+    "statsRefine": {
+      "volia": "4"
+    }
+  },
+  "816": {
+    "txtNum": "",
+    "stats": {
+      "hp": "228",
+      "sila": "7.6",
+      "razum": "7.6",
+      "provorstvo": "7.6",
+      "hitrost": "7.6",
+      "stoikost": "7.6",
+      "volia": "7.6"
+    },
+    "statsRefine": {
+      "hp": "18",
+      "sila": "0.6",
+      "razum": "0.6",
+      "provorstvo": "0.6",
+      "hitrost": "0.6",
+      "stoikost": "0.6",
+      "volia": "0.6"
+    }
   }
 }

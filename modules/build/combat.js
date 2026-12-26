@@ -2,19 +2,21 @@
 // ряд открывается по уровню героя и числу изученных талантов в рядах ниже. Первым всегда
 // изучен главный классовый талант.
 
-import { ROW, SLOTS } from './grid.js';
+import { COLUMNS, LEVELS } from './grid.js';
 
-// уровень ряда таланта (1..6)
+const HERO_MAX_LEVEL = 36;
+
+// уровень ряда таланта
 const rowOf = (talent) => Math.max(1, Number(talent?.level) || 1);
 
 // сколько рядов открыто на уровне героя
 export const unlockedRows = (heroLevel) => {
   const level = Math.max(1, Number(heroLevel) || 1);
-  return level >= 20 ? 6 : Math.max(1, Math.min(6, 1 + Math.floor(level / 4)));
+  return Math.min(LEVELS, 1 + Math.floor(level / 4));
 };
 
 // для ряда N+1 нужно изучить столько талантов в рядах 1..N
-const ROW_REQUIREMENTS = [4, 8, 12, 16, 20];
+const rowRequirement = (row) => 4 * row;
 
 export class Combat {
   constructor(body, mainSlot) {
@@ -29,7 +31,7 @@ export class Combat {
 
   // множитель стаков: доля от 36 уровней
   get factor() {
-    return Math.max(0, Math.min(1, Math.max(1, this.level) / SLOTS));
+    return Math.max(0, Math.min(1, Math.max(1, this.level) / HERO_MAX_LEVEL));
   }
 
   get learned() {
@@ -77,9 +79,9 @@ export class Combat {
       const byRow = new Map();
       for (const slot of this.order) byRow.set(rowOf(this.body[slot]), (byRow.get(rowOf(this.body[slot])) || 0) + 1);
       let total = 0;
-      for (let row = 1; row <= 5; row++) {
+      for (let row = 1; row < LEVELS; row++) {
         total += byRow.get(row) || 0;
-        if (total >= ROW_REQUIREMENTS[row - 1]) continue;
+        if (total >= rowRequirement(row)) continue;
         for (let i = this.order.length - 1; i > 0; i--) {
           if (rowOf(this.body[this.order[i]]) === row + 1) {
             this.order.splice(i, 1);
@@ -111,12 +113,12 @@ export class Combat {
     const order = this.orderOf(slot);
     if (order) return { order };
     const learned = this.learned;
-    const row = Math.floor(slot / ROW);
-    const col = slot % ROW;
+    const row = Math.floor(slot / COLUMNS);
+    const col = slot % COLUMNS;
     const enclosed =
-      (row === 0 || learned.has(slot - ROW)) &&
-      (col === ROW - 1 || learned.has(slot + 1)) &&
-      (row === ROW - 1 || learned.has(slot + ROW)) &&
+      (row === 0 || learned.has(slot - COLUMNS)) &&
+      (col === COLUMNS - 1 || learned.has(slot + 1)) &&
+      (row === LEVELS - 1 || learned.has(slot + COLUMNS)) &&
       (col === 0 || learned.has(slot - 1));
     return { locked: rowOf(this.body[slot]) > unlockedRows(this.level), enclosed };
   }

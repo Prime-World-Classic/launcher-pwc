@@ -1,11 +1,11 @@
 // Расчёт статов героя по билду. Порядок как в игре на сервере лаунчера: таланты снизу вверх
-// (слот 35 -> 0), «к наибольшему стату» выбирается по статам на момент таланта, мощь героя
+// (с последнего места), «к наибольшему стату» выбирается по статам на момент таланта, мощь героя
 // растёт по мере добавления; в конце — бонусы сетов. В боевом режиме — в порядке изучения.
 // Есть данные игры (hero.growth) — прирост статов за таланты считается как в клиенте.
 
-import { LINE_WEIGHTS, REFINE_BY_RARITY, talentPower, statWithRefine, isConditionalStatKey } from './talents.js';
+import { lineWeight, REFINE_BY_RARITY, talentPower, statWithRefine, isConditionalStatKey } from './talents.js';
 import { Sets } from './sets.js';
-import { SLOTS, levelOfSlot, num } from './grid.js';
+import { LEVELS, SLOTS, levelOfSlot, num } from './grid.js';
 
 export const TALENT_COOLDOWN_PCT_MAX = 30;
 export const REGEN_HP_FROM_MAX_HP = 0.0015;
@@ -158,7 +158,7 @@ export class StatEngine {
 
   // --- Прирост как в клиенте ----------------------------------------------------------------
 
-  // Мощь таланта (Force::TalentsForceCalculator, PFTalent::CalcBudget); row — ряд 0..5 снизу
+  // Мощь таланта (Force::TalentsForceCalculator, PFTalent::CalcBudget); row — ряд с 0, снизу
   talentForce(talent, row) {
     const g = this.growth;
     const info = g.talent?.(talent) || fallbackForceInfo(talent);
@@ -179,7 +179,7 @@ export class StatEngine {
   prepareGrowth(installed) {
     const g = this.growth;
     let force = g.baseHeroForce;
-    const rowDevPoints = new Array(6).fill(0);
+    const rowDevPoints = new Array(LEVELS).fill(0);
     installed.forEach((talent, slot) => {
       if (!talent) return;
       const row = levelOfSlot(slot) - 1;
@@ -320,7 +320,7 @@ export class StatEngine {
     this.permanent = {};
   }
 
-  // Полный расчёт. installed — 36 слотов поля (null — пусто).
+  // Полный расчёт. installed — места поля (null — пусто).
   compute(installed) {
     this.reset();
     if (this.combat) return this.computeCombat(installed);
@@ -339,7 +339,7 @@ export class StatEngine {
     for (let slot = SLOTS - 1; slot >= 0; slot--) {
       const talent = installed[slot];
       if (!talent) continue;
-      weightSum += LINE_WEIGHTS[levelOfSlot(slot) - 1];
+      weightSum += lineWeight(levelOfSlot(slot));
       this.setPower(weightSum);
       this.applyTalent(talent);
     }
@@ -365,12 +365,12 @@ export class StatEngine {
     installed.forEach((talent, slot) => {
       if (!talent) return;
       power += talentPower(talent);
-      weightFull += LINE_WEIGHTS[levelOfSlot(slot) - 1];
+      weightFull += lineWeight(levelOfSlot(slot));
     });
     let weightLearned = 0;
     for (const slot of learned) {
       const talent = installed[slot];
-      if (talent) weightLearned += LINE_WEIGHTS[Math.max(0, Math.min(5, (Number(talent.level) || 1) - 1))];
+      if (talent) weightLearned += lineWeight(Number(talent.level) || 1);
     }
     const m = power * weightFull;
     for (const key of POWER_STATS) {
@@ -399,7 +399,7 @@ export class StatEngine {
     let weightSum = 0;
     for (let i = SLOTS - 1; i > slot; i--) {
       if (!partial[i]) continue;
-      weightSum += LINE_WEIGHTS[levelOfSlot(i) - 1];
+      weightSum += lineWeight(levelOfSlot(i));
       this.setPower(weightSum);
       this.applyTalent(partial[i]);
     }

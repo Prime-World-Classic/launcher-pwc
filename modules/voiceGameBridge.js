@@ -21,9 +21,14 @@ import { Voice } from './voice.js';
 //                              билд игрока на него (build.trainingBuild), ответ PWB ниже
 // Лаунчер -> игра на tbuild (без строк b/r/a — билда нет, игра берёт билд из данных):
 //   PWB 1 <запрос>
-//   b <36 persistentId талантов через пробел, - пустой слот>   (web-порядок, как build[] сессии)
-//   r <36 заточек>
-//   a <24 ячейки панели: abs-1 = слот билда, знак минус = смарткаст>
+//   билд 6 × 6 — места подряд, верхний ряд первым:
+//     b <36 persistentId талантов через пробел, - пустой слот>
+//     r <36 заточек>
+//     a <24 ячейки панели: abs-1 = место билда, знак минус = смарткаст>
+//   билд побольше — строка на ряд, ряд 0 — уровень I:
+//     b <ряд> <таланты>
+//     r <ряд> <заточки>
+//     a <24 ячейки: 0 или ряд,столбец,смарткаст>
 // Лаунчер -> игра на cbar (окно билда, панель «Расходники»; build/consumables.js):
 //   PWC 1
 //   c <24 маски кнопок: бит N — расходник N, порядок CONSUMABLES>
@@ -285,13 +290,20 @@ export class VoiceGameBridge {
     const lines = [`PWB 1 ${request}`];
     try {
       const data = await App.api?.request?.('build', 'trainingBuild', { hero });
-      if (data && Array.isArray(data.build) && data.build.length === 36) {
+      // ряды (ряд 0 — уровень I) — строка на ряд; прежние 36 мест подряд — одной строкой
+      const isRows = Array.isArray(data?.build?.[0]);
+      if (isRows || data?.build?.length === 36) {
         const isId = (value) => /^[A-Za-z0-9_-]{1,64}$/.test(String(value || ''));
         const refine = Array.isArray(data.buildRefine) ? data.buildRefine : [];
         const bar = Array.isArray(data.bar) ? data.bar : [];
-        lines.push(`b ${data.build.map((id) => (isId(id) ? id : '-')).join(' ')}`);
-        lines.push(`r ${data.build.map((id, i) => Math.trunc(Number(refine[i]) || 0)).join(' ')}`);
-        lines.push(`a ${Array.from({ length: 24 }, (value, i) => Math.trunc(Number(bar[i]) || 0)).join(' ')}`);
+        const row = (ids, refines, index = '') => {
+          lines.push(`b${index} ${ids.map((id) => (isId(id) ? id : '-')).join(' ')}`);
+          lines.push(`r${index} ${ids.map((id, i) => Math.trunc(Number(refines?.[i]) || 0)).join(' ')}`);
+        };
+        if (isRows) data.build.forEach((ids, index) => row(ids, refine[index], ` ${index}`));
+        else row(data.build, refine);
+        const cell = (value) => (Array.isArray(value) ? value.map((n) => Math.trunc(Number(n) || 0)).join(',') : Math.trunc(Number(value) || 0));
+        lines.push(`a ${Array.from({ length: 24 }, (_, i) => cell(bar[i])).join(' ')}`);
       }
     } catch (error) {
       Voice.log('training-build-error', { hero, error: String(error) });

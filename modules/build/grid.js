@@ -1,22 +1,43 @@
-// Сетка билда: 36 слотов (6 рядов по 6), верхний ряд — уровень VI, нижний — I.
-// Слот 0 — левый верхний, 35 — правый нижний. Панель активных — 24 слота: в ней номер
-// слота поля + 1, со знаком минус — включён смарткаст.
+// Сетка билда: места подряд сверху вниз, верхний ряд — старший уровень, нижний — I. Место 0 — левое верхнее.
+// Размер сетки задаёт бэкенд (build/wire.js), до его ответа — 6 рядов по 6. Панель активных — 24 слота: в ней
+// номер места поля + 1, со знаком минус — включён смарткаст.
 
-export const SLOTS = 36;
-export const ROW = 6;
-export const LEVELS = 6;
+const BASE = 6;
+const MAX = 8;
+
+export let COLUMNS = BASE;
+export let LEVELS = BASE;
+export let SLOTS = BASE * BASE;
 export const ACTIVE_SLOTS = 24;
+
+const gridSide = (value) => Math.max(BASE, Math.min(MAX, Math.trunc(Number(value)) || BASE));
+
+export function setGridSize(columns = BASE, levels = BASE) {
+  COLUMNS = gridSide(columns);
+  LEVELS = gridSide(levels);
+  SLOTS = COLUMNS * LEVELS;
+  // стили поля и картинки билда (main.css)
+  const style = globalThis.document?.documentElement?.style;
+  style?.setProperty('--build-columns', COLUMNS);
+  style?.setProperty('--build-rows', LEVELS);
+}
+
+// номер уровня римскими цифрами, как на кнопках рядов
+export const roman = (level) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][level] ?? String(level);
 
 export const emptyBody = () => new Array(SLOTS).fill(null);
 export const emptyActive = () => new Array(ACTIVE_SLOTS).fill(0);
 
-// уровень ряда слота: 0..5 -> 6, 30..35 -> 1
-export const levelOfSlot = (slot) => LEVELS - Math.floor(Number(slot) / ROW);
+// уровень ряда места: нижний ряд — 1
+export const levelOfSlot = (slot) => LEVELS - Math.floor(Number(slot) / COLUMNS);
 
-// слоты ряда уровня слева направо
+// место есть в сетке любого размера: первые шесть столбцов (больше — пропадут, если сетку уменьшат)
+export const inBaseColumns = (slot) => Number(slot) % COLUMNS < BASE;
+
+// места ряда уровня слева направо
 export function rowSlots(level) {
-  const start = (LEVELS - Number(level)) * ROW;
-  return [start, start + 1, start + 2, start + 3, start + 4, start + 5];
+  const start = (LEVELS - Number(level)) * COLUMNS;
+  return Array.from({ length: COLUMNS }, (_, column) => start + column);
 }
 
 // Первый пустой слот ряда таланта: справа налево (сеты) или слева направо (клик, превью таланта)
