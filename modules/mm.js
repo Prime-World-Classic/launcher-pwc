@@ -461,7 +461,35 @@ export class MM {
     }
   }
 
+  // Зимний кубок одному (режим 96): бой сразу, пять мест занимают боты самой карты, герой
+  // у всех один — выбирать его не нужно. Кнопка серая до запуска, как у тренировки.
+  static async startCupTraining() {
+    if (CastleNAVBAR.trainingStarting) return;
+    if (MM.isBlockedByUpdate()) return;
+    if (!NativeAPI.status) return App.error(Lang.text('windowsLauncherRequired'));
+
+    CastleNAVBAR.setTrainingStarting(true);
+
+    try {
+      if ((await MM.gameStartCheck()) === false) {
+        CastleNAVBAR.setTrainingStarting(false);
+        return;
+      }
+
+      await App.api.request(App.CURRENT_MM, 'start', {
+        version: App.PW_VERSION, mode: CastleNAVBAR.CUP_TRAINING_MODE, mac: await NativeAPI.getMACAdresses(), cache: await NativeAPI.getCacheIndex(), v: 2,
+      });
+    } catch (error) {
+      CastleNAVBAR.setTrainingStarting(false);
+      App.error(error);
+    }
+  }
+
   static async start() {
+    if (!MM.active && CastleNAVBAR.isCupTraining()) {
+      return MM.startCupTraining();
+    }
+
     // «В бой!» в режиме «Тренировка»: герой выбран — сразу в бой, нет — выбор героя
     if (!MM.active && CastleNAVBAR.isTraining()) {
       const heroId = Number(MM.activeSelectHero) || 0;

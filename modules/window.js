@@ -2188,6 +2188,8 @@ export class Window {
   // MM mode id -> name: 0..5 are the castle mode buttons (gm1..gm6)
   static spectateModeName(mode) {
     if (mode >= 0 && mode <= 5) return Lang.text(`gm${mode + 1}`);
+    if (mode === 6) return Lang.text('gm8');
+    if (mode === 96) return Lang.text('gm9');
     if (mode === 97) return Lang.text('spectateModeTournament');
     if (mode === 99) return Lang.text('training');
     return '';

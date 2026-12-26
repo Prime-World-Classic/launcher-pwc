@@ -691,6 +691,8 @@ body.castle-cinematic {
 .castle-button-play-m5,
 .castle-button-play-m6,
 .castle-button-play-m7,
+.castle-button-play-m8,
+.castle-button-play-m9,
 .castle-button-play-1,
 .castle-button-play-2,
 .castle-button-play-3,
@@ -716,7 +718,9 @@ body.castle-cinematic {
 .castle-button-play-m4:hover::after,
 .castle-button-play-m5:hover::after,
 .castle-button-play-m6:hover::after,
-.castle-button-play-m7:hover::after {
+.castle-button-play-m7:hover::after,
+.castle-button-play-m8:hover::after,
+.castle-button-play-m9:hover::after {
   display: flex;
   position: absolute;
   z-index: 13002;
@@ -743,7 +747,9 @@ body.castle-cinematic {
 .castle-button-play-m4:hover,
 .castle-button-play-m5:hover,
 .castle-button-play-m6:hover,
-.castle-button-play-m7:hover {
+.castle-button-play-m7:hover,
+.castle-button-play-m8:hover,
+.castle-button-play-m9:hover {
   border-radius: 50%;
   outline: 0.12cqh solid rgba(77, 235, 237, 0.94);
   outline-offset: 0.48cqh;
@@ -757,7 +763,9 @@ body.castle-cinematic {
 .castle-button-play-m4:hover::before,
 .castle-button-play-m5:hover::before,
 .castle-button-play-m6:hover::before,
-.castle-button-play-m7:hover::before {
+.castle-button-play-m7:hover::before,
+.castle-button-play-m8:hover::before,
+.castle-button-play-m9:hover::before {
   display: block;
   position: absolute;
   z-index: 13003;
@@ -791,6 +799,12 @@ body.castle-cinematic {
 }
 .castle-button-play-m7:hover::before {
   content: var(--filter-text-title, 'Training');
+}
+.castle-button-play-m8:hover::before {
+  content: var(--filter-text-title, 'Winter Cup');
+}
+.castle-button-play-m9:hover::before {
+  content: var(--filter-text-title, 'Cup with bots');
 }
 .castle-button-play-m1:hover::after {
   content: var(
@@ -831,6 +845,12 @@ body.castle-cinematic {
 .castle-button-play-m7:hover::after {
   content: var(--filter-text-hover, '');
 }
+.castle-button-play-m8:hover::after {
+  content: var(--filter-text-hover, '');
+}
+.castle-button-play-m9:hover::after {
+  content: var(--filter-text-hover, '');
+}
 
 .castle-button-play-mode {
   z-index: 3;
@@ -849,7 +869,9 @@ body.castle-cinematic {
 .castle-button-play-m4,
 .castle-button-play-m5,
 .castle-button-play-m6,
-.castle-button-play-m7 {
+.castle-button-play-m7,
+.castle-button-play-m8,
+.castle-button-play-m9 {
   z-index: 1;
   width: 4vh;
   aspect-ratio: 1/1;
@@ -866,14 +888,14 @@ body.castle-cinematic {
    left and right of the party slots; left (vh) and display are set by CastleNAVBAR.layoutModes,
    the selected mode is hidden (it is in the circle) */
 .castle-button-play.is-mode-wings
-  :is(.castle-button-play-m1, .castle-button-play-m2, .castle-button-play-m3, .castle-button-play-m4, .castle-button-play-m5, .castle-button-play-m6, .castle-button-play-m7) {
+  :is(.castle-button-play-m1, .castle-button-play-m2, .castle-button-play-m3, .castle-button-play-m4, .castle-button-play-m5, .castle-button-play-m6, .castle-button-play-m7, .castle-button-play-m8, .castle-button-play-m9) {
   z-index: 2;
   top: 0.6vh;
   right: auto;
 }
 
 .castle-button-play
-  :is(.castle-button-play-m1, .castle-button-play-m2, .castle-button-play-m3, .castle-button-play-m4, .castle-button-play-m5, .castle-button-play-m6, .castle-button-play-m7):hover {
+  :is(.castle-button-play-m1, .castle-button-play-m2, .castle-button-play-m3, .castle-button-play-m4, .castle-button-play-m5, .castle-button-play-m6, .castle-button-play-m7, .castle-button-play-m8, .castle-button-play-m9):hover {
   z-index: 8;
 }
 
@@ -904,6 +926,14 @@ body.castle-cinematic {
 
 .castle-button-play-m7 {
   background-image: url('img/m7_hd.png');
+}
+
+.castle-button-play-m8 {
+  background-image: url('img/m8.png');
+}
+
+.castle-button-play-m9 {
+  background-image: url('img/m9.png');
 }
 
 /* wing: piece of the b8 strip with N sockets, cut as two halves (left end and right end of the
@@ -951,6 +981,8 @@ body.castle-cinematic {
 .castle-button-play-m5:after,
 .castle-button-play-m6:after,
 .castle-button-play-m7:after,
+.castle-button-play-m8:after,
+.castle-button-play-m9:after,
 .account-rating-menu-item:after {
   font: 0.7vh/1 'DejaVuSans', sans-serif; /* Изменено с vw на vh */
   position: absolute;
@@ -966,7 +998,9 @@ body.castle-cinematic {
 .castle-button-play-m4:after,
 .castle-button-play-m5:after,
 .castle-button-play-m6:after,
-.castle-button-play-m7:after {
+.castle-button-play-m7:after,
+.castle-button-play-m8:after,
+.castle-button-play-m9:after {
   top: 4.3vh;
   left: 50%;
   width: 4.8vh;
@@ -1002,6 +1036,12 @@ body.castle-cinematic {
 .castle-button-play-m7:after {
   content: var(--filter-text, 'Training');
 }
+.castle-button-play-m8:after {
+  content: var(--filter-text, 'Winter Cup');
+}
+.castle-button-play-m9:after {
+  content: var(--filter-text, 'Cup with bots');
+}
 
 .castle-button-play-m1:hover::after,
 .castle-button-play-m2:hover::after,
@@ -1009,7 +1049,9 @@ body.castle-cinematic {
 .castle-button-play-m4:hover::after,
 .castle-button-play-m5:hover::after,
 .castle-button-play-m6:hover::after,
-.castle-button-play-m7:hover::after {
+.castle-button-play-m7:hover::after,
+.castle-button-play-m8:hover::after,
+.castle-button-play-m9:hover::after {
   display: flex;
   position: absolute;
   z-index: 13002;

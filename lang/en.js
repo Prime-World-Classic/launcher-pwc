@@ -567,6 +567,8 @@ export const en = {
     gm5: 'Challenges',
     gm6: 'Duel',
     gm7: 'Training',
+    gm8: 'Winter Cup',
+    gm9: 'Cup with bots',
     gmTeam: '{n}v{n}',
     gmPlayers: 'player|players',
     gm1_hover:
@@ -582,6 +584,10 @@ export const en = {
     gm6_hover: 'Duel\\AA {team} PvP battle mode featuring objectives that allow victory to be achieved in multiple ways.',
     gm7_hover:
       'Training\\AA solo battle on the training map — starts right away, no queue and no rating, without the party or bots. You play the hero chosen in your party slot. Click Training again to turn the mode off. Training with bots — the «+» helmets next to the mode circle.',
+    gm8_hover:
+      'Winter Cup\\A{team} mini-games in rounds: snowballs, hockey, curling, slalom and more. Teams vote for the game before each round, and the team with the most points takes the cup. Everyone plays the same hero, no talents needed. No rating.',
+    gm9_hover:
+      'Cup with bots\\AWinter Cup on your own: 2 bots on your team and 3 against you. The battle starts right away, with no queue, party or rating.',
     fight: 'Fight!',
     cancel: 'Cancel',
     titleСhildren17_1: 'Division - players grouped under the same rank,\ncompeting with similar matchmaking winrates.',

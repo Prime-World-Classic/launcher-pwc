@@ -26,6 +26,8 @@ export class CastleNAVBAR {
     3: { limit: 10 },
     4: { limit: 10, oneteam: true },
     5: { limit: 2 },
+    6: { limit: 6 },
+    96: { limit: 1 },
     99: { limit: 1 },
   };
 
@@ -37,22 +39,33 @@ export class CastleNAVBAR {
   static TRAINING_MODE = 99;
 
   // Режимы в списке по порядку (id бэкенда). Кнопки 0..5 — children[11..16],
-  // тренировка — отдельный элемент trainingButton (индексы children[17+] заняты).
-  static MODES = [0, 1, 2, 3, 4, 5, 99];
+  // остальные — отдельные элементы extraButtons (индексы children[17+] заняты).
+  // Зимний кубок: 6 — поиск 3 на 3, 96 — тот же кубок одному с ботами, сразу, без поиска.
+  static CUP_MODE = 6;
 
-  static trainingButton = null;
+  static CUP_TRAINING_MODE = 96;
+
+  static MODES = [0, 1, 2, 3, 4, 5, 6, 96, 99];
+
+  static extraButtons = {};
+
+  static get trainingButton() {
+    return CastleNAVBAR.extraButtons[CastleNAVBAR.TRAINING_MODE] || null;
+  }
 
   static modeButton(modeId) {
     if (!CastleNAVBAR.MODES.includes(modeId)) {
       return null;
     }
 
-    return modeId === CastleNAVBAR.TRAINING_MODE ? CastleNAVBAR.trainingButton : CastleNAVBAR.body.children[11 + modeId];
+    return modeId > 5 ? CastleNAVBAR.extraButtons[modeId] : CastleNAVBAR.body.children[11 + modeId];
   }
 
-  // ключ строк режима: gm1..gm6, тренировка — gm7
+  // ключ строк режима: gm1..gm6, тренировка — gm7, Зимний кубок — gm8, он же с ботами — gm9
   static modeKey(modeId) {
-    return `gm${modeId === CastleNAVBAR.TRAINING_MODE ? 7 : modeId + 1}`;
+    const extra = { [CastleNAVBAR.TRAINING_MODE]: 7, [CastleNAVBAR.CUP_MODE]: 8, [CastleNAVBAR.CUP_TRAINING_MODE]: 9 };
+
+    return `gm${extra[modeId] || modeId + 1}`;
   }
 
   // Тренировка двух видов, у обеих режим 99: одиночная (кнопка «Тренировка» в списке —
@@ -62,6 +75,15 @@ export class CastleNAVBAR {
 
   static isTraining() {
     return CastleNAVBAR.mode === CastleNAVBAR.TRAINING_MODE;
+  }
+
+  static isCupTraining() {
+    return CastleNAVBAR.mode === CastleNAVBAR.CUP_TRAINING_MODE;
+  }
+
+  // бой сразу, без поиска: очереди, бана поиска и режима пати у таких режимов нет
+  static isInstant(modeId = CastleNAVBAR.mode) {
+    return modeId === CastleNAVBAR.TRAINING_MODE || modeId === CastleNAVBAR.CUP_TRAINING_MODE;
   }
 
   static isBotsTraining() {
@@ -174,7 +196,7 @@ export class CastleNAVBAR {
   }
 
   static async refreshSearchBan() {
-    if (CastleNAVBAR.isTraining()) {
+    if (CastleNAVBAR.isInstant()) {
       CastleNAVBAR.setSearchBan(null);
       return;
     }
@@ -293,9 +315,13 @@ export class CastleNAVBAR {
       CastleNAVBAR.body.append(DOM({domaudio: domAudioPresets.defaultButton, style: item }));
     }
 
-    // кнопка режима «Тренировка» — после всех индексированных детей, чтобы не сдвигать их
-    CastleNAVBAR.trainingButton = DOM({ domaudio: domAudioPresets.defaultButton, style: 'castle-button-play-m7' });
-    CastleNAVBAR.body.append(CastleNAVBAR.trainingButton);
+    // кнопки остальных режимов — после всех индексированных детей, чтобы не сдвигать их
+    for (const modeId of CastleNAVBAR.MODES.filter((id) => id > 5)) {
+      const style = `castle-button-play-m${CastleNAVBAR.modeKey(modeId).slice(2)}`;
+
+      CastleNAVBAR.extraButtons[modeId] = DOM({ domaudio: domAudioPresets.defaultButton, style });
+      CastleNAVBAR.body.append(CastleNAVBAR.extraButtons[modeId]);
+    }
 
     // Шлемы «+» по бокам от круга режима: выбирают тренировку с ботами (боты появляются
     // в пати, trainingBots.js), в том числе из одиночной. Бой запускается кнопкой «В бой!».
@@ -372,7 +398,7 @@ export class CastleNAVBAR {
     for (const modeId of CastleNAVBAR.MODES) {
       const element = CastleNAVBAR.modeButton(modeId);
 
-      if (modeId !== CastleNAVBAR.TRAINING_MODE) {
+      if (!CastleNAVBAR.isInstant(modeId)) {
         element.append(DOM({ style: 'castle-button-play-queue-mode' }));
       }
 
@@ -796,11 +822,13 @@ export class CastleNAVBAR {
 
     // одиночная тренировка — только у себя: режим пати (PMode/PUpdate, в том числе эхо
     // своей же смены) её не сбрасывает; переводит только тренировка с ботами от лидера
-    if (!syncParty && !training && CastleNAVBAR.isTraining() && !CastleNAVBAR.trainingBots) {
+    const cupTraining = modeSelect === CastleNAVBAR.CUP_TRAINING_MODE;
+
+    if (!syncParty && !training && (CastleNAVBAR.isCupTraining() || (CastleNAVBAR.isTraining() && !CastleNAVBAR.trainingBots))) {
       return;
     }
 
-    if (training && CastleNAVBAR.mode !== CastleNAVBAR.TRAINING_MODE) {
+    if ((training || cupTraining) && !CastleNAVBAR.isInstant()) {
       CastleNAVBAR.modeBeforeTraining = CastleNAVBAR.mode;
     }
 
@@ -831,7 +859,7 @@ export class CastleNAVBAR {
 	
 	// «Тренировка» с ботами — режим всей пати (pw-api trainingBots.js), как и остальные
 	// одиночная тренировка — только у себя: пати остаётся (или возвращается) в прежнем режиме
-	const partyMode = training && !CastleNAVBAR.trainingBots ? CastleNAVBAR.modeBeforeTraining : CastleNAVBAR.mode;
+	const partyMode = cupTraining || (training && !CastleNAVBAR.trainingBots) ? CastleNAVBAR.modeBeforeTraining : CastleNAVBAR.mode;
 	const inParty = Number(MM.partyMembersCount || 1) > 1;
 	if(syncParty && inParty && MM.partyId && (String(MM.partyId) === String(App.storage?.data?.id))){
 
@@ -879,14 +907,14 @@ export class CastleNAVBAR {
       badge.classList.toggle('is-empty', !players);
 
       // у тренировки очереди нет — бейдж не показываем
-      badge.style.display = CastleNAVBAR.isTraining() ? 'none' : '';
+      badge.style.display = CastleNAVBAR.isInstant() ? 'none' : '';
 
       badge.dataset.tooltip = `${Lang.text(CastleNAVBAR.modeKey(CastleNAVBAR.mode))}\n${Lang.text('mmQueueSearching').replace('{n}', players)}${parties ? `\n${Lang.text('mmQueueParties').replace('{n}', parties)}` : ''}`;
     }
 
     // бейджи у каждого режима в крыльях (ноль — приглушённый)
     for (const modeId of CastleNAVBAR.MODES) {
-      if (modeId === CastleNAVBAR.TRAINING_MODE) {
+      if (CastleNAVBAR.isInstant(modeId)) {
         continue;
       }
 
