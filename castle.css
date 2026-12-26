@@ -936,6 +936,59 @@ body.castle-cinematic {
   background-image: url('img/m9.png');
 }
 
+/* the label stays on the strip: one line instead of two */
+.castle-button-play :is(.castle-button-play-m8, .castle-button-play-m9):not(:hover)::after {
+  width: max-content;
+  white-space: nowrap;
+}
+
+/* the cup has one socket in the list; "with bots" drops down under it while the cursor is on either
+   button (CastleNAVBAR.openCupChoice): an offshoot of the b8 strip with one socket (b8_drop.png,
+   covers the strip's bottom border at its base); both tooltips move below it */
+.castle-button-play .castle-button-play-m9.is-cup-choice {
+  z-index: 9;
+  top: 7.59vh;
+}
+
+.castle-button-play.is-mode-wings .castle-button-play-m9.is-cup-choice {
+  top: 4.24vh;
+}
+
+.castle-button-play-cup-panel {
+  position: absolute;
+  z-index: 0;
+  top: 7.955vh;
+  width: 4.947vh;
+  height: 4.114vh;
+  transform: translateX(-50%);
+  display: none;
+  background: url('img/b8_drop.png') no-repeat center / 100% 100%;
+}
+
+.castle-button-play.is-mode-wings .castle-button-play-cup-panel {
+  top: 4.605vh;
+}
+
+.castle-button-play-cup-panel.is-open {
+  display: block;
+}
+
+.castle-button-play-m8.is-cup-open:hover::after {
+  top: 13vh;
+}
+
+.castle-button-play-m8.is-cup-open:hover::before {
+  top: 13.3vh;
+}
+
+.castle-button-play-m9.is-cup-choice:hover::after {
+  top: 6.8vh;
+}
+
+.castle-button-play-m9.is-cup-choice:hover::before {
+  top: 7.1vh;
+}
+
 /* wing: piece of the b8 strip with N sockets, cut as two halves (left end and right end of the
    strip) that meet at the middle, so any N keeps both rounded ends; the socket next to the circle
    is covered by the party slot pill (b5/b4); left and width are set from JS */

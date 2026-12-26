@@ -47,6 +47,15 @@ export class CastleNAVBAR {
 
   static MODES = [0, 1, 2, 3, 4, 5, 6, 96, 99];
 
+  // Кубок в списке один: «с ботами» своей лунки не имеет, выпадает под кубком при
+  // наведении (openCupChoice). LIST_MODES — режимы с лункой в списке.
+  static LIST_MODES = CastleNAVBAR.MODES.filter((modeId) => modeId !== CastleNAVBAR.CUP_TRAINING_MODE);
+
+  static cupChoiceTimer = null;
+
+  // подложка под «с ботами» — отросток полосы списка на одну лунку (img/b8_drop.png)
+  static cupPanel = null;
+
   static extraButtons = {};
 
   static get trainingButton() {
@@ -281,7 +290,9 @@ export class CastleNAVBAR {
     const key = CastleNAVBAR.modeKey(modeId);
     const title = Lang.text(key);
     const hoverText = CastleNAVBAR.modeHoverText(modeId, `${key}_hover`);
-    element.style.setProperty('--filter-text', `'${title}'`);
+    // подпись под кнопкой: у кубка с ботами — короткая, чтобы помещалась на полосе в строку
+    const label = modeId === CastleNAVBAR.CUP_TRAINING_MODE ? Lang.text('gm9_label') : title;
+    element.style.setProperty('--filter-text', `'${label}'`);
     element.style.setProperty('--filter-text-title', `'${title}'`);
     element.style.setProperty('--filter-text-hover', `'${hoverText}'`);
   }
@@ -369,7 +380,10 @@ export class CastleNAVBAR {
       }
     };
 
-    for (const element of [CastleNAVBAR.body.children[9], CastleNAVBAR.body.children[10], ...CastleNAVBAR.MODES.map((modeId) => CastleNAVBAR.modeButton(modeId))]) {
+    CastleNAVBAR.cupPanel = DOM({ style: 'castle-button-play-cup-panel' });
+    CastleNAVBAR.body.append(CastleNAVBAR.cupPanel);
+
+    for (const element of [CastleNAVBAR.body.children[9], CastleNAVBAR.body.children[10], CastleNAVBAR.cupPanel, ...CastleNAVBAR.MODES.map((modeId) => CastleNAVBAR.modeButton(modeId))]) {
       element.addEventListener('mouseenter', () => {
         if (CastleNAVBAR.isWingsView()) {
           CastleNAVBAR.loadModeTeams();
@@ -384,6 +398,11 @@ export class CastleNAVBAR {
           CastleNAVBAR.closeModeMenuSoon();
         }
       });
+    }
+
+    for (const element of [CastleNAVBAR.modeButton(CastleNAVBAR.CUP_MODE), CastleNAVBAR.modeButton(CastleNAVBAR.CUP_TRAINING_MODE), CastleNAVBAR.cupPanel]) {
+      element.addEventListener('mouseenter', () => CastleNAVBAR.openCupChoice());
+      element.addEventListener('mouseleave', () => CastleNAVBAR.closeCupChoiceSoon());
     }
 
     CastleNAVBAR.wings = [DOM({ style: 'castle-button-play-wing' }), DOM({ style: 'castle-button-play-wing' })];
@@ -685,7 +704,13 @@ export class CastleNAVBAR {
     const { scale, end, pitch, slotLeft, slotRight } = CastleNAVBAR.WING;
     // выбранный режим (и «Тренировка» тоже) стоит в круге, в крыльях его нет;
     // выйти из тренировки — выбрать другой режим
-    const others = CastleNAVBAR.MODES.filter((modeId) => modeId !== CastleNAVBAR.mode);
+    // если выбран кубок, его лунку занимает второй вариант (с ботами / с игроками) —
+    // иначе до него не добраться: выпадать не из чего
+    const others = CastleNAVBAR.LIST_MODES.filter((modeId) => modeId !== CastleNAVBAR.mode || modeId === CastleNAVBAR.CUP_MODE)
+      .map((modeId) => (modeId === CastleNAVBAR.mode ? CastleNAVBAR.CUP_TRAINING_MODE : modeId));
+
+    CastleNAVBAR.hideCupChoice();
+
     const leftCount = Math.ceil(others.length / 2);
     const sides = [others.slice(0, leftCount), others.slice(leftCount)];
 
@@ -715,16 +740,64 @@ export class CastleNAVBAR {
   // режим, собранная из двух половин b8.png, как крылья; по центру .castle-button-play.
   static layoutMenu() {
     const { scale, end, pitch } = CastleNAVBAR.WING;
-    const width = (2 * end + (CastleNAVBAR.MODES.length - 1) * pitch) * scale;
+    const width = (2 * end + (CastleNAVBAR.LIST_MODES.length - 1) * pitch) * scale;
     const left = (15 - width) / 2;
     const strip = CastleNAVBAR.body.children[10];
 
     strip.style.left = `${left}vh`;
     strip.style.width = `${width}vh`;
 
-    CastleNAVBAR.MODES.forEach((modeId, index) => {
+    CastleNAVBAR.LIST_MODES.forEach((modeId, index) => {
       CastleNAVBAR.modeButton(modeId).style.left = `${left + (end + index * pitch) * scale - 2}vh`;
     });
+  }
+
+  // Выбор «Кубок с ботами» под кнопкой кубка: открыт, пока курсор на кубке или на нём самом.
+  static openCupChoice() {
+    clearTimeout(CastleNAVBAR.cupChoiceTimer);
+
+    const cup = CastleNAVBAR.modeButton(CastleNAVBAR.CUP_MODE);
+    const choice = CastleNAVBAR.modeButton(CastleNAVBAR.CUP_TRAINING_MODE);
+
+    // в крыльях при выбранном кубке варианты меняются местами в одной лунке, выпадать нечему
+    if (CastleNAVBAR.isWingsView() && [CastleNAVBAR.CUP_MODE, CastleNAVBAR.CUP_TRAINING_MODE].includes(CastleNAVBAR.mode)) {
+      return;
+    }
+
+    cup.classList.toggle('is-cup-open', true);
+    choice.classList.toggle('is-cup-choice', true);
+    choice.style.left = cup.style.left;
+    choice.style.display = 'block';
+
+    if (CastleNAVBAR.cupPanel) {
+      // по центру кнопки (кнопка — квадрат 4vh)
+      CastleNAVBAR.cupPanel.style.left = `${parseFloat(cup.style.left) + 2}vh`;
+      CastleNAVBAR.cupPanel.classList.toggle('is-open', true);
+    }
+  }
+
+  static closeCupChoiceSoon() {
+    clearTimeout(CastleNAVBAR.cupChoiceTimer);
+
+    CastleNAVBAR.cupChoiceTimer = setTimeout(() => {
+      const choice = CastleNAVBAR.modeButton(CastleNAVBAR.CUP_TRAINING_MODE);
+
+      // кнопка могла встать в лунку крыла, пока шёл таймер, — такую не прячем
+      if (choice.classList.contains('is-cup-choice')) {
+        CastleNAVBAR.hideCupChoice();
+      }
+    }, 200);
+  }
+
+  static hideCupChoice() {
+    clearTimeout(CastleNAVBAR.cupChoiceTimer);
+
+    const choice = CastleNAVBAR.modeButton(CastleNAVBAR.CUP_TRAINING_MODE);
+
+    CastleNAVBAR.modeButton(CastleNAVBAR.CUP_MODE).classList.toggle('is-cup-open', false);
+    choice.classList.toggle('is-cup-choice', false);
+    CastleNAVBAR.cupPanel?.classList.toggle('is-open', false);
+    choice.style.display = 'none';
   }
 
   static isWingsView() {
@@ -793,7 +866,7 @@ export class CastleNAVBAR {
 
       CastleNAVBAR.layoutMenu();
 
-      for (const element of [CastleNAVBAR.body.children[10], ...CastleNAVBAR.MODES.map((modeId) => CastleNAVBAR.modeButton(modeId))]) {
+      for (const element of [CastleNAVBAR.body.children[10], ...CastleNAVBAR.LIST_MODES.map((modeId) => CastleNAVBAR.modeButton(modeId))]) {
         element.style.display = 'block';
       }
     }
@@ -801,6 +874,8 @@ export class CastleNAVBAR {
 
   static hideModeMenu() {
     CastleNAVBAR.body.children[5].style.display = 'flex';
+
+    CastleNAVBAR.hideCupChoice();
 
     for (const element of [CastleNAVBAR.body.children[10], ...CastleNAVBAR.MODES.map((modeId) => CastleNAVBAR.modeButton(modeId))]) {
       element.style.display = 'none';

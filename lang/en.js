@@ -569,6 +569,7 @@ export const en = {
     gm7: 'Training',
     gm8: 'Winter Cup',
     gm9: 'Cup with bots',
+    gm9_label: 'With bots',
     gmTeam: '{n}v{n}',
     gmPlayers: 'player|players',
     gm1_hover:
