@@ -115,6 +115,11 @@ export class Build {
     BuildSettings.button?.remove();
   }
 
+  // Тамбур закрылся: билд в открытом под ним окне мог устареть (build/editor.js refreshOutside)
+  static refreshAfterTambur(saved) {
+    return BuildEditor.shown?.refreshOutside(saved);
+  }
+
   static CleanInvalidDescriptions() {
     for (const view of document.querySelectorAll('.build-description')) if (view !== BuildEditor.shown?.descriptionView) view.remove();
   }

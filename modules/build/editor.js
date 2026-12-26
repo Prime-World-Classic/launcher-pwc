@@ -253,6 +253,38 @@ export class BuildEditor {
     this.reopen(this.targetId);
   }
 
+  // Билд правили мимо окна (тамбур открывается поверх него): выбранный билд героя — с сервера,
+  // отличается от показанного — окно заново. Иначе в окне остаётся старый состав, и первая же
+  // правка в нём затёрла бы поставленное в тамбуре. saved — когда правки тамбура дошли до сервера.
+  async refreshOutside(saved) {
+    if (this.preview) return;
+    const stillOn = () => this.alive && BuildEditor.shown === this && BuildEditor.opening === this;
+    let fresh = null;
+    try {
+      await saved;
+      await this.sync?.idle();
+      if (!stillOn()) return;
+      // 0 — выбранный билд: в тамбуре могли переключить вкладку
+      fresh = await BuildStore.fetch(this.heroId, 0, stillOn);
+    } catch {
+      return;
+    }
+    if (!fresh || !stillOn() || this.showsSame(fresh)) return;
+    // окно спрятано под Залом славы — оно не вернётся, билд откроют заново уже свежим
+    if (Window.hiddenBuild?.editor === this) return Window.dropHiddenBuild();
+    if (this.isWindow && Window.windows.main?.id !== 'wbuild') return;
+    return this.reopen(0);
+  }
+
+  // Ответ build.data — тот же билд, поле, панель и галочки, что сейчас в окне
+  showsSame(data) {
+    const flat = (list, size) => Array.from({ length: size }, (_, i) => Number(list?.[i]?.id ?? list?.[i]) || 0).join();
+    return Number(data.id) === Number(this.buildId)
+      && flat(data.body, SLOTS) === flat(this.body, SLOTS)
+      && flat(data.active, ACTIVE_SLOTS) === flat(this.active, ACTIVE_SLOTS)
+      && flat(data.profile, 9) === flat(this.heroPanel.profile, 9);
+  }
+
   schedulePrefetch(delay = 400) {
     clearTimeout(this._prefetchTimer);
     this._prefetchTimer = setTimeout(() => {

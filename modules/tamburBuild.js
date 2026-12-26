@@ -282,6 +282,7 @@ export class TamburBuild {
   static session = null;
   static view = null; // { field, heroId, buildId, ids, onChange }
   static popup = null; // { root, slot, tooltip, cleanup }
+  static saving = Promise.resolve(); // правки закрытых сессий, которые ещё уходят на сервер
   static previewIds = [];
   static rules = {}; // фильтр библиотеки: rarity / active — показанные значения (нет ключа — все)
   static fieldTooltip = null; // описание таланта поля
@@ -376,6 +377,9 @@ export class TamburBuild {
   }
 
   static dropSession() {
+    // правка ещё в пути — окно билда после тамбура дождётся её (reset)
+    const sync = TamburBuild.session?.sync;
+    if (sync) TamburBuild.saving = Promise.all([TamburBuild.saving, sync.idle()]);
     TamburBuild.fieldTooltip?.destroy();
     TamburBuild.fieldTooltip = null;
     TamburBuild.session?.destroy();
@@ -688,8 +692,10 @@ export class TamburBuild {
 
   // Тамбур закрыт
   static reset() {
+    const changedOnServer = !!TamburBuild.view && !TamburBuild.view.preview;
     TamburBuild.close();
     TamburBuild.dropSession();
+    if (changedOnServer) Build.refreshAfterTambur(TamburBuild.saving);
     TamburBuild.view = null;
     TamburBuild.rules = {};
   }

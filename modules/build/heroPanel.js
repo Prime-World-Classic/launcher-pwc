@@ -226,6 +226,7 @@ export class HeroPanel {
       if (!ed.preview) await App.api.request('build', 'setProfile', { id: ed.buildId, index, value: on });
       if (!ed.alive) return;
       ed.engine.profile[key] = on ? 1 : 0;
+      this.profile[index] = on ? 1 : 0;
       show();
       ed.renderStats();
       ed.afterChange();
