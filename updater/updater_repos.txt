@@ -1,0 +1,11 @@
+# PW NanoUpdater configuration for the updater installed in Launcher\content\updater.
+# This updater updates the main updater in Tools. Paths are resolved relative to this config file.
+# Branch is passed to the updater as a launch parameter (--branch main|test).
+#
+# repo <local-path> <label> / mirror <git-url>. An origin outside this list is repointed to an
+# active mirror and fetched, not re-cloned (see the note in the Tools-side config).
+
+repo ..\..\..\Tools tools
+mirror https://gitlab.com/prime-world-classic/updater.git
+mirror https://github.com/Prime-World-Classic/updater.git
+mirror https://gitverse.ru/prime_world_classic/updater.git

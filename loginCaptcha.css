@@ -1,0 +1,87 @@
+dialog.login-captcha {
+  width: min(384px, 94vw);
+  max-width: none;
+  max-height: 96dvh;
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #fce5bc;
+  filter: drop-shadow(0 8px 18px #000b);
+}
+.login-captcha::backdrop { background: #00131ecc; }
+.login-captcha form.login-box-forma-inputs {
+  box-sizing: border-box;
+  display: grid;
+  position: relative;
+  width: 100%;
+  padding: 53px 7% 22px;
+  gap: 16px;
+  background: url(img/main.png) center / 100% 100% no-repeat;
+  font: 16px/1.3 DejaVuSans, "DejaVu Sans", sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+}
+.login-captcha .auth-window-title {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 13%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+}
+.login-captcha label { min-width: 0; text-wrap: balance; }
+.login-captcha .retry { color: #ffba97; }
+.login-captcha img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  margin: 14px auto;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px #bda255, 0 2px 6px #0009;
+}
+.login-captcha form label input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  min-height: 46px;
+  padding: 6px 0 6px 8px;
+  text-align: center;
+  font: bold 24px/1.2 monospace;
+  letter-spacing: 8px;
+  text-transform: uppercase;
+  user-select: text;
+  color: white;
+  background: linear-gradient(0deg, #0c5c6b, #062938);
+  border: 2px groove #9e9b68;
+  border-radius: 8px;
+}
+.login-captcha input:focus { outline: 1px solid #ebcd5d; }
+.login-captcha form > div:last-child {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.login-captcha button.login-box-forma-button {
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  padding: 6px;
+  font: 18px/1 DejaVuSans, "DejaVu Sans", sans-serif;
+  color: #fffae8;
+  text-shadow: 0 1px 2px #000;
+  border: 2px solid #cfac35;
+  border-radius: 9px;
+  background: linear-gradient(#ffd53d, #eca900 24%, #a96800 66%, #e3a000);
+  box-shadow: inset 0 2px 3px #fff7aa73, inset 0 -3px 4px #4426006b, 0 0 0 1px #4b3305;
+}
+.login-captcha button.login-box-forma-button--steam {
+  background: linear-gradient(#65341f, #4e1407 34%, #310802);
+  border-color: #a86e43;
+}
+.login-captcha button:disabled {
+  filter: grayscale(.8) brightness(.7);
+  cursor: default;
+}
+.login-captcha button:enabled:hover { filter: brightness(1.12); }
+.login-captcha button:enabled:active { filter: brightness(.9); }

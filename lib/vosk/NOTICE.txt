@@ -1,0 +1,8 @@
+vosk-browser 0.0.8 — https://github.com/ccoreilly/vosk-browser
+License: Apache-2.0 (npm package metadata). Vosk/Kaldi — Apache-2.0.
+Russian model: vosk-model-small-ru-0.22 by Alpha Cephei, Apache-2.0.
+https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+ZIP SHA-256 961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4
+Repacked as model/ in a .tar.gz for vosk-browser. Contents unchanged.
+See LICENSE.txt for Apache-2.0 terms.
+Browser archive SHA-256 73a0f35b825961dfe13ca16874dea72608245ad378bda50e0cca725d59b8bcf9
