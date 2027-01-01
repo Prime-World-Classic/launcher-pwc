@@ -198,15 +198,17 @@ export class PWGame {
 
   // Сколько проб на адрес при выборе входа и шаг между ними. Одна проба могла
   // попасть во всплеск задержки (на боксах до 200 мс примерно в 10% замеров)
-  // и перепутать порядок адресов.
-  static GAME_PROBE_COUNT = 3;
+  // и перепутать порядок адресов, а точку входа с потерями (например, под атакой)
+  // по одной-трём пробам не отличить от хорошей.
+  static GAME_PROBE_COUNT = 10;
 
-  static GAME_PROBE_GAP_MS = 150;
+  static GAME_PROBE_GAP_MS = 80;
 
-  // Лучшее (минимальное) время ответа из нескольких проб; null — ни одного ответа.
+  // { rtt — лучшее (минимальное) время ответа, null — ни одного ответа; lost — сколько
+  // проб осталось без ответа }.
   // Пробы идут внахлёст, а не подряд: адрес без ответа задерживает запуск на
-  // таймаут плюс 2 шага, а не на таймаут × число проб.
-  static async bestGameProbe(ip, port, timeoutMs = 2000) {
+  // таймаут плюс шаги, а не на таймаут × число проб.
+  static async gameProbes(ip, port, timeoutMs = 2000) {
     let rtts = await Promise.all(Array.from({ length: PWGame.GAME_PROBE_COUNT }, async (_, i) => {
       if (i) {
         await new Promise((resolve) => setTimeout(resolve, i * PWGame.GAME_PROBE_GAP_MS));
@@ -214,12 +216,13 @@ export class PWGame {
       return PWGame.udpGameProbe(ip, port, timeoutMs);
     }));
     let answered = rtts.filter((rtt) => typeof rtt === 'number');
-    return answered.length ? Math.min(...answered) : null;
+    return { rtt: answered.length ? Math.min(...answered) : null, lost: rtts.length - answered.length };
   }
 
   // Orders the pool block for the client: reachable IPs first, sorted by
-  // response time (fastest first); unreachable ones appended at the end in
-  // their original order. The launcher never drops an address from the
+  // response time (fastest first); then the lossy ones (2+ more lost probes
+  // than the best address has — one lost probe may be the player's own link),
+  // least lossy first; unreachable ones appended at the end in their original order. The launcher never drops an address from the
   // block — a false-negative probe (or a broken local UDP path) must not
   // prevent the client from walking the pool itself; a total failure shows
   // up as an in-game error.
@@ -232,17 +235,19 @@ export class PWGame {
     // The login port of the pool is the target base port + 1 (all pool
     // servers run the same offsets); without a port — the legacy 27301.
     let loginPort = port ? port + 1 : PWGame.GAME_SERVER_LOGIN_PORT;
-    let rtts = await Promise.all(ips.map((ip) => PWGame.bestGameProbe(ip, loginPort)));
+    let probes = await Promise.all(ips.map((ip) => PWGame.gameProbes(ip, loginPort)));
     let reachable = [];
     let unreachable = [];
     for (let i = 0; i < ips.length; ++i) {
-      if (typeof rtts[i] === 'number') {
-        reachable.push({ ip: ips[i], rtt: rtts[i] });
+      if (typeof probes[i].rtt === 'number') {
+        reachable.push({ ip: ips[i], ...probes[i] });
       } else {
         unreachable.push(ips[i]);
       }
     }
-    reachable.sort((a, b) => a.rtt - b.rtt);
+    let leastLost = Math.min(...reachable.map((r) => r.lost));
+    let extraLost = (r) => (r.lost - leastLost > 1 ? r.lost : 0);
+    reachable.sort((a, b) => extraLost(a) - extraLost(b) || a.rtt - b.rtt);
 
     return PWGame.encodeIps(reachable.map((r) => r.ip).concat(unreachable));
   }
