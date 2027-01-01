@@ -1,3 +1,7 @@
+import { App } from './app.js';
+import { archiveDir } from './replayDownload.js';
+import { TrainingBots } from './trainingBots.js';
+import { replayTeams, replaySearch } from './replaySearch.js';
 import { DOM } from './dom.js';
 import { Lang } from './lang.js';
 import { NativeAPI } from './nativeApi.js';
@@ -6,16 +10,19 @@ import { ReplayUpload } from './replayUpload.js';
 import { readExeVersion } from './gameExeVersion.js';
 import { inspectReplay } from './replayFile.js';
 import { loadReplayArt, replayRoster } from './replayPreview.js';
-import { lastOrderAt, readReplayPreview, ReplayFormatError } from './replayParser.js';
+import { replayModeKey, lastOrderAt, readReplayPreview, ReplayFormatError } from './replayParser.js';
 import { domAudioPresets } from './domAudioPresets.js';
 
 const t = (key) => Lang.text(key);
 
-async function listReplays(version) {
+async function listReplays(version, archive) {
   const fs = NativeAPI.fileSystem;
   const path = NativeAPI.path;
   const oldProfile = NativeAPI.getOldGameUserDir();
-  const dirs = new Set([ReplayUpload.replaysDir(), oldProfile && path.join(oldProfile, ...ReplayUpload.REPLAYS_SUBDIR)].filter(Boolean));
+  const folders = archive ? [archiveDir()] : [
+    ReplayUpload.replaysDir(), oldProfile && path.join(oldProfile, ...ReplayUpload.REPLAYS_SUBDIR),
+  ];
+  const dirs = new Set(folders.filter(Boolean));
   const files = [];
   let damaged = 0;
   let incompatible = 0;
@@ -283,6 +290,7 @@ export function buildReplayLibrary(play) {
     return page;
   }
 
+  let archive = false;
   let replays = [];
   let busy = false;
   let controller;
@@ -290,15 +298,82 @@ export function buildReplayLibrary(play) {
   const status = note();
   const skipped = note();
   const details = DOM({ style: 'bs-replay-details' });
-  const list = DOM({ tag: 'select', style: 'bs-replay-list', size: 4 });
-  list.setAttribute('aria-label', t('bsCatReplays'));
-  list.addEventListener('change', () => {
+  const list = DOM({ style: ['bs-archive', 'bs-local-replays'], role: 'group', ariaLabel: t('bsCatReplays') });
+  let selectedIndex = -1;
+  let reader;
+  let observer;
+
+  function select(index) {
+    list.children[selectedIndex]?.setAttribute('aria-pressed', 'false');
+    selectedIndex = index;
+    list.children[index]?.setAttribute('aria-pressed', 'true');
     details.replaceChildren();
     status.textContent = '';
     updateActions();
-  });
+  }
 
-  const refresh = action('bsReplayRefresh', reload);
+  function renderRecords(version, selected) {
+    observer?.disconnect();
+    reader?.abort();
+    reader = new AbortController();
+    const { signal } = reader;
+    // Читаем только видимые записи, по одной. При прокрутке не держим файлы в памяти.
+    let pending = Promise.resolve();
+    const names = TrainingBots.loadPersistentIds().catch(() => []);
+    async function describe(button) {
+      if (signal.aborted || !button.isConnected) return;
+      const record = replays[Number(button.dataset.index)];
+      try {
+        const info = await readReplayPreview(NativeAPI.fileSystem, record.file, version, signal, true);
+        const ids = await names;
+        if (signal.aborted) return;
+        const players = replayRoster(info).map(h => ({
+          nickname: h.player || (h.bot ? t('bsReplayBot') : ''), team: h.team,
+          heroId: ids.indexOf(h.hero) + 1, hero: h.hero || t('bsReplayHero'),
+        }));
+        const mode = replayModeKey(info);
+        const duration = formatTime((info.stepCount - 1) * info.stepMs).split('.')[0];
+        button.firstChild.append(' · ' + (mode ? t(mode) : info.name || '—') + ' · ⏱ ' + duration);
+        button.lastChild.replaceWith(replayTeams(players));
+        if (!info.finished) button.append(note('bsReplayPartial'));
+      } catch {
+        if (!signal.aborted) button.lastChild.textContent = t('bsReplayReadFailed');
+      }
+    }
+    observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || signal.aborted) continue;
+        observer.unobserve(entry.target);
+        pending = pending.then(() => describe(entry.target));
+      }
+    }, { root: list, rootMargin: '150px' });
+    list.replaceChildren(...replays.map(({ file, time }, index) => {
+      const button = DOM({
+        tag: 'button', type: 'button', title: file, style: 'bs-archive-match', data: { index },
+        event: ['click', () => select(index)],
+      }, DOM({ tag: 'strong' }, new Date(time).toLocaleString(Lang.target)), note('bsReplayReading'));
+      button.setAttribute('aria-pressed', 'false');
+      observer.observe(button);
+      return button;
+    }));
+    select(replays.length ? Math.max(0, replays.findIndex(r => r.file === selected)) : -1);
+    list.hidden = !replays.length;
+    list.scrollTop = list.children[selectedIndex]?.offsetTop || 0;
+  }
+
+  const local = action('bsReplayLocal', () => switchLibrary(false));
+  const downloaded = action('bsReplayDownloaded', () => switchLibrary(true));
+  const sources = DOM({ style: 'bs-replay-actions' }, local, downloaded);
+  sources.hidden = true;
+
+  function switchLibrary(value, record) {
+    archive = value;
+    local.setAttribute('aria-pressed', String(!value));
+    downloaded.setAttribute('aria-pressed', String(value));
+    return reload(record);
+  }
+
+  const refresh = action('bsReplayRefresh', () => reload());
   const watch = action('bsReplayWatch', () => perform(async (record) => {
     await play(record.file);
   }));
@@ -335,13 +410,13 @@ export function buildReplayLibrary(play) {
     controller?.abort();
     updateActions();
   });
-  const picked = () => replays[list.selectedIndex];
+  const picked = () => replays[selectedIndex];
 
   function updateActions() {
-    refresh.disabled = busy;
+    local.disabled = downloaded.disabled = refresh.disabled = busy;
     watch.disabled = busy || !picked();
     preview.disabled = busy || !picked();
-    list.disabled = busy || !replays.length;
+    list.inert = busy;
     cancel.hidden = !controller;
     cancel.disabled = controller?.signal.aborted ?? true;
   }
@@ -364,23 +439,18 @@ export function buildReplayLibrary(play) {
     }
   }
 
-  async function reload() {
-    if (busy) return;
-    const selected = picked()?.file;
+  async function reload(saved) {
+    if (busy) return false;
+    const selected = saved?.file || picked()?.file;
     busy = true;
     updateActions();
     status.textContent = '';
     summary.textContent = t('bsReplayLoading');
     try {
       const version = await readExeVersion(NativeAPI.fileSystem, PWGame.PATH, true);
-      const found = version ? await listReplays(version) : { files: [], damaged: 0, incompatible: 0 };
+      const found = version ? await listReplays(version, archive) : { files: [], damaged: 0, incompatible: 0 };
       replays = found.files;
-      list.replaceChildren(...replays.map(({ name, time, file }) =>
-        DOM({ tag: 'option', title: file }, new Date(time).toLocaleString(Lang.target) + ' · ' + name),
-      ));
-      list.size = Math.max(2, Math.min(4, replays.length));
-      list.selectedIndex = replays.length ? Math.max(0, replays.findIndex(({ file }) => file === selected)) : -1;
-      list.hidden = !replays.length;
+      renderRecords(version, selected);
       summary.textContent = version
         ? t(replays.length ? 'bsReplayVersion' : 'bsReplayEmpty').replace('{version}', version)
         : t('bsReplayClientMissing');
@@ -390,6 +460,7 @@ export function buildReplayLibrary(play) {
         found.unreadable && t('bsReplayReadFailed'),
       ].filter(Boolean).join(' · ');
       details.replaceChildren();
+      return saved && version ? saved.version === version : null;
     } catch (error) {
       console.warn('replay library:', error);
       replays = [];
@@ -404,8 +475,21 @@ export function buildReplayLibrary(play) {
     }
   }
 
-  page.cancelPreview = () => controller?.abort();
-  page.append(summary, list, skipped, DOM({ style: 'bs-replay-actions' }, refresh, watch, preview, cancel), status, details);
-  reload();
+  page.cancelPreview = () => {
+    controller?.abort();
+    reader?.abort();
+    observer?.disconnect();
+  };
+  page.append(sources, summary, list, skipped, DOM({ style: 'bs-replay-actions' }, refresh, watch, preview, cancel), status, details);
+  const loading = switchLibrary(false);
+  App.api?.request('replay', 'access', {}).then(async rights => {
+    if (!rights?.allowed) return;
+    await loading;
+    sources.hidden = false;
+    page.prepend(replaySearch(action, async record => {
+      if (busy) return null;
+      return switchLibrary(true, record);
+    }));
+  }).catch(() => {}); // Старый сервер поддерживает только локальную библиотеку.
   return page;
 }

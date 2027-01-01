@@ -16561,8 +16561,90 @@ body:has(> * > #wcastle-call)::before {
   font: 1.45cqh / 1.3 'DejaVuSans', sans-serif;
 }
 
-.bs-replay-list option {
-  padding: 0.45cqh 0.7cqh;
+#wbattle-settings .bs-replay-actions button[aria-pressed="true"] {
+  border-color: #ffcd50;
+  box-shadow: inset 0 0 1.4cqh #ffc44044;
+  color: #fff;
+}
+
+.bs-replay-actions input.bs-replay-list {
+  flex: 1;
+  min-width: 16cqh;
+  padding: 0.8cqh 1cqh;
+}
+
+.bs-replay-actions input.bs-replay-list::placeholder {
+  color: #b7cdcc;
+}
+
+.bs-archive {
+  max-height: 34cqh;
+  overflow-y: auto;
+  font: 1.45cqh / 1.5 'DejaVuSans', sans-serif;
+  color: #ffe5bd;
+}
+
+.bs-archive::-webkit-scrollbar {
+  width: 1.2cqh;
+  background: #103b41;
+}
+
+.bs-archive::-webkit-scrollbar-thumb {
+  border-radius: 0.6cqh;
+  background: #e8df77;
+}
+
+.bs-archive-match {
+  padding: 0.7cqh 1.2cqh;
+  background: #032426a8;
+  border-bottom: 0.1cqh solid #658785;
+}
+
+#wbattle-settings .bs-archive-match .castle-menu-item-button.bs-button {
+  margin-left: auto;
+}
+
+.bs-archive-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1cqh;
+  overflow-wrap: anywhere;
+  color: #9ce1ff;
+}
+
+.bs-archive-teams > :nth-child(2) {
+  color: #ffae99;
+}
+
+.bs-archive-teams strong {
+  display: block;
+  color: #ffdf85;
+}
+
+.bs-local-replays {
+  position: relative;
+  max-height: 39cqh;
+}
+
+.bs-local-replays button.bs-archive-match {
+  display: block;
+  width: 100%;
+  min-height: 8cqh;
+  border: 0;
+  border-bottom: 0.1cqh solid #658785;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: var(--cursor-pointer);
+}
+
+.bs-local-replays button.bs-archive-match:hover {
+  background: #104447;
+}
+
+.bs-local-replays button.bs-archive-match[aria-pressed="true"] {
+  background: #175255;
+  box-shadow: inset 0.4cqh 0 #ffda7c;
 }
 
 .bs-replay-actions,

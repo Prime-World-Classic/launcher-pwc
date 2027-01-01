@@ -175,7 +175,28 @@ export function lastOrderAt(orders, step) {
   return orders[low - 1] ?? null;
 }
 
-export function parseReplayPreview(data, expectedVersion) {
+// В PWRP есть путь карты, но нет номера очереди ММ. На карте дуэли также идут тренировки.
+export function replayModeKey({ mapId, heroes }) {
+  const map = mapId.split('|')[0].toLowerCase();
+  if (map.includes('/tutorial/')) return 'bsReplayTutorial';
+  if (map.includes('/tournament/')) return 'spectateModeTournament';
+  if (map.includes('/coliseum/')) return 'gm8';
+  if (/\|bots=/i.test(mapId) || map.includes('/treningbots/')) return 'gm7';
+  if (map.includes('/trening/')) {
+    const people = heroes.filter(h => !h.bot);
+    if (people.length <= 1) return 'gm7';
+    return people.length === 2 && people[0].team !== people[1].team ? 'gm6' : 'gm1';
+  }
+  if (map.includes('/duel/')) return 'gm6';
+  if (map.includes('/myth/')) return 'gm5';
+  if (/\/(aram|aram_snow)\//.test(map)) return 'gm4';
+  if (map.includes('/cte/')) return 'gm3';
+  if (/\/(midonly|defense)\//.test(map)) return 'gm2';
+  if (/\/(moba|pfmap)\//.test(map)) return 'gm1';
+  return null;
+}
+
+export function parseReplayPreview(data, expectedVersion, summaryOnly = false) {
   const version = parseReplayVersion(data);
   if (!version) {
     if (data.length >= 8 && data.toString('ascii', 0, 4) === 'REPL') throw new ReplayFormatError('version');
@@ -205,7 +226,11 @@ export function parseReplayPreview(data, expectedVersion) {
     const statuses = reader.ushort();
     check(step >= lastStep && step - firstStep <= 1000000);
     lastStep = step;
-    for (let i = 0; i < commands; i++) readOrder(reader, reader.ushort(), step - firstStep, ordersByClient);
+    for (let i = 0; i < commands; i++) {
+      const size = reader.ushort();
+      if (summaryOnly) reader.skip(size);
+      else readOrder(reader, size, step - firstStep, ordersByClient);
+    }
     for (let i = 0; i < statuses; i++) {
       check(reader.ushort() === 12); // Peered::BriefClientInfo
       reader.skip(12);
@@ -220,12 +245,12 @@ export function parseReplayPreview(data, expectedVersion) {
   return { name, mapId, heroes, stepMs, stepCount: lastStep - firstStep + 1, orders, finished };
 }
 
-export async function readReplayPreview(fs, path, version, signal) {
+export async function readReplayPreview(fs, path, version, signal, summaryOnly = false) {
   signal.throwIfAborted();
   const file = await fs.promises.open(path, 'r');
   try {
     const stat = await file.stat();
-    check(stat.isFile() && stat.size <= MAX_REPLAY_BYTES);
+    check(stat.isFile() && stat.size <= (summaryOnly ? 256 * 1024 * 1024 : MAX_REPLAY_BYTES));
     const bytes = Buffer.allocUnsafe(stat.size);
     let offset = 0;
     while (offset < bytes.length) {
@@ -235,7 +260,7 @@ export async function readReplayPreview(fs, path, version, signal) {
       offset += bytesRead;
     }
     signal.throwIfAborted();
-    return parseReplayPreview(bytes, version);
+    return parseReplayPreview(bytes, version, summaryOnly);
   } finally {
     await file.close();
   }
