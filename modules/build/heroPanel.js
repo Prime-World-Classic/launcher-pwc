@@ -370,7 +370,15 @@ export class HeroPanel {
   update() {
     const engine = this.ed.engine;
     const rows = engine.display({ showGrowth: true });
-    for (const [key, text] of Object.entries(rows)) if (this.rows[key]) this.rows[key].innerText = text;
+    for (const [key, text] of Object.entries(rows)) {
+      const row = this.rows[key];
+      if (!row) continue;
+      const growthEnd = text.startsWith('(') ? text.indexOf(') ') : -1;
+      if (growthEnd >= 0) {
+        const totalStart = growthEnd + 2;
+        row.replaceChildren(DOM({ tag: 'span', style: 'build-hero-stat-growth' }, text.slice(0, totalStart)), text.slice(totalStart));
+      } else row.innerText = text;
+    }
     const cd = Math.max(0, Math.round(engine.total('speedtal')));
     const raw = Math.max(0, Math.round(engine.total('speedtal', { uncapped: true })));
     // сверх лимита — в скобках фактическая сумма: «-30% (-42%)»

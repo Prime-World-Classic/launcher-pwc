@@ -1269,6 +1269,16 @@ input::placeholder {
   left: 2cqh;
 }
 
+.build-hero-stat-growth {
+  visibility: hidden;
+}
+
+@media (any-hover: hover) {
+  .build-hero-stats-view:hover .build-hero-stat-growth {
+    visibility: visible;
+  }
+}
+
 .build-hero-stats-line {
   display: flex;
   flex-flow: row nowrap;
