@@ -7932,6 +7932,7 @@ export const ru = {
     bsPrefMaxFpsOff: 'Выкл',
     bsPrefMaxFpsNote: 'Своё значение от 30 до 360. Пусто — без ограничения. Работает без вертикальной синхронизации.',
     bsPrefWindowMode: 'Оконный режим в бою',
+    bsQualityVeryHigh: 'Очень высокое',
     bsQualityHigh: 'Высокое',
     bsQualityLow: 'Низкое',
     bsQualityMedium: 'Среднее',

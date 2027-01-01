@@ -7965,6 +7965,7 @@ export const en = {
     bsPrefMaxFpsOff: 'Off',
     bsPrefMaxFpsNote: 'Any value from 30 to 360. Empty means no limit. Works without vertical sync.',
     bsPrefWindowMode: 'Windowed Mode in Battle',
+    bsQualityVeryHigh: 'Very High',
     bsQualityHigh: 'High',
     bsQualityLow: 'Low',
     bsQualityMedium: 'Medium',

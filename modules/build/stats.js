@@ -11,6 +11,8 @@ export const TALENT_COOLDOWN_PCT_MAX = 30;
 export const REGEN_HP_FROM_MAX_HP = 0.0015;
 export const REGEN_MP_FROM_MAX_MP = 0.0036;
 
+const PREVIEW_LEVEL = 36;
+
 // статы, которые растут от мощи героя (прирост героя statModifiers)
 const POWER_STATS = ['hp', 'mp', 'regenhp', 'regenmp', 'sila', 'razum', 'provorstvo', 'hitrost', 'stoikost', 'volia'];
 
@@ -193,6 +195,8 @@ export class StatEngine {
     this.bonusBudget = bonusBudget;
     this.rowDevPoints = rowDevPoints;
     this.devPointsLearned = 0;
+    this.upgradedBudget = 0;
+    this.upgradeCount = 0;
     for (const key of POWER_STATS) this.fromPower[key] = 0;
   }
 
@@ -230,6 +234,11 @@ export class StatEngine {
     const count = this.heroLevel(this.devPointsLearned) - before;
     if (count < 1 || !this.rowDevPoints[row]) return;
     const fraction = (num(g.talentLevelBonusPercent[row]) / this.rowDevPoints[row]) * 0.01;
+    // PFStatContainer::Upgrade учитывает бюджет один раз за вызов, даже если получено несколько уровней.
+    if (this.combat || before < PREVIEW_LEVEL) {
+      this.upgradedBudget += this.bonusBudget * fraction;
+      this.upgradeCount++;
+    }
     for (const key of POWER_STATS) {
       const increment = num(this.statMods[key]);
       if (!increment) continue;
@@ -237,6 +246,23 @@ export class StatEngine {
       if (g.withForce[key] && this.bonusBudget > 0) gain += (increment * count * this.bonusBudget * fraction) / g.totalIncrementBudget;
       this.fromPower[key] += gain;
     }
+  }
+
+  // stat.inc в боевой подсказке (PFStatContainer::GetIncrementForUI).
+  // Усредняется только бонус от мощи. Базовый прирост не зависит от ряда таланта.
+  uiIncrement(key) {
+    if (!this.growth) return this.fromPower[key] / (this.combat?.order.length || PREVIEW_LEVEL);
+    let averageBudget;
+    if (!this.combat && this.level < PREVIEW_LEVEL) {
+      // Для незаполненного билда показываем прогноз на 36 уровней с текущей мощью.
+      averageBudget = this.bonusBudget / PREVIEW_LEVEL;
+    } else if (this.upgradeCount) {
+      averageBudget = this.upgradedBudget / this.upgradeCount;
+    } else {
+      // До первого повышения PFBaseMaleHero использует бюджет таланта I ряда.
+      averageBudget = this.bonusBudget * num(this.growth.talentLevelBonusPercent[0]) * 0.01 / (this.rowDevPoints[0] || 1);
+    }
+    return num(this.statMods[key]) * (1 + averageBudget / this.growth.totalIncrementBudget);
   }
 
   applyTalent(talent) {
@@ -417,11 +443,16 @@ export class StatEngine {
   }
 
   // Подписи панели статов: ключ строки -> текст
-  display() {
+  display({ showGrowth = false } = {}) {
     const t = (key) => this.total(key);
     const rows = {};
     for (const key of ['hp', 'mp', 'speed', 'krajahp', 'krajamp', 'sila', 'razum', 'provorstvo', 'hitrost', 'stoikost', 'volia']) {
       rows[key] = String(Math.round(t(key)));
+      if (showGrowth && key in this.fromPower && !(key === 'mp' && this.noEnergy)) {
+        const gain = this.uiIncrement(key);
+        const formatted = gain.toFixed(key === 'hp' || key === 'mp' ? 0 : 1);
+        if (Number.isFinite(gain) && Number(formatted) !== 0) rows[key] = `(${gain > 0 ? '+' : ''}${formatted}) ${rows[key]}`;
+      }
     }
     rows.regenhp = formatRegen(t('regenhp') + t('hp') * REGEN_HP_FROM_MAX_HP);
     rows.regenmp = formatRegen(t('regenmp') + t('mp') * REGEN_MP_FROM_MAX_MP);

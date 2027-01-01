@@ -234,8 +234,10 @@ const KEY_GROUPS = [
 ];
 
 // «Качество графики» (Preferences.xdb): значение common_graphics_quality и пресет, который игра применяет при смене
+const HIGH_PRESET = { pfx_enable: 1, pfx_sharp_enable: 1, bloomEnable: 1, shadows: 1, shadowMapScale: 0.625, shadowPCF4_enable: 1, shadow_terrain: 1, waterrefl: 1, waterReflCoeff: 0.5, gfx_skip_mip_levels: 0 };
 const QUALITY = [
-  { value: 1, label: 'bsQualityHigh', preset: { pfx_enable: 1, pfx_sharp_enable: 1, bloomEnable: 1, shadows: 1, shadowMapScale: 0.625, shadowPCF4_enable: 1, shadow_terrain: 1, waterrefl: 1, waterReflCoeff: 0.5, gfx_skip_mip_levels: 0 } },
+  { value: 0, label: 'bsQualityVeryHigh', preset: HIGH_PRESET },
+  { value: 1, label: 'bsQualityHigh', preset: HIGH_PRESET },
   { value: 2, label: 'bsQualityMedium', preset: { pfx_enable: 1, pfx_sharp_enable: 1, bloomEnable: 1, shadows: 0, shadowMapScale: 0.625, shadowPCF4_enable: 0, shadow_terrain: 0, waterrefl: 1, waterReflCoeff: 0.5, gfx_skip_mip_levels: 0 } },
   { value: 3, label: 'bsQualityLow', preset: { pfx_enable: 1, pfx_sharp_enable: 0, bloomEnable: 0, shadows: 0, shadowMapScale: 0.25, shadowPCF4_enable: 0, shadow_terrain: 0, waterrefl: 0, waterReflCoeff: 0.25, gfx_skip_mip_levels: 1 } },
 ];

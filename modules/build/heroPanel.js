@@ -369,7 +369,7 @@ export class HeroPanel {
   // числа панели — из расчёта статов
   update() {
     const engine = this.ed.engine;
-    const rows = engine.display();
+    const rows = engine.display({ showGrowth: true });
     for (const [key, text] of Object.entries(rows)) if (this.rows[key]) this.rows[key].innerText = text;
     const cd = Math.max(0, Math.round(engine.total('speedtal')));
     const raw = Math.max(0, Math.round(engine.total('speedtal', { uncapped: true })));
